@@ -172,8 +172,8 @@ CONFIGS = {
     # --- Sprint additions (see core/pde_residual.py) ---
     "phonon":                         (2, 1, {}),
     "phonons":                        (2, 1, {}),
-    "dirac":                          (2, 4, {}),
-    "dirac_equation":                 (2, 4, {}),
+    "dirac":                          (4, 8, {}),
+    "dirac_equation":                 (4, 8, {}),
     "bose_einstein":                  (2, 2, {}),
     "gross_pitaevskii":               (2, 2, {}),
 }
@@ -270,6 +270,11 @@ def test_poisson_quadratic_manufactured_solution():
     model = lambda x: (x[..., 0] ** 2 + x[..., 1] ** 2)[..., None]  # noqa: E731
     r = residual(model, pts)
     assert torch.allclose(r, torch.zeros_like(r), atol=1e-3)
+
+
+def test_pde_residual_rejects_taylor_as_global_diff_mode():
+    with pytest.raises(ValueError, match="second-order derivative mode"):
+        build_residual("poisson", backend, diff_mode="taylor")
 
 
 def test_heat_linear_in_time_manufactured_solution():
@@ -1064,6 +1069,61 @@ def test_dirac_free_particle_plane_wave_manufactured_solution():
     assert torch.allclose(r, torch.zeros_like(r), atol=1e-2), f"max|r|={r.abs().max().item()}"
 
 
+def test_dirac_free_particle_plane_wave_manufactured_solution_2_plus_1d():
+    """The two-component Pauli representation solves the 2+1-D equation."""
+    m, c, hbar = 1.0, 1.0, 1.0
+    kx, ky = 0.4, -0.7
+    energy = np.sqrt((m * c ** 2) ** 2 + (hbar * c) ** 2 * (kx ** 2 + ky ** 2))
+    denom = energy + m * c ** 2
+    lower_real = hbar * c * kx / denom
+    lower_imag = hbar * c * ky / denom
+    residual = build_residual("dirac", backend, mass=m, speed_of_light=c, hbar=hbar)
+    pts = _points(8, 3, seed=73)
+
+    def model(x):
+        phase = kx * x[..., 0] + ky * x[..., 1] - energy * x[..., -1] / hbar
+        cosine, sine = torch.cos(phase), torch.sin(phase)
+        lower_u = lower_real * cosine - lower_imag * sine
+        lower_v = lower_real * sine + lower_imag * cosine
+        return backend.stack([cosine, sine, lower_u, lower_v], axis=-1)
+
+    r = residual(model, pts)
+    assert torch.allclose(r, torch.zeros_like(r), atol=1e-2), f"max|r|={r.abs().max().item()}"
+
+
+def test_dirac_free_particle_plane_wave_manufactured_solution_3_plus_1d():
+    """A four-component positive-energy spinor solves the full 3+1-D equation."""
+    m, c, hbar = 1.0, 1.0, 1.0
+    kx, ky, kz = 0.4, -0.7, 1.1
+    k_sq = kx ** 2 + ky ** 2 + kz ** 2
+    energy = np.sqrt((m * c ** 2) ** 2 + (hbar * c) ** 2 * k_sq)
+    denom = energy + m * c ** 2
+    lower_z = hbar * c * kz / denom
+    lower_x = hbar * c * kx / denom
+    lower_y = hbar * c * ky / denom
+    residual = build_residual("dirac", backend, mass=m, speed_of_light=c, hbar=hbar)
+    pts = _points(8, 4, seed=74)
+
+    def model(x):
+        phase = (
+            kx * x[..., 0] + ky * x[..., 1] + kz * x[..., 2]
+            - energy * x[..., -1] / hbar
+        )
+        cosine, sine = torch.cos(phase), torch.sin(phase)
+        lower3_u = lower_z * cosine
+        lower3_v = lower_z * sine
+        lower4_u = lower_x * cosine - lower_y * sine
+        lower4_v = lower_x * sine + lower_y * cosine
+        return backend.stack(
+            [cosine, sine, torch.zeros_like(cosine), torch.zeros_like(sine),
+             lower3_u, lower3_v, lower4_u, lower4_v],
+            axis=-1,
+        )
+
+    r = residual(model, pts)
+    assert torch.allclose(r, torch.zeros_like(r), atol=1e-2), f"max|r|={r.abs().max().item()}"
+
+
 def test_bose_einstein_free_particle_plane_wave_manufactured_solution():
     """With the trap and interaction switched off (V=0, g=0), GPE reduces
     to the plain linear Schrodinger equation, so the same free-particle
@@ -1142,6 +1202,34 @@ def test_einstein_field_minkowski_vacuum_solution():
     r = residual(model, pts)
     _assert_finite_and_shaped(r, 4)
     assert torch.allclose(r, torch.zeros_like(r), atol=1e-3), f"max|r|={r.abs().max().item()}"
+
+
+def test_einstein_field_time_dependent_de_sitter_solution():
+    """A flat-slicing de Sitter metric depends on time and solves EFE for
+    Lambda = 3 H^2, exercising the temporal second-derivative path."""
+    hubble = 0.2
+    residual = build_residual(
+        "einstein_field", backend, cosmological_constant=3.0 * hubble**2,
+    )
+    points = _points(3, 4, seed=76)
+
+    def model(x):
+        scale_squared = torch.exp(2.0 * hubble * x[..., 0])
+        one = torch.ones_like(scale_squared)
+        zero = torch.zeros_like(scale_squared)
+        # order: tt, tx, ty, tz, xx, xy, xz, yy, yz, zz
+        return backend.stack(
+            [-one, zero, zero, zero, scale_squared, zero, zero,
+             scale_squared, zero, scale_squared],
+            axis=-1,
+        )
+
+    actual = residual(model, points)
+    _assert_finite_and_shaped(actual, 3)
+    assert actual.shape[-1] == 10
+    assert torch.allclose(actual, torch.zeros_like(actual), atol=2e-3), (
+        f"max|r|={actual.abs().max().item()}"
+    )
 
 
 ALL_TIER3_KEYS = {

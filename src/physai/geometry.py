@@ -1116,7 +1116,7 @@ def geometry_from_file(
         trimesh = None
 
     if trimesh is not None:
-        mesh = trimesh.load(path, force="mesh")
+        mesh = trimesh.load_mesh(path)
         if not mesh.is_watertight:
             _logger.warning(
                 f"geometry_from_file: '{path.name}' is not watertight — "

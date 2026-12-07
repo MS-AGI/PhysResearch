@@ -33,7 +33,7 @@ Equations implemented
 21. Fokker-Planck                    (probability density)
 41. Einstein Field Equations         (general relativity, full nonlinear 4-D)
 42. Phonons                          (dispersive lattice wave)
-43. Dirac Equation (1+1-D)           (relativistic quantum spinor)
+43. Dirac Equation (1+1 to 3+1-D)     (relativistic quantum spinor)
 44. Bose-Einstein Condensate (GPE)   (quantum gas, trapped)
 45. Fermi Gas (degenerate)           (quantum gas, Fermi-Dirac closure)
 46. Quantum Relativistic Fluid       (relativistic fluid + Bohm potential)
@@ -54,14 +54,21 @@ from physai.backends.base import AbstractBackend, Tensor
 # Helpers
 # ---------------------------------------------------------------------------
 
+def _validate_first_order_mode(mode: str, context: str) -> None:
+    if mode not in {"reverse", "forward"}:
+        raise ValueError(
+            f"{context} mode must be 'reverse' or 'forward'; 'taylor' is "
+            "a second-order derivative mode, not a first-order gradient strategy."
+        )
+
+
 def _grad(backend: AbstractBackend, fn: Callable, inputs: Tensor, *, mode: str = "reverse") -> Tensor:
     """First-order gradient of scalar ``fn`` w.r.t. ``inputs``.
 
-    ``mode`` is forwarded to ``backend.grad`` — see ``AbstractBackend.grad``
-    for the reverse/forward/taylor tradeoffs. Reverse mode remains the
-    right default for the common case (scalar output, many collocation
-    points); forward mode pays off for wide coupled/mixed residual outputs.
+    ``mode`` is forwarded to ``backend.grad``; Taylor mode is reserved for
+    second-order directional derivatives.
     """
+    _validate_first_order_mode(mode, "_grad")
     return backend.grad(fn, mode=mode)(inputs)
 
 
@@ -94,45 +101,36 @@ def _laplacian(
         residuals where the last column of ``inputs`` is time, callers MUST
         pass ``spatial_dims=inputs.shape[-1] - 1`` so the time column is not
         folded into the spatial Laplacian.
-    mode : ``"reverse"`` (default, nested reverse-mode grads — universally
-        safe), ``"forward"`` (per-dimension JVP sweep, cheaper for wide
-        outputs), or ``"taylor"`` (forward-over-forward / jet: one forward
-        sweep per input dimension gets the second directional derivative
-        directly, which is the cheapest option when spatial_dims is small,
-        e.g. 2D/3D PDEs — the common case).
+    mode : accepted for API compatibility. The backend Hessian implementation
+        is used for the trace calculation.
     """
-    n_dims = int(inputs.shape[-1]) if spatial_dims is None else spatial_dims
+    n_dims = int(inputs.shape[-1]) if spatial_dims is None else int(spatial_dims)
+    if mode not in {"reverse", "forward", "taylor"}:
+        raise ValueError(f"Unknown differentiation mode: {mode!r}")
+    if not 0 <= n_dims <= int(inputs.shape[-1]):
+        raise ValueError(
+            f"spatial_dims must be between 0 and {inputs.shape[-1]}, got {n_dims}."
+        )
+    if n_dims == 0:
+        return backend.zeros(inputs.shape[:-1])
 
-    if mode == "taylor":
-        def u_sum(x: Tensor) -> Tensor:
-            return backend.sum(fn(x))
+    def point_laplacian(point: Tensor) -> Tensor:
+        def scalar_field(x: Tensor) -> Tensor:
+            return backend.sum(fn(x[None, :]))
 
-        second = backend.grad(u_sum, mode="taylor")(inputs)  # (..., n_dims_full) second-derivs
-        lap = backend.zeros(inputs.shape[:-1])
-        for i in range(n_dims):
-            lap = lap + second[..., i]
-        return lap
+        hessian = backend.hessian(scalar_field, point)
+        return backend.sum(
+            backend.stack([hessian[i, i] for i in range(n_dims)], axis=0)
+        )
 
-    # First-order gradient function (summed to output a scalar for backend.grad)
-    def u_sum(x: Tensor) -> Tensor:
-        return backend.sum(fn(x))
+    if len(inputs.shape) == 1:
+        return point_laplacian(inputs)
 
-    g_fn = backend.grad(u_sum, mode=mode)
-    lap  = backend.zeros(inputs.shape[:-1])
+    leading_shape = tuple(inputs.shape[:-1])
+    flat_inputs = backend.reshape(inputs, (-1, inputs.shape[-1]))
+    laplacians = backend.vmap(point_laplacian)(flat_inputs)
+    return backend.reshape(laplacians, leading_shape)
 
-    # Sequential per-component Hessian diagonal (universally safe)
-    for i in range(n_dims):
-        def _gi(x: Tensor, _i: int = i) -> Tensor:
-            g = g_fn(x)
-            # Basic slicing [..., _i] isolates the component backend-agnostically.
-            # Summing it ensures a scalar output for the outer grad function.
-            return backend.sum(g[..., _i])
-
-        # backend.grad(_gi)(inputs) returns a tensor of shape (..., n_dims).
-        # We slice out the i-th column to get the pure second derivative (∂²u / ∂x_i²)
-        lap = lap + backend.grad(_gi, mode=mode)(inputs)[..., i]
-
-    return lap
 
 def _time_deriv(
     backend: AbstractBackend,
@@ -146,6 +144,7 @@ def _time_deriv(
     Partial derivative of ``fn`` w.r.t. the coordinate at ``t_index``.
     By convention the last column of ``xt`` is time.
     """
+    _validate_first_order_mode(mode, "_time_deriv")
     g = backend.grad(lambda x: backend.sum(fn(x)), mode=mode)(xt)
     # Extract column t_index
     return g[..., t_index]
@@ -163,6 +162,7 @@ def _spatial_grad(
     Gradient of ``fn`` w.r.t. spatial coordinates only.
     If ``space_axes`` is None, all axes except the last (time) are spatial.
     """
+    _validate_first_order_mode(mode, "_spatial_grad")
     g = backend.grad(lambda x: backend.sum(fn(x)), mode=mode)(xt)
     if space_axes is None:
         return g[..., :-1]
@@ -181,10 +181,11 @@ class PDEResidual:
 
     Parameters
     ----------
-    diff_mode : differentiation strategy passed through to every
-        ``backend.grad`` call made while evaluating this residual — one of
-        ``"reverse"`` (default), ``"forward"``, or ``"taylor"``. See
-        ``AbstractBackend.grad`` for the tradeoffs. Individual residual
+    diff_mode : first-order differentiation strategy passed through to
+        ``backend.grad`` calls — ``"reverse"`` (default) or ``"forward"``.
+        Taylor mode computes second-order directional derivatives and is
+        not a general strategy for residuals containing first-order terms.
+        Individual residual
         subclasses that call the module-level ``_grad``/``_grad2``/
         ``_laplacian``/``_time_deriv``/``_spatial_grad`` helpers should pass
         ``mode=self.diff_mode`` through so the setting takes effect.
@@ -197,6 +198,7 @@ class PDEResidual:
         diff_mode: str = "reverse",
         **params: Any,
     ) -> None:
+        _validate_first_order_mode(diff_mode, "PDEResidual diff_mode")
         self.backend    = backend
         self.diff_mode  = diff_mode
         self.params     = params
@@ -1936,9 +1938,9 @@ class ShallowWater2DResidual(PDEResidual):
     """
     Used for tsunami tracking, atmospheric flows, and climate simulation.
     Equations:
-        ∂h/∂t + ∂(hu)/∂x + ∂(hv)/∂y = 0
-        ∂(hu)/∂t + ∂(hu² + 0.5gh²)/∂x + ∂(huv)/∂y = 0
-        ∂(hv)/∂t + ∂(huv)/∂x + ∂(hv² + 0.5gh²)/∂y = 0
+        ∂h/∂t + u ∂h/∂x + v ∂h/∂y + h(∂u/∂x + ∂v/∂y) = 0
+        ∂u/∂t + u ∂u/∂x + v ∂u/∂y + g ∂h/∂x = 0
+        ∂v/∂t + u ∂v/∂x + v ∂v/∂y + g ∂h/∂y = 0
 
     ``model_fn(xyt)`` → [h, u, v] (Water height, x-velocity, y-velocity)
     ``points`` columns: [x, y, t]
@@ -2309,7 +2311,13 @@ class DendriticSolidificationResidual(PDEResidual):
 class RelativisticFluidCoreResidual(PDEResidual):
     """
     Models plasma acceleration fields and high-energy astrophysic flows.
-    Equation: ∂/∂t (γ² h - p) + ∂/∂x (γ² h u) = 0
+    Equations:
+        ∂t(γ h - p) + ∂x(γ² h u) = 0
+        ∂t(γ² h u) + ∂x(γ² h u² + p) = 0
+        p = 0.333 h,   γ = (1 - u²/c²)^(-1/2)
+
+    The implementation uses this stated closure and the two conservation
+    residuals; ``speed_of_light`` sets c.
     
     ``model_fn(xt)`` → [h, u] (Enthalpy density profile, Relative velocity)
     ``points`` columns: [x, t]
@@ -2350,8 +2358,8 @@ class RelativisticFluidCoreResidual(PDEResidual):
             p_val = 0.333 * h_val  # Ultra-relativistic equation of state ideal gas approximation
             return h_val, u_val, lorentz * h_val - p_val
 
-        # NOTE: this is the relativistic energy density D = gamma^2*h - p,
-        # not a mass density; renamed from mass_density_fn for clarity.
+        # This is the implemented energy-density-like state gamma*h - p,
+        # not a mass density.
         energy_density_fn = lambda pt: state_variables(pt)[2]
 
         def momentum_density_fn(pt: Tensor) -> Tensor:
@@ -2486,9 +2494,10 @@ def _inverse4(M: list, eps: float = 1e-9) -> Tuple[list, Tensor]:
 
 class EinsteinFieldResidual(PDEResidual):
     r"""
-    Full nonlinear Einstein Field Equations, general 4-D metric (no symmetry
-    assumption — vacuum, matter-coupled, or cosmological-constant cases are
-    all supported through ``stress_energy_fn`` / ``cosmological_constant``):
+    Full nonlinear Einstein Field Equations for a general, symmetric 4-D
+    spacetime metric, with no stationarity or spatial-symmetry assumption.
+    Vacuum, matter-coupled, or cosmological-constant cases are supported
+    through ``stress_energy_fn`` / ``cosmological_constant``:
 
         G_{\mu\nu} + \Lambda g_{\mu\nu} = 8\pi T_{\mu\nu}
 
@@ -2501,8 +2510,9 @@ class EinsteinFieldResidual(PDEResidual):
     ``model_fn(x)`` -> 10 outputs: the independent components of the
     symmetric metric g_{\mu\nu}, ordered [g_tt, g_tx, g_ty, g_tz, g_xx,
     g_xy, g_xz, g_yy, g_yz, g_zz].
-    ``points`` columns: [t, x, y, z]  (geometric units, c = G = 1 by
-    default; rescale ``points``/outputs if you need SI units).
+    ``points`` columns: [t, x, y, z]. The metric may depend on all four
+    coordinates, including time (geometric units, c = G = 1 by default;
+    rescale ``points``/outputs if you need SI units).
 
     Returns the 10 independent residual components, same stacking
     convention as the other coupled-system residuals in this file
@@ -2515,7 +2525,7 @@ class EinsteinFieldResidual(PDEResidual):
     automatic differentiation over a 10-component (metric) then
     64-component (Christoffel) field. Expect O(few hundred) backend.grad
     calls per residual evaluation. Prefer small collocation batches and/or
-    ``diff_mode="forward"`` or ``"taylor"`` for this residual specifically.
+    ``diff_mode="forward"`` for this residual specifically.
 
     Also, because ``g_{\mu\nu}`` must stay non-degenerate (invertible) and
     Lorentzian-signature to mean anything physically, a raw untrained MLP
@@ -2711,34 +2721,25 @@ class PhononResidual(PDEResidual):
 
 
 # ---------------------------------------------------------------------------
-# 43. Dirac Equation (1+1-D, 2-component spinor)
+# 43. Dirac Equation (1+1, 2+1, and 3+1-D)
 # ---------------------------------------------------------------------------
 
 class DiracResidual(PDEResidual):
     r"""
-    Dirac equation in 1+1 dimensions, H = c*sigma_x*p + m*c^2*sigma_z:
+    Hamiltonian Dirac equation ``i*hbar*dpsi/dt = (-i*hbar*c*alpha.grad
+    + beta*m*c**2)*psi``. Supports 1+1-D and 2+1-D two-component
+    representations, and the standard 3+1-D four-component Dirac spinor.
 
-        i*hbar dpsi/dt = c*sigma_x*(-i*hbar*d/dx)*psi + m*c^2*sigma_z*psi
+    Real-valued model outputs store each complex spinor component as an
+    interleaved real/imaginary pair:
 
-    reduced (dimensionally, following the same honest 1-D-core precedent
-    already used by ``RelativisticFluidCoreResidual`` in this file — full
-    3+1-D Dirac needs a 4-component spinor and the full gamma-matrix
-    algebra, which is a real follow-up extension, not this class) to a
-    2-component complex spinor psi = (psi1, psi2), split into 4 real
-    fields for the network output since gamma matrices are complex:
+    * 1+1-D / 2+1-D: ``[u1, v1, u2, v2]``
+    * 3+1-D: ``[u1, v1, u2, v2, u3, v3, u4, v4]``
 
-        model_fn(xt) -> [u1, v1, u2, v2]   where psi1 = u1 + i v1,
-                                                   psi2 = u2 + i v2
-
-    giving the coupled real system (hbar=1 by default, rescale c/m for
-    other unit conventions):
-
-        hbar*du1/dt + hbar*c*du2/dx - m*c^2*v1 = 0
-        hbar*dv1/dt + hbar*c*dv2/dx + m*c^2*u1 = 0
-        hbar*du2/dt + hbar*c*du1/dx + m*c^2*v2 = 0
-        hbar*dv2/dt + hbar*c*dv1/dx - m*c^2*u2 = 0
-
-    ``points`` columns: [x, t]
+    Coordinates are ordered ``[x, t]``, ``[x, y, t]``, or
+    ``[x, y, z, t]``. The full 3+1-D branch uses the standard Dirac
+    representation, with ``alpha_i = [[0, sigma_i], [sigma_i, 0]]`` and
+    ``beta = diag(1, 1, -1, -1)``.
     """
 
     def __init__(
@@ -2757,28 +2758,103 @@ class DiracResidual(PDEResidual):
 
     def __call__(self, model_fn: Callable, points: Tensor) -> Tensor:
         b = self.backend
-        mc2 = self.m * self.c ** 2
+        spatial_dims = int(points.shape[-1]) - 1
+        if spatial_dims not in (1, 2, 3):
+            raise ValueError(
+                "DiracResidual expects [x, t], [x, y, t], or [x, y, z, t] coordinates."
+            )
+        spinor_components = 4 if spatial_dims == 3 else 2
+        n_outputs = 2 * spinor_components
+        field = model_fn(points)
+        if field.shape[-1] != n_outputs:
+            raise ValueError(
+                f"DiracResidual with {spatial_dims} spatial dimension(s) requires "
+                f"{n_outputs} real outputs; got {field.shape[-1]}."
+            )
 
-        def comp(idx: int) -> Callable:
-            return lambda x: model_fn(x)[..., idx]
+        def component_fn(index: int) -> Callable:
+            return lambda x: model_fn(x)[..., index]
 
-        u1_fn, v1_fn, u2_fn, v2_fn = comp(0), comp(1), comp(2), comp(3)
+        real_indices = [2 * i for i in range(spinor_components)]
+        imag_indices = [i + 1 for i in real_indices]
+        real = [field[..., i] for i in real_indices]
+        imag = [field[..., i] for i in imag_indices]
+        real_dt = [
+            _time_deriv(b, component_fn(i), points, t_index=-1, mode=self.diff_mode)
+            for i in real_indices
+        ]
+        imag_dt = [
+            _time_deriv(b, component_fn(i), points, t_index=-1, mode=self.diff_mode)
+            for i in imag_indices
+        ]
 
-        def dt(fn: Callable) -> Tensor:
-            return _time_deriv(b, fn, points, t_index=-1, mode=self.diff_mode)
+        def spatial_derivatives(indices: Sequence[int]) -> List[List[Tensor]]:
+            return [
+                [
+                    _spatial_grad(
+                        b, component_fn(index), points, space_axes=[axis],
+                        mode=self.diff_mode,
+                    )[..., 0]
+                    for axis in range(spatial_dims)
+                ]
+                for index in indices
+            ]
 
-        def dx(fn: Callable) -> Tensor:
-            return _spatial_grad(b, fn, points, space_axes=[0], mode=self.diff_mode)[..., 0]
+        real_grad = spatial_derivatives(real_indices)
+        imag_grad = spatial_derivatives(imag_indices)
+        mass = self.m * self.c ** 2
 
-        u1, v1 = u1_fn(points), v1_fn(points)
-        u2, v2 = u2_fn(points), v2_fn(points)
+        if spatial_dims < 3:
+            # In 1+1-D and 2+1-D use the two-component Pauli representation:
+            # alpha_x=sigma_x, alpha_y=sigma_y, beta=sigma_z.
+            f_real_1 = real_grad[1][0]
+            f_imag_1 = imag_grad[1][0]
+            f_real_2 = real_grad[0][0]
+            f_imag_2 = imag_grad[0][0]
+            if spatial_dims == 2:
+                f_real_1 = f_real_1 + imag_grad[1][1]
+                f_imag_1 = f_imag_1 - real_grad[1][1]
+                f_real_2 = f_real_2 - imag_grad[0][1]
+                f_imag_2 = f_imag_2 + real_grad[0][1]
 
-        res1 = self.hbar * dt(u1_fn) + self.hbar * self.c * dx(u2_fn) - mc2 * v1
-        res2 = self.hbar * dt(v1_fn) + self.hbar * self.c * dx(v2_fn) + mc2 * u1
-        res3 = self.hbar * dt(u2_fn) + self.hbar * self.c * dx(u1_fn) + mc2 * v2
-        res4 = self.hbar * dt(v2_fn) + self.hbar * self.c * dx(v1_fn) - mc2 * u2
+            residual_real = [
+                self.hbar * real_dt[0] + self.hbar * self.c * f_real_1 - mass * imag[0],
+                self.hbar * real_dt[1] + self.hbar * self.c * f_real_2 + mass * imag[1],
+            ]
+            residual_imag = [
+                self.hbar * imag_dt[0] + self.hbar * self.c * f_imag_1 + mass * real[0],
+                self.hbar * imag_dt[1] + self.hbar * self.c * f_imag_2 - mass * real[1],
+            ]
+        else:
+            # sigma.grad acting on the lower/upper two-spinors respectively.
+            f_real = [
+                real_grad[2][2] + real_grad[3][0] + imag_grad[3][1],
+                real_grad[2][0] - imag_grad[2][1] - real_grad[3][2],
+                real_grad[0][2] + real_grad[1][0] + imag_grad[1][1],
+                real_grad[0][0] - imag_grad[0][1] - real_grad[1][2],
+            ]
+            f_imag = [
+                imag_grad[2][2] + imag_grad[3][0] - real_grad[3][1],
+                imag_grad[2][0] + real_grad[2][1] - imag_grad[3][2],
+                imag_grad[0][2] + imag_grad[1][0] - real_grad[1][1],
+                imag_grad[0][0] + real_grad[0][1] - imag_grad[1][2],
+            ]
+            beta = (1, 1, -1, -1)
+            residual_real = [
+                self.hbar * real_dt[i] + self.hbar * self.c * f_real[i] - mass * beta[i] * imag[i]
+                for i in range(4)
+            ]
+            residual_imag = [
+                self.hbar * imag_dt[i] + self.hbar * self.c * f_imag[i] + mass * beta[i] * real[i]
+                for i in range(4)
+            ]
 
-        return b.stack([res1, res2, res3, res4], axis=-1)
+        interleaved = [
+            value
+            for pair in zip(residual_real, residual_imag)
+            for value in pair
+        ]
+        return b.stack(interleaved, axis=-1)
 
 
 # ---------------------------------------------------------------------------
@@ -2938,7 +3014,10 @@ class QuantumRelativisticFluidResidual(PDEResidual):
     Extends ``RelativisticFluidCoreResidual`` with the Madelung/Bohm
     quantum-potential correction to the pressure closure:
 
+        ∂t(γ h - p_total) + ∂x(γ² h u) = 0
+        ∂t(γ² h u) + ∂x(γ² h u² + p_total) = 0
         p_total(h, x) = p_classical(h) + Q(h),
+        p_classical(h) = 0.333 h,
         Q(h) = -(hbar^2 / 2m) * d^2(sqrt(h)) / dx^2 / sqrt(h)
 
     which is exactly what distinguishes a *quantum* relativistic fluid

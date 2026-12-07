@@ -534,7 +534,7 @@ def plot_isosurface_3d(
     fig = plt.figure(figsize=(6, 6))
     ax = fig.add_subplot(111, projection="3d")
     norm = Normalize(vmin=float(small.min()), vmax=float(small.max()))
-    colors = plt.cm.get_cmap(colorscale if colorscale in plt.colormaps() else "RdBu_r")(norm(small))
+    colors = plt.get_cmap(colorscale if colorscale in plt.colormaps() else "RdBu_r")(norm(small))
     ax.voxels(filled, facecolors=colors, edgecolor=None, alpha=opacity)
     ax.set_xlabel(axis_names[0])
     ax.set_ylabel(axis_names[1])

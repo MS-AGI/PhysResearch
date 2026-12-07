@@ -33,7 +33,7 @@ from physai.geometry import (
     round_geometry, shell, translate, scale, rotate2d, rotate3d,
     union, intersection, difference, invert, smooth_union,
     smooth_intersection, smooth_difference, custom_geometry,
-    point_cloud_geometry, BoundaryCondition, BoundaryConditionSet,
+    point_cloud_geometry, geometry_from_file, BoundaryCondition, BoundaryConditionSet,
     face_region, everywhere,
 )
 
@@ -590,6 +590,17 @@ def test_point_cloud_geometry_rejects_mismatched_shapes():
     bad_normals = _rand_pts(10, 3)  # wrong dimensionality
     with pytest.raises(ValueError):
         point_cloud_geometry(pts, normals=bad_normals)
+
+
+def test_geometry_from_file_loads_mesh_with_trimesh_mesh_api(tmp_path):
+    trimesh = pytest.importorskip("trimesh")
+    path = tmp_path / "box.stl"
+    trimesh.creation.box(extents=(2.0, 2.0, 2.0)).export(path)
+
+    geo = geometry_from_file(path)
+
+    np.testing.assert_allclose(geo.bounds, [(-1, 1), (-1, 1), (-1, 1)])
+    assert geo._mesh.is_watertight
 
 
 # ---------------------------------------------------------------------------

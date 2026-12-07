@@ -189,6 +189,12 @@ class AbstractBackend(abc.ABC):
     def einsum(self, equation: str, *operands: Tensor) -> Tensor:
         """Einstein summation."""
 
+    def solve(self, matrix: Tensor, rhs: Tensor) -> Tensor:
+        """Solve batched linear systems ``matrix @ x = rhs`` when supported."""
+        raise NotImplementedError(
+            f"{self.name} backend does not implement differentiable linear solves."
+        )
+
     # ------------------------------------------------------------------
     # FFT operations (required — every backend must provide these)
     # ------------------------------------------------------------------
@@ -249,20 +255,19 @@ class AbstractBackend(abc.ABC):
         Parameters
         ----------
         mode : which differentiation strategy to use.
-            - ``"reverse"`` (default): standard vector-Jacobian-product
-              (backprop) AD. Cheapest when the function has few outputs
-              relative to inputs — the common PINN case (scalar/small
-              vector field, many collocation points).
-            - ``"forward"``: jacobian-vector-product AD, built by sweeping
-              a one-hot tangent over each input dimension. Cheaper than
-              reverse mode when the function has many outputs relative to
-              inputs (e.g. per-point Jacobians of vector fields, or a
-              small number of spatial dims with many output components as
-              in coupled/mixed residual systems).
+            - ``"reverse"`` (default): vector-Jacobian-product AD. For
+              non-scalar outputs, the implicit cotangent is all ones, so
+              this differentiates the sum of the outputs.
+            - ``"forward"``: forward-mode Jacobian-vector products swept
+              over input basis directions, materializing the full Jacobian.
+              For scalar outputs it has the same value and shape as reverse
+              mode; for non-scalar outputs the result is a Jacobian, not a
+              vector-Jacobian product.
             - ``"taylor"``: forward-over-forward AD (nested JVP), used to
-              obtain second-order directional derivatives (e.g. diagonal
-              Hessian terms for Laplacians) in a single forward sweep
-              without materializing a full reverse-mode graph twice.
+              obtain second-order directional derivatives (the Hessian
+              diagonal along input basis directions). This is a second-
+              order result, not a first-order gradient, so it is not
+              expected to match reverse or forward mode.
         """
 
     @abc.abstractmethod

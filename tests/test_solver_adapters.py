@@ -1,0 +1,204 @@
+"""Tests for solver dispatch, normalization, comparison, and real optional adapters."""
+
+import numpy as np
+import pytest
+
+from physai.backends import get_backend
+from physai.geometry import box
+from physai.solvers import solver
+from physai.solvers.solver import Solver, register_equation_solver, register_solver
+
+
+def test_registered_solver_dispatch_and_equation_alias():
+    name = "pytest_solver_dispatch"
+    equation = "pytest equation dispatch"
+    calls = []
+
+    def callback(**kwargs):
+        calls.append(kwargs)
+        return {"ok": True}
+
+    register_solver(name, callback, aliases=(name + "_alias",))
+    register_equation_solver(equation, name)
+    try:
+        assert Solver.solve(method=name + "_alias", value=3) == {"ok": True}
+        assert Solver.solve(equation=equation, value=4) == {"ok": True}
+        assert calls == [{"value": 3}, {"value": 4}]
+        with pytest.raises(ValueError, match="already registered"):
+            register_solver(name, callback)
+        with pytest.raises(ValueError, match="already registered"):
+            register_equation_solver(equation, name)
+    finally:
+        for key in (name, name + "_alias"):
+            solver._SOLVER_BACKENDS.pop(key, None)
+        solver._EQUATION_SOLVERS.pop(solver._solver_key(equation), None)
+
+
+def test_dispatch_validates_unknown_and_geometry_methods():
+    with pytest.raises(ValueError, match="No classical solver is registered"):
+        Solver.solve(equation="not registered")
+    with pytest.raises(ValueError, match="requires a Geometry"):
+        Solver.solve(method="autosolve")
+    with pytest.raises(ValueError, match="Unknown solver method"):
+        Solver.solve(method="not-a-method")
+
+
+def test_cross_validation_compares_real_backend_predictions():
+    backend = get_backend("torch")
+    points = np.array([[0.0], [1.0], [2.0]])
+    result = Solver.cross_validate(
+        lambda x: x[:, :1] * 2.0,
+        backend,
+        spatial_dims=1,
+        method=lambda **kwargs: {"coordinates": points, "values": {"u": np.array([0.0, 2.0, 4.0])}},
+        variables=["u"],
+    )
+    assert result["u_l2_abs"] == pytest.approx(0.0)
+    assert result["u_l2_rel"] == pytest.approx(0.0)
+    assert result["u_n_compared"] == 3
+
+
+def test_normalize_dedalus_axis_tuple_and_masked_geometry_result():
+    normalized = solver._normalize_solver_result(([np.array([0, 1]), np.array([2, 3])], {"u": np.arange(4)}))
+    assert normalized["coordinates"].shape == (4, 2)
+    points = np.array([[0.0], [1.0], [2.0]])
+    masked = solver._normalize_solver_result((points, np.array([True, False, True]), np.array([5.0, 0.0, 7.0])))
+    np.testing.assert_array_equal(masked["coordinates"], [[0.0], [2.0]])
+    np.testing.assert_array_equal(masked["values"]["u"], [5.0, 7.0])
+
+
+def test_fipy_adapter_solves_a_real_diffusion_problem():
+    pytest.importorskip("fipy")
+    from fipy import DiffusionTerm
+
+    result = Solver.solve(
+        method="fipy",
+        bounds=[(0.0, 1.0)],
+        grid_points=12,
+        variables=["u"],
+        initial_values={"u": 0.0},
+        boundary_conditions={"u": {"left": 0.0, "right": 1.0}},
+        equation_builder=lambda fipy, mesh, fields: DiffusionTerm(var=fields["u"]) == 0,
+    )
+    assert result["coordinates"].shape == (12, 1)
+    assert result["values"]["u"].shape == (12,)
+    assert np.all(np.isfinite(result["values"]["u"]))
+    assert result["values"]["u"][0] < result["values"]["u"][-1]
+
+
+def test_dedalus_adapter_runs_a_real_stationary_ivp():
+    pytest.importorskip("dedalus.public")
+    grid, fields = Solver.solve(
+        method="dedalus",
+        domain_type="Chebyshev",
+        bounds=(0.0, 1.0),
+        grid_points=8,
+        variables=["u"],
+        equations=["dt(u) = 0"],
+        bcs=[],
+        ics={"u": lambda x: np.sin(np.pi * x)},
+        stop_time=0.0,
+    )
+    assert np.asarray(grid).size == 8
+    assert np.asarray(fields["u"]).shape[-1] == 8
+    assert np.isfinite(fields["u"]).all()
+
+
+def test_classic_fenics_adapter_solves_a_real_variational_problem():
+    dolfin = pytest.importorskip("dolfin")
+    mesh = dolfin.UnitIntervalMesh(4)
+    space = dolfin.FunctionSpace(mesh, "CG", 1)
+    solution = dolfin.Function(space)
+    test = dolfin.TestFunction(space)
+    residual_form = (
+        dolfin.inner(dolfin.grad(solution), dolfin.grad(test)) * dolfin.dx
+        + solution * test * dolfin.dx
+        - test * dolfin.dx
+    )
+    solved = Solver.solve(method="fenics", residual_form=residual_form, solution=solution)
+    assert solved is solution
+    assert np.isfinite(solution.vector().get_local()).all()
+
+
+def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
+    dolfinx = pytest.importorskip("dolfinx")
+    mpi4py = pytest.importorskip("mpi4py")
+    ufl = pytest.importorskip("ufl")
+    from dolfinx import fem, mesh as dmesh
+
+    domain = dmesh.create_unit_interval(mpi4py.MPI.COMM_SELF, 4)
+    space = fem.functionspace(domain, ("Lagrange", 1))
+    trial = ufl.TrialFunction(space)
+    test = ufl.TestFunction(space)
+    dx = ufl.dx(domain=domain)
+    bilinear = ufl.inner(ufl.grad(trial), ufl.grad(test)) * dx + trial * test * dx
+    linear = fem.Constant(domain, 1.0) * test * dx
+    linear_solution = Solver.solve(
+        method="fenicsx_linear",
+        bilinear_form=bilinear,
+        linear_form=linear,
+        petsc_options_prefix="physai_test_linear_",
+    )
+    assert np.isfinite(linear_solution.x.array).all()
+
+    solution = fem.Function(space)
+    solution.x.array[:] = 0.25
+    residual_form = (
+        ufl.inner(ufl.grad(solution), ufl.grad(test)) * dx
+        + solution * test * dx
+        - test * dx
+    )
+    nonlinear_solution = Solver.solve(
+        method="fenicsx",
+        residual_form=residual_form,
+        solution=solution,
+        petsc_options_prefix="physai_test_nonlinear_",
+    )
+    assert np.isfinite(nonlinear_solution.x.array).all()
+
+
+def test_meep_adapter_builds_and_runs_a_real_simulation():
+    meep = pytest.importorskip("meep")
+    result = Solver.solve(
+        method="meep",
+        simulation_builder=lambda mp: mp.Simulation(
+            cell_size=mp.Vector3(1, 1, 0), resolution=10,
+        ),
+        run_kwargs={"until": 0},
+    )
+    assert isinstance(result, meep.Simulation)
+
+
+def test_cupy_geometry_solver_uses_an_available_cuda_device():
+    cupy = pytest.importorskip("cupy")
+    try:
+        if cupy.cuda.runtime.getDeviceCount() < 1:
+            pytest.skip("CuPy is installed but no CUDA device is available")
+    except cupy.cuda.runtime.CUDARuntimeError as exc:
+        pytest.skip(f"CuPy cannot access a CUDA device: {exc}")
+    points, mask, values = Solver.solve(
+        geometry=box([(0.0, 1.0)]),
+        pde="poisson",
+        grid_points=8,
+        bc_value=lambda x: np.zeros(len(x)),
+        source=lambda x: np.ones(len(x)),
+        array_module="cupy",
+    )
+    assert points.shape == (8, 1)
+    assert mask.any()
+    assert np.isfinite(values[mask]).all()
+
+
+def test_embedded_geometry_solver_uses_geometry_path_without_optional_stack():
+    geometry = box([(0.0, 1.0)])
+    points, mask, values = Solver.solve(
+        geometry=geometry,
+        pde="poisson",
+        grid_points=12,
+        bc_value=lambda x: np.zeros(len(x)),
+        source=lambda x: np.ones(len(x)),
+    )
+    assert points.shape == (12, 1)
+    assert mask.dtype == bool
+    assert mask.any()
+    assert np.isfinite(values[mask]).all()

@@ -48,8 +48,23 @@ from physai.core.losses import (
     robin_loss,
     periodic_loss,
 )
+from physai.core.inverse import (
+    CoefficientSet,
+    InverseResidual,
+    TrainableCoefficient,
+    TrainableField,
+)
 from physai.core.pde_residual import build_residual, MixedResidual, PDEResidual
 from physai.geometry import BoundaryConditionSet, Geometry
+
+
+def _checkpoint_base_path(path: Union[str, Path]) -> str:
+    checkpoint_path = Path(path)
+    if checkpoint_path.suffix.lower() == ".npz":
+        checkpoint_path = checkpoint_path.with_suffix("")
+    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    return str(checkpoint_path)
+
 
 # ---------------------------------------------------------------------------
 # Training history
@@ -65,6 +80,8 @@ class TrainingHistory:
     wall_time:   List[float]          = field(default_factory=list)
     # Populated if validation points provided
     val_loss:    List[float]          = field(default_factory=list)
+    # Per-step physical values of trainable scalar coefficients (inverse problems)
+    coefficients: Dict[str, List[float]] = field(default_factory=dict)
 
     def record(
         self,
@@ -74,6 +91,7 @@ class TrainingHistory:
         lr: float,
         t: float,
         val: Optional[float] = None,
+        coefficients: Optional[Dict[str, float]] = None,
     ) -> None:
         self.steps.append(step)
         self.total_loss.append(total)
@@ -83,6 +101,9 @@ class TrainingHistory:
             self.terms.setdefault(k, []).append(v)
         if val is not None:
             self.val_loss.append(val)
+        if coefficients:
+            for k, v in coefficients.items():
+                self.coefficients.setdefault(k, []).append(float(v))
 
     def as_dict(self) -> Dict[str, Any]:
         return {
@@ -92,6 +113,7 @@ class TrainingHistory:
             "lr":         self.lr,
             "wall_time":  self.wall_time,
             "val_loss":   self.val_loss,
+            "coefficients": self.coefficients,
         }
 
     def save_npz(self, path: str) -> None:
@@ -105,6 +127,8 @@ class TrainingHistory:
             arrays[f"term_{k}"] = np.array(v)
         if self.val_loss:
             arrays["val_loss"] = np.array(self.val_loss)
+        for k, v in self.coefficients.items():
+            arrays[f"coef_{k}"] = np.array(v)
         np.savez(path, **arrays)
 
 
@@ -369,6 +393,13 @@ class Trainer:
     callbacks          : list of Callback instances
     log_every          : log interval in steps
     auto_optimizer     : AutoOptimizer instance for RAR (created if None)
+    trainable_coefficients : list of ``TrainableCoefficient`` (unknown scalars)
+                         and/or ``TrainableField`` (unknown c(x) fields) of the
+                         residual, identified jointly with the network from
+                         ``data_points``/``data_values`` (inverse problem). Works on
+                         every backend; current values are in ``trainer.coefficients``
+                         and their trajectories in ``trainer.history.coefficients``.
+                         See ``physai.core.inverse``.
 
     For ``config.model.arch == "spectral_element"`` (the USENO CP-factored
     model, see ``physai.models.spectral_element`` / ``spectralpinn``), do
@@ -385,6 +416,27 @@ class Trainer:
     equivalent for this architecture (see ``for_spectral_element`` and
     ``_train_spectral_element`` docstrings for exactly what is and isn't
     shared).
+
+    For ``config.model.arch == "hnn"``, train a Hamiltonian network from
+    observed phase-space states and vector-field values using
+    ``data_points``/``data_values``. This data-only mode does not take a PDE
+    residual or collocation points; ``model.model_fn`` is the canonical
+    Hamiltonian vector field, while ``model.forward(states)`` returns H.
+
+    For ``config.model.arch == "lnn"``, the same data-only mode accepts
+    generalized-coordinate states ``[q, q_dot]`` (optionally followed by
+    explicit time ``t``) and measured accelerations ``q_ddot``;
+    ``model.model_fn`` derives acceleration from the learned scalar
+    Lagrangian through the Euler-Lagrange equations.
+
+    For a field theory, use ``model_arch="field_lnn"`` with a structured
+    coordinate-to-field network and ``LagrangianFieldResidual``. It follows
+    the ordinary residual-training path over spacetime collocation points.
+
+    ``config.model.arch == "deep_ritz"`` describes a variational energy
+    minimization problem and must be trained with
+    ``physai.models.DeepRitzTrainer``; this residual-based Trainer rejects
+    that architecture so it cannot silently optimize the wrong objective.
     """
 
     def __init__(
@@ -412,6 +464,7 @@ class Trainer:
         callbacks: Optional[List[Callback]] = None,
         log_every: int = 100,
         auto_optimizer: Optional[AutoOptimizer] = None,
+        trainable_coefficients: Optional[Sequence[Union[TrainableCoefficient, TrainableField]]] = None,
         live_dashboard: bool = False,
         dashboard_chat: bool = False,
         dashboard_model_path: Optional[str] = None,
@@ -431,14 +484,14 @@ class Trainer:
         dashboard_model_path : path to a local GGUF model for the chat panel.
         dashboard_report_file : PDF training summary path written when the
             dashboard run ends; set to None to disable report generation.
-        diff_mode : differentiation strategy ("reverse" | "forward" |
-            "taylor") used by the Trainer's *own* derivative helper
+        diff_mode : first-order differentiation strategy ("reverse" |
+            "forward") used by the Trainer's *own* derivative helper
             (``_spatial_grad``, used for Neumann/Robin boundary condition
             evaluation). This is independent of any ``diff_mode`` already
             configured on ``residual`` itself — set that on the residual
-            instance (e.g. ``build_residual("heat", backend,
-            diff_mode="taylor")``) to control the PDE residual's own
-            derivative computation. Default "reverse" matches prior
+            instance to control the PDE residual's derivative computation.
+            Taylor mode is a second-order derivative operation, not a
+            general first-order strategy. Default "reverse" matches prior
             behavior exactly.
         compile : if True, compile the per-step loss computation
             (``self._composite`` — the actual PDE/BC/IC/data loss
@@ -478,6 +531,48 @@ class Trainer:
             smaller win than XLA does, so it's opt-in via this dict
             rather than silently assumed).
         """
+        if diff_mode not in {"reverse", "forward"}:
+            raise ValueError(
+                "Trainer diff_mode must be 'reverse' or 'forward'; "
+                "'taylor' computes second-order derivatives and cannot "
+                "be used for first-order boundary gradients."
+            )
+
+        if trainable_coefficients:
+            _arch = getattr(config.model, "arch", None)
+            if grid_inputs is not None:
+                raise ValueError(
+                    "trainable_coefficients need a PDE residual; grid-supervised FNO mode has none. "
+                    "Use pointwise FNO training with a residual and collocation_points."
+                )
+            if _arch in ("hnn", "lnn"):
+                raise NotImplementedError(
+                    f"arch='{_arch}' fits a scalar energy from state/derivative pairs; it has no PDE "
+                    "residual coefficients to identify, so trainable_coefficients does not apply."
+                )
+            if _arch == "spectral_element":
+                raise NotImplementedError(
+                    "trainable_coefficients are not supported for arch='spectral_element': its "
+                    "operator matrices are assembled once from numeric dim_coeffs."
+                )
+            if _arch == "deep_ritz":
+                raise ValueError(
+                    "Use physai.models.DeepRitzTrainer(..., trainable_coefficients=...) for Deep Ritz."
+                )
+            if residual is None:
+                raise ValueError("trainable_coefficients require a residual.")
+            if all(v is None for v in (data_points, ic_points, bc_points, boundary_conditions)):
+                raise ValueError(
+                    "trainable_coefficients need observations to be identifiable: pass "
+                    "data_points/data_values (and/or IC/BC data)."
+                )
+            if data_points is None:
+                warnings.warn(
+                    "Inverse problem without data_points/data_values: coefficients are only "
+                    "constrained by IC/BC data and may be poorly identifiable.",
+                    UserWarning, stacklevel=2,
+                )
+
         for points, values, label in (
             (bc_points, bc_values, "boundary"),
             (ic_points, ic_values, "initial-condition"),
@@ -516,6 +611,10 @@ class Trainer:
         self.model      = model
         self.residual   = residual
         self.diff_mode  = diff_mode
+        self._coef_set: Optional[CoefficientSet] = None
+        self._inverse_checked = False
+        if trainable_coefficients:
+            self._setup_inverse(trainable_coefficients)
 
         self._compile        = compile
         self._compile_kwargs = compile_kwargs or {}
@@ -595,6 +694,116 @@ class Trainer:
                     "Grid-supervised FNO mode accepts grid_val_inputs/grid_val_targets "
                     "for validation and does not accept pointwise BC, IC, or validation data."
                 )
+        elif config.model.arch == "hnn":
+            if residual is not None or collocation_points is not None:
+                raise ValueError(
+                    "HNN supervised mode uses data_points/data_values only; "
+                    "omit residual and collocation_points."
+                )
+            if data_points is None or data_values is None:
+                raise ValueError(
+                    "HNN training requires data_points=[N, 2d] states and "
+                    "data_values=[N, 2d] Hamiltonian vector-field targets."
+                )
+            if any(value is not None for value in (
+                bc_points, bc_values, boundary_conditions, ic_points, ic_values,
+            )):
+                raise ValueError(
+                    "HNN supervised mode accepts phase-space state/derivative "
+                    "pairs and optional validation pairs, not PDE BC/IC data."
+                )
+            if getattr(model, "arch", None) != "hnn" or not hasattr(model, "dim"):
+                raise TypeError("config.model.arch='hnn' requires a physai HNN model.")
+            if data_points.ndim != 2 or data_points.shape[1] != 2 * model.dim:
+                raise ValueError(
+                    f"HNN states must have shape [N, {2 * model.dim}]; got {tuple(data_points.shape)}."
+                )
+            if data_values.ndim != 2 or data_values.shape != data_points.shape:
+                raise ValueError(
+                    f"HNN vector-field targets must match state shape {tuple(data_points.shape)}; "
+                    f"got {tuple(data_values.shape)}."
+                )
+            if (val_points is None) != (val_values is None):
+                raise ValueError("HNN validation requires both val_points and val_values.")
+            if val_points is not None and (
+                val_points.ndim != 2
+                or val_points.shape[1] != 2 * model.dim
+                or val_values.ndim != 2
+                or val_values.shape != val_points.shape
+            ):
+                raise ValueError(
+                    f"HNN validation states and vector-field targets must have matching shape "
+                    f"[N, {2 * model.dim}]."
+                )
+        elif config.model.arch == "lnn":
+            if residual is not None or collocation_points is not None:
+                raise ValueError(
+                    "LNN supervised mode uses data_points/data_values only; "
+                    "omit residual and collocation_points."
+                )
+            if data_points is None or data_values is None:
+                raise ValueError(
+                    "LNN training requires data_points=[N, 2d] [q, q_dot] states "
+                    "and data_values=[N, d] acceleration targets."
+                )
+            if any(value is not None for value in (
+                bc_points, bc_values, boundary_conditions, ic_points, ic_values,
+            )):
+                raise ValueError(
+                    "LNN supervised mode accepts generalized-coordinate state/acceleration "
+                    "pairs and optional validation pairs, not PDE BC/IC data."
+                )
+            if getattr(model, "arch", None) != "lnn" or not hasattr(model, "dim"):
+                raise TypeError("config.model.arch='lnn' requires a physai LNN model.")
+            state_width = 2 * model.dim + int(model.time_dependent)
+            if data_points.ndim != 2 or data_points.shape[1] != state_width:
+                raise ValueError(
+                    f"LNN states must have shape [N, {state_width}]; "
+                    f"got {tuple(data_points.shape)}."
+                )
+            if data_values.ndim != 2 or data_values.shape != (data_points.shape[0], model.dim):
+                raise ValueError(
+                    f"LNN acceleration targets must have shape [N, {model.dim}]; "
+                    f"got {tuple(data_values.shape)}."
+                )
+            if (val_points is None) != (val_values is None):
+                raise ValueError("LNN validation requires both val_points and val_values.")
+            if val_points is not None and (
+                val_points.ndim != 2
+                or val_points.shape[1] != state_width
+                or val_values.ndim != 2
+                or val_values.shape != (val_points.shape[0], model.dim)
+            ):
+                raise ValueError(
+                    f"LNN validation states must have shape [N, {state_width}] "
+                    f"and acceleration targets [N, {model.dim}]."
+                )
+        elif config.model.arch == "deep_ritz":
+            raise ValueError(
+                "Deep Ritz minimizes a variational energy density. Use "
+                "physai.models.DeepRitzTrainer instead of the residual-based Trainer."
+            )
+        elif config.model.arch == "field_lnn":
+            if residual is None or collocation_points is None:
+                raise ValueError(
+                    "Field LNN training requires a LagrangianFieldResidual and "
+                    "spacetime collocation_points."
+                )
+            if getattr(model, "arch", None) != "field_lnn" or not hasattr(model, "field_shape"):
+                raise TypeError(
+                    "config.model.arch='field_lnn' requires a LagrangianFieldNetwork."
+                )
+            if config.model.field_shape is not None and tuple(model.field_shape) != tuple(config.model.field_shape):
+                raise ValueError(
+                    "field_lnn model field_shape must match config.model.field_shape."
+                )
+            if collocation_points is not None and (
+                collocation_points.ndim != 2
+                or collocation_points.shape[1] != model.spatial_dim
+            ):
+                raise ValueError(
+                    f"Field LNN collocation points must have shape [N, {model.spatial_dim}]."
+                )
         elif residual is None or collocation_points is None:
             raise ValueError("Pointwise Trainer mode requires both residual and collocation_points.")
         elif getattr(collocation_points, "ndim", None) != 2 or collocation_points.shape[0] == 0:
@@ -630,17 +839,35 @@ class Trainer:
         self._optimizer_model = getattr(model, "_model", None)
         if self._optimizer_model is None:
             self._optimizer_model = model.parameters()
+        _opt_target = self._optimizer_model
+        if self._coef_set is not None and backend.name in ("torch", "paddle"):
+            # eager backends: coefficient (and field-network) parameters join the optimizer
+            _base = _opt_target.parameters() if hasattr(_opt_target, "parameters") else _opt_target
+            _opt_target = list(_base) + self._coef_set.raw_parameters()
         self._optimizer = backend.build_optimizer(
-            model          = self._optimizer_model,
+            model          = _opt_target,
             optimizer_name = tc.optimizer_name,
             lr             = tc.learning_rate,
             weight_decay   = tc.weight_decay if tc.weight_decay > 0 else 0.0,
         )
 
-        # Loss composite
+        # Loss composite. The balancing strategy is chosen by AutoOptimizer
+        # (TrainingConfig.loss_strategy): gradient-norm self-adaptive
+        # weights for residual-based PINN training by default.
+        self._loss_strategy = self._resolve_loss_strategy(tc)
+        # JAX cannot reweight inside the traced loss (it needs concrete
+        # values), so there the composite stays "fixed" and the Trainer
+        # updates its weights eagerly between steps — see
+        # _update_jax_loss_weights.
+        self._jax_grad_norm = (
+            backend.name == "jax" and self._loss_strategy == "grad_norm"
+        )
         self._composite = WeightedLossComposite(
-            backend  = backend,
-            strategy = "fixed",
+            backend          = backend,
+            strategy         = "fixed" if self._jax_grad_norm else self._loss_strategy,
+            reweight_every   = max(1, int(getattr(tc, "loss_reweight_every", 100))),
+            grad_norm_target = getattr(tc, "grad_norm_target", "pde"),
+            grad_norm_ema    = float(getattr(tc, "grad_norm_ema", 0.0)),
         )
 
         # If an arbitrary-geometry BoundaryConditionSet was given, sample
@@ -814,6 +1041,114 @@ class Trainer:
         return self.history
 
     # ------------------------------------------------------------------
+    # Adaptive loss balancing
+    # ------------------------------------------------------------------
+
+    # ------------------------------------------------------------------
+    # Inverse problems (trainable PDE coefficients / fields)
+    # ------------------------------------------------------------------
+
+    def _setup_inverse(self, items: Sequence[Any]) -> None:
+        """Wrap the residual so the named coefficients become trainable."""
+        cs = CoefficientSet(self.backend, items, dtype=self.config.training.dtype)
+        self._coef_set = cs
+        self.residual = InverseResidual(self.residual, cs)
+
+    def _all_params(self) -> List[Any]:
+        """Model parameters plus trainable coefficient / field parameters
+        (torch / paddle / tensorflow; on JAX they live in the combined pytree)."""
+        params = list(self.model.parameters())
+        cs = getattr(self, "_coef_set", None)
+        if cs is not None:
+            params += cs.raw_parameters()
+        return params
+
+    @property
+    def coefficients(self) -> Dict[str, float]:
+        """Current values of the trainable scalar coefficients (empty if none)."""
+        cs = getattr(self, "_coef_set", None)
+        if cs is None or not cs.coefficients:
+            return {}
+        return cs.floats()
+
+    def field_values(self, name: str, points: Any) -> np.ndarray:
+        """Evaluate trainable field ``name`` at ``points`` and return a numpy array."""
+        cs = getattr(self, "_coef_set", None)
+        if cs is None or name not in cs.fields:
+            raise KeyError(f"No trainable field named '{name}'.")
+        return cs.field_values_np(name, points)
+
+    def _jax_bind(self, params: Any) -> None:
+        """Bind a JAX parameter pytree to the model (and to the coefficient
+        set when this is an inverse problem, where it is ``{"model", "coef"}``)."""
+        cs = getattr(self, "_coef_set", None)
+        if cs is None:
+            self.model.set_jax_params(params)
+        else:
+            self.model.set_jax_params(params["model"])
+            cs.jax_bind(params["coef"])
+
+    def _check_inverse_sensitivity(self) -> None:
+        cs = getattr(self, "_coef_set", None)
+        if cs is None or self._inverse_checked or self._coll is None:
+            return
+        self._inverse_checked = True
+        self.residual.check_sensitivity(self.model.model_fn, self._coll)
+
+    def _resolve_loss_strategy(self, tc: Any) -> str:
+        """
+        Strategy requested by the config, downgraded to ``"fixed"`` (with a
+        warning) wherever it cannot run: under ``compile=True`` (per-term
+        autograd inside a compiled region), and on JAX for strategies that
+        read concrete loss values inside the traced step.
+        """
+        strategy = getattr(tc, "loss_strategy", "fixed")
+        if strategy == "fixed":
+            return "fixed"
+        if self._compile:
+            warnings.warn(
+                f"loss_strategy='{strategy}' is not supported with "
+                f"Trainer(compile=True); using static loss weights.",
+                UserWarning,
+                stacklevel=3,
+            )
+            return "fixed"
+        if self.backend.name == "jax" and strategy != "grad_norm":
+            warnings.warn(
+                f"loss_strategy='{strategy}' cannot run inside JAX's traced "
+                f"loss; using static loss weights. 'grad_norm' is supported.",
+                UserWarning,
+                stacklevel=3,
+            )
+            return "fixed"
+        return strategy
+
+    def _prepare_adaptive_losses(self, tape: Any = None) -> None:
+        """Give the composite what ``grad_norm`` needs on torch / paddle /
+        tensorflow: the shared parameter list and, on TF, the live tape."""
+        if getattr(self, "_loss_strategy", "fixed") != "grad_norm":
+            return
+        if getattr(self, "_jax_grad_norm", False) or self._composite is None:
+            return
+        self._composite.set_shared_params(list(self.model.parameters()))
+        if tape is not None:
+            self._composite.set_tape(tape)
+
+    def _update_jax_loss_weights(self, params: Any) -> None:
+        """JAX gradient-norm reweighting, run eagerly (outside the traced
+        step) every ``loss_reweight_every`` calls."""
+        if not getattr(self, "_jax_grad_norm", False) or self._composite is None:
+            return
+        calls = getattr(self, "_jax_lw_calls", 0)
+        self._jax_lw_calls = calls + 1
+        if calls % self._composite.reweight_every != 0:
+            return
+        self._composite.register_jax_params_fns(self._jax_bind)
+        self._composite.update_grad_norm_weights_jax(params)
+        # the per-term functions rebind the model to traced params
+        self._jax_bind(params)
+
+    # ------------------------------------------------------------------
     # Loss term registration
     # ------------------------------------------------------------------
 
@@ -978,38 +1313,14 @@ class Trainer:
     def _spatial_grad(self, points: Tensor) -> Tensor:
         """
         ∇u(points) w.r.t. the *full* model input (spatial dims, and the
-        time column if present), via the same
-        ``backend.grad(lambda x: backend.sum(fn(x)))`` trick already used
-        throughout ``pde_residual.py`` for first derivatives — summing
-        over the batch is valid *for reverse-mode* because each sample's
-        output only depends on its own row of ``points``, so VJP's
-        row-wise structure naturally recovers the per-sample gradient
-        unaffected by the sum.
-
-        That trick does not carry over to ``mode="forward"``/``"taylor"``:
-        a forward-mode JVP sweep differentiates the *scalar* result of
-        ``sum(fn(x))`` directly, which has no per-row structure to
-        recover — it collapses the whole batch into one number per input
-        dimension, not one gradient row per point. So for those two
-        modes this falls back to an explicit per-sample loop instead
-        (each single-row call is still shape-correct, since the sum
-        trick degenerates to the ordinary single-point gradient when
-        the batch has exactly one row). This is only used for BC
-        evaluation (Neumann/Robin), not the hot per-step PDE residual
-        path, so the extra Python-level loop here is an acceptable
-        trade for correctness rather than silently returning a
-        collapsed, wrongly-shaped gradient.
+        time column if present. The summed scalar objective makes the
+        reverse-mode VJP and forward-mode Jacobian return the same
+        per-input gradient shape.
         """
         b = self.backend
         fn = self.model.model_fn
         g_fn = b.grad(lambda x: b.sum(fn(x)), mode=self.diff_mode)
-
-        if self.diff_mode == "reverse":
-            return g_fn(points)
-
-        n = points.shape[0]
-        rows = [g_fn(points[i:i + 1]) for i in range(n)]
-        return b.stack(rows, axis=0)
+        return g_fn(points)
 
     def _bc_condition_loss(self, bc: Any) -> Tensor:
         """
@@ -1219,11 +1530,12 @@ class Trainer:
         tc  = self.config.training
 
         self._optimizer.zero_grad()
+        self._prepare_adaptive_losses()
         total, breakdown = self._get_composite_fn()()
         total.backward()
 
         if tc.grad_clip_norm is not None:
-            _clip_gradients(b, self.model.parameters(), tc.grad_clip_norm)
+            _clip_gradients(b, self._all_params(), tc.grad_clip_norm)
 
         self._optimizer.step()
 
@@ -1246,11 +1558,12 @@ class Trainer:
         tc  = self.config.training
 
         self._optimizer.clear_grad()
+        self._prepare_adaptive_losses()
         total, breakdown = self._get_composite_fn()()
         total.backward()
 
         if tc.grad_clip_norm is not None:
-            _clip_gradients(b, self.model.parameters(), tc.grad_clip_norm)
+            _clip_gradients(b, self._all_params(), tc.grad_clip_norm)
 
         self._optimizer.step()
         self._optimizer.clear_grad()
@@ -1265,18 +1578,19 @@ class Trainer:
         tc = self.config.training
 
         with tf.GradientTape(persistent=True) as tape:
-            for var in self.model.parameters():
+            for var in self._all_params():
                 tape.watch(var)
+            self._prepare_adaptive_losses(tape)
             total, breakdown = self._get_composite_fn()()
 
-        grads = tape.gradient(total, self.model.parameters())
+        grads = tape.gradient(total, self._all_params())
         del tape
 
         if tc.grad_clip_norm is not None:
             grads = _clip_grad_dict(b, grads, tc.grad_clip_norm)
 
         self._optimizer.apply_gradients(
-            zip(grads, self.model.parameters())
+            zip(grads, self._all_params())
         )
 
         total_val = float(b.to_numpy(total))
@@ -1302,10 +1616,14 @@ class Trainer:
                 "running a training step directly."
             )
 
+        # Eager gradient-norm reweighting (no-op unless loss_strategy is
+        # "grad_norm"); must happen outside the traced loss_fn below.
+        self._update_jax_loss_weights(params)
+
         def loss_fn(p: Any) -> Any:
             # Bind params onto the model itself — forward() reads
             # model._init_params, so this MUST go through set_jax_params().
-            self.model.set_jax_params(p)
+            self._jax_bind(p)
             # record_history=False: this runs *inside* jax.value_and_grad's
             # trace, where every value is a tracer, not a concrete array —
             # WeightedLossComposite's normal history bookkeeping calls
@@ -1327,7 +1645,7 @@ class Trainer:
             grads, self._jax_opt_state, params
         )
         self._jax_params = optax.apply_updates(params, updates)
-        self.model.set_jax_params(self._jax_params)
+        self._jax_bind(self._jax_params)
 
         total_val = float(np.asarray(total))
         bd_val    = {k: float(np.asarray(v)) for k, v in breakdown.items()}
@@ -1362,7 +1680,18 @@ class Trainer:
         Call it directly only when a JAX step is needed before ``train()``.
         """
         import optax
-        self._jax_params    = self.model.init_jax_params(dummy_input)
+        model_params = self.model.init_jax_params(dummy_input)
+        cs = getattr(self, "_coef_set", None)
+        if cs is None:
+            self._jax_params = model_params
+        else:
+            if model_params is None:
+                raise RuntimeError(
+                    "trainable_coefficients on JAX need a flax-backed model with a parameter "
+                    "pytree (install 'physai[jax]')."
+                )
+            self._jax_params = {"model": model_params, "coef": cs.jax_init()}
+            self._jax_bind(self._jax_params)
         self._jax_opt_state = self._optimizer.init(self._jax_params)
 
     # ------------------------------------------------------------------
@@ -1383,6 +1712,25 @@ class Trainer:
     # ------------------------------------------------------------------
 
     def _lbfgs_phase(self) -> None:
+        # L-BFGS line searches need a fixed objective: freeze the current
+        # (adapted) loss weights for the phase, then restore the strategy.
+        comp = self._composite
+        saved = (
+            getattr(comp, "strategy", "fixed"),
+            getattr(self, "_loss_strategy", "fixed"),
+            getattr(self, "_jax_grad_norm", False),
+        )
+        if comp is not None:
+            comp.strategy = "fixed"
+        self._loss_strategy, self._jax_grad_norm = "fixed", False
+        try:
+            self._lbfgs_phase_dispatch()
+        finally:
+            if comp is not None:
+                comp.strategy = saved[0]
+            self._loss_strategy, self._jax_grad_norm = saved[1], saved[2]
+
+    def _lbfgs_phase_dispatch(self) -> None:
         n = self.backend.name
         if n == "torch":
             self._lbfgs_phase_torch()
@@ -1426,7 +1774,7 @@ class Trainer:
 
         tc       = self.config.training
         lbfgs_opt = torch.optim.LBFGS(
-            self.model.parameters(),
+            self._all_params(),
             max_iter    = tc.lbfgs_max_iter,
             history_size = 50,
             line_search_fn = "strong_wolfe",
@@ -1480,7 +1828,7 @@ class Trainer:
             # value_and_grad_from_state traces this function too, so a
             # concrete-value history append here would hit the same
             # TracerArrayConversionError _step_jax's docstring explains.
-            self.model.set_jax_params(p)
+            self._jax_bind(p)
             total, _breakdown = self._composite(record_history=False)
             return total
 
@@ -1495,7 +1843,7 @@ class Trainer:
                 value=value, grad=grad, value_fn=_loss_only,
             )
             params = optax.apply_updates(params, updates)
-            self.model.set_jax_params(params)
+            self._jax_bind(params)
 
         self._jax_params = params
         # One concrete (non-traced) evaluation to record a final history
@@ -1524,7 +1872,7 @@ class Trainer:
             cb.on_lbfgs_begin(self)
 
         tc        = self.config.training
-        variables = list(self.model.parameters())
+        variables = self._all_params()
         shapes    = [v.shape for v in variables]
         sizes     = [int(tf.reduce_prod(s)) for s in shapes]
 
@@ -1601,6 +1949,8 @@ class Trainer:
     def train(
         self,
         extra_epochs: Optional[int] = None,
+        *,
+        save_path: Optional[Union[str, Path]] = None,
     ) -> TrainingHistory:
         """
         Run the full training procedure defined by ``self.config``.
@@ -1610,16 +1960,26 @@ class Trainer:
         extra_epochs : if provided, run this many additional epochs
                        on top of config.problem.max_epochs (useful for
                        resume-from-checkpoint).
+        save_path : optional checkpoint path. If provided, save the trained
+                    model to this ``.npz`` path after successful training.
 
         Returns
         -------
         TrainingHistory
         """
         if self.config.model.arch == "spectral_element":
-            return self._train_spectral_element(extra_epochs)
+            history = self._train_spectral_element(extra_epochs)
+            if save_path is not None:
+                self.save_checkpoint(_checkpoint_base_path(save_path))
+            return history
 
         if self.backend.name == "jax" and getattr(self, "_jax_params", None) is None:
-            dummy_input = self._grid_x[:1] if self._grid_x is not None else self._coll
+            if self._grid_x is not None:
+                dummy_input = self._grid_x[:1]
+            elif self._coll is not None:
+                dummy_input = self._coll
+            else:
+                dummy_input = self._d_pts[:1]
             self.init_jax(dummy_input)
 
         from physai.chat_setup import ensure_chat_consent
@@ -1628,6 +1988,8 @@ class Trainer:
         tc         = self.config.training
         max_epochs = (extra_epochs or 0) + self.config.problem.max_epochs
         self._t0   = time.perf_counter()
+
+        self._check_inverse_sensitivity()
 
         for cb in self.callbacks:
             cb.on_train_begin(self)
@@ -1651,7 +2013,10 @@ class Trainer:
             val_loss = None
             if step % self.log_every == 0:
                 val_loss = self._val_loss()
-            self.history.record(step, total_val, bd_val, lr_now, elapsed, val_loss)
+            self.history.record(
+                step, total_val, bd_val, lr_now, elapsed, val_loss,
+                coefficients=self.coefficients,
+            )
 
             # Callbacks
             for cb in self.callbacks:
@@ -1670,6 +2035,8 @@ class Trainer:
         for cb in self.callbacks:
             cb.on_train_end(self)
 
+        if save_path is not None:
+            self.save_checkpoint(_checkpoint_base_path(save_path))
         return self.history
 
     # ------------------------------------------------------------------
@@ -1698,6 +2065,9 @@ class Trainer:
         state    = {"_step": np.array(self._step)}
         for name, param in dict(self.model.named_parameters()).items():
             state[f"param::{name}"] = b.to_numpy(param)
+        cs = getattr(self, "_coef_set", None)
+        if cs is not None:
+            state.update(cs.state_arrays())
         np.savez(path + ".npz", **state)
 
     def load_checkpoint(self, path: str) -> None:
@@ -1711,6 +2081,7 @@ class Trainer:
         self._step = int(archive["_step"])
         b          = self.backend
         prefix     = "param::"
+        cs         = getattr(self, "_coef_set", None)
 
         if b.name == "torch":
             import torch
@@ -1771,8 +2142,17 @@ class Trainer:
             items = [(k, arr) for k, arr in archive.items() if k.startswith(prefix)]
             items.sort(key=lambda kv: _index(kv[0]))
             leaves = [arr for _, arr in items]
-            treedef = jax.tree_util.tree_structure(self._jax_params)
-            self._jax_params = jax.tree_util.tree_unflatten(treedef, leaves)
+            model_tree = self._jax_params if cs is None else self._jax_params["model"]
+            treedef = jax.tree_util.tree_structure(model_tree)
+            restored = jax.tree_util.tree_unflatten(treedef, leaves)
+            if cs is None:
+                self._jax_params = restored
+            else:
+                cs.load_state({k: archive[k] for k in archive.files})
+                self._jax_params = {"model": restored, "coef": cs.jax_tree}
+                self._jax_bind(self._jax_params)
+        if cs is not None and b.name != "jax":
+            cs.load_state({k: archive[k] for k in archive.files})
 
     # ------------------------------------------------------------------
     # Prediction

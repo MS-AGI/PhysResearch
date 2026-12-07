@@ -384,6 +384,10 @@ class RichDashboardCallback(Callback):
     def _export_report(self, trainer: Any) -> None:
         """Write a polished PDF summary and loss-history plot."""
         try:
+            import matplotlib
+            # PDF reports are written from terminal training runs, including
+            # headless Windows/Linux environments without a Tk display.
+            matplotlib.use("Agg", force=True)
             import matplotlib.pyplot as plt
             import numpy as np
             from matplotlib.backends.backend_pdf import PdfPages

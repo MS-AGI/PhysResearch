@@ -605,11 +605,14 @@ class WeightedLossComposite:
         relobralo_decay: float = 0.99,
         grad_norm_target: Optional[str] = None,
         uncertainty_lr: float = 1e-2,
+        grad_norm_ema: float = 0.0,
     ) -> None:
         if strategy not in self._VALID_STRATEGIES:
             raise ValueError(
                 f"Unknown strategy '{strategy}'. Choose from {sorted(self._VALID_STRATEGIES)}."
             )
+        if not 0.0 <= grad_norm_ema < 1.0:
+            raise ValueError(f"grad_norm_ema must be in [0, 1), got {grad_norm_ema!r}.")
         self.backend          = backend
         self.strategy         = strategy
         self.reweight_every   = reweight_every
@@ -620,6 +623,12 @@ class WeightedLossComposite:
         # against for "grad_norm" (defaults to the first term added, e.g.
         # typically "pde" — the usual anchor in PINN loss balancing).
         self.grad_norm_target = grad_norm_target
+        # Exponential moving average applied to successive grad_norm weight
+        # updates (Wang et al. use 0.9). 0.0 = overwrite every time (the
+        # original behaviour). The first update is always applied in full,
+        # so hand-picked initial weights do not delay adaptation.
+        self.grad_norm_ema = grad_norm_ema
+        self._grad_norm_initialized = False
 
         self._terms:  List[LossTerm] = []
         self._step:   int = 0
@@ -729,9 +738,12 @@ class WeightedLossComposite:
         raw_grad_norms: Dict[str, float] = {}
 
         grad_norm_ready = self.strategy == "grad_norm" and self._grad_norm_backend_ready(params)
+        # Per-term gradient norms cost one extra backward pass per term, so
+        # they are only measured on the steps that actually reweight.
+        measure_grad_norm = grad_norm_ready and self._step % self.reweight_every == 0
 
         for term in self._terms:
-            if grad_norm_ready:
+            if measure_grad_norm:
                 val, gnorm = self._eval_with_grad_norm(term, params)
                 raw_grad_norms[term.name] = gnorm
             else:
@@ -746,7 +758,7 @@ class WeightedLossComposite:
             self._relobralo_reweight(values)
         elif self.strategy == "grad_norm":
             if grad_norm_ready:
-                if self._step % self.reweight_every == 0:
+                if measure_grad_norm:
                     self._grad_norm_reweight(raw_grad_norms)
             else:
                 self._warn_fallback("grad_norm")
@@ -988,11 +1000,68 @@ class WeightedLossComposite:
         so ``weight_i * ||grad_i|| ≈ ||grad_target||``, i.e.
         ``weight_i = ||grad_target|| / (||grad_i|| + eps)``.
         """
-        target_name = self.grad_norm_target or self._terms[0].name
-        target_norm = raw_grad_norms.get(target_name, 1.0)
+        target_name = self.grad_norm_target
+        if target_name not in raw_grad_norms:
+            # e.g. grad_norm_target="pde" but this problem has no "pde"
+            # term: anchor on the first measured term instead of an
+            # arbitrary norm of 1.0.
+            target_name = next(
+                (t.name for t in self._terms if t.name in raw_grad_norms), None
+            )
+            if target_name is None:
+                return
+        target_norm = raw_grad_norms[target_name]
+        alpha = self.grad_norm_ema if self._grad_norm_initialized else 0.0
         for term in self._terms:
-            gnorm = raw_grad_norms.get(term.name, target_norm)
-            term.weight = target_norm / (gnorm + _EPS)
+            if term.name not in raw_grad_norms:
+                continue  # not measured this round: keep its weight
+            new_w = target_norm / (raw_grad_norms[term.name] + _EPS)
+            term.weight = alpha * term.weight + (1.0 - alpha) * new_w
+        self._grad_norm_initialized = True
+
+    def register_jax_params_fns(self, bind_params: Callable[[Any], None]) -> "WeightedLossComposite":
+        """
+        Give every term that has no ``params_fn`` one derived from its own
+        zero-argument ``fn``: ``params_fn(p) = (bind_params(p), fn())[1]``.
+        ``bind_params`` must make the model evaluate with parameter pytree
+        ``p`` (e.g. ``model.set_jax_params``). Used by trainers so
+        ``update_grad_norm_weights_jax`` works without every loss term
+        being re-declared in functional form.
+        """
+        for term in self._terms:
+            if term.name not in self._jax_params_fns:
+                def _pf(p: Any, _f: Callable[[], Tensor] = term.fn) -> Tensor:
+                    bind_params(p)
+                    return _f()
+                self._jax_params_fns[term.name] = _pf
+        return self
+
+    def update_grad_norm_weights_jax(self, params: Any) -> Dict[str, float]:
+        """
+        Eager (non-traced) GradNorm-style reweighting for JAX.
+
+        ``__call__(strategy="grad_norm")`` cannot run inside
+        ``jax.value_and_grad`` (it converts values to Python floats), so JAX
+        trainers call this *outside* the traced step, at concrete
+        ``params``, every ``reweight_every`` steps, and keep the composite
+        itself on ``strategy="fixed"`` inside the trace. Terms must have a
+        ``params_fn`` (see ``register_jax_params_fns``). Returns the
+        measured per-term gradient norms.
+        """
+        import jax
+        import jax.numpy as jnp
+
+        norms: Dict[str, float] = {}
+        for term in self._terms:
+            params_fn = self._jax_params_fns.get(term.name)
+            if params_fn is None:
+                continue
+            g = jax.grad(params_fn)(params)
+            sq = sum(float(jnp.sum(leaf ** 2)) for leaf in jax.tree_util.tree_leaves(g))
+            norms[term.name] = math.sqrt(sq + _EPS)
+        if norms:
+            self._grad_norm_reweight(norms)
+        return norms
 
     def summary(self) -> Dict[str, Any]:
         return {

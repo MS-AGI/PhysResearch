@@ -314,6 +314,9 @@ class TorchBackend(AbstractBackend):
     def einsum(self, equation: str, *operands: torch.Tensor) -> torch.Tensor:
         return torch.einsum(equation, *operands)
 
+    def solve(self, matrix: torch.Tensor, rhs: torch.Tensor) -> torch.Tensor:
+        return torch.linalg.solve(matrix, rhs.unsqueeze(-1)).squeeze(-1)
+
     # ------------------------------------------------------------------
     # FFT
     # ------------------------------------------------------------------
@@ -356,36 +359,9 @@ class TorchBackend(AbstractBackend):
         func: Callable[..., torch.Tensor],
         argnums_list: List[int],
     ) -> Callable[..., torch.Tensor]:
-        """
-        Forward-mode gradient: sweeps one-hot tangents over the last axis
-        of each selected input and stacks the resulting JVPs. Cheapest when
-        ``func`` has many output components relative to input width (e.g.
-        coupled/mixed residual systems), since it needs one forward pass
-        per input dimension rather than one reverse pass per output.
-        """
-        @functools.wraps(func)
-        def grad_fn(*args: Any, **kwargs: Any) -> Any:
-            modified = list(args)
-            outs = []
-            for idx in argnums_list:
-                x = modified[idx]
-                n_dims = x.shape[-1]
-
-                def f_single(xi: torch.Tensor, _idx: int = idx) -> torch.Tensor:
-                    call_args = list(modified)
-                    call_args[_idx] = xi
-                    return func(*call_args, **kwargs)
-
-                cols = []
-                for d in range(n_dims):
-                    tangent = torch.zeros_like(x)
-                    tangent[..., d] = 1.0
-                    _, jv = self.jvp(f_single, x, tangent)
-                    cols.append(jv[..., None] if jv.dim() == x.dim() - 1 else jv)
-                outs.append(torch.cat(cols, dim=-1) if cols[0].dim() else torch.stack(cols, dim=-1))
-            return outs[0] if len(outs) == 1 else tuple(outs)
-
-        return grad_fn
+        """Return the full Jacobian using forward-mode AD."""
+        selected = argnums_list[0] if len(argnums_list) == 1 else tuple(argnums_list)
+        return torch.func.jacfwd(func, argnums=selected)
 
     def _grad_taylor(
         self,
@@ -393,12 +369,11 @@ class TorchBackend(AbstractBackend):
         argnums_list: List[int],
     ) -> Callable[..., torch.Tensor]:
         """
-        Forward-over-forward ("Taylor-mode") directional second derivative:
-        nests two JVPs so ∂²func/∂x_d² along each basis direction is
-        obtained without a reverse-mode pass. Returns the same shape as
-        ``_grad_forward`` but containing second derivatives — used by
-        ``core.pde_residual`` for cheap Laplacian diagonals in low input
-        dimension.
+        Return second directional derivatives along each input basis direction.
+
+        For tensor outputs the result has the output shape followed by the
+        input shape; scalar outputs therefore produce the Hessian diagonal in
+        the input shape.
         """
         @functools.wraps(func)
         def grad2_fn(*args: Any, **kwargs: Any) -> Any:
@@ -406,7 +381,6 @@ class TorchBackend(AbstractBackend):
             outs = []
             for idx in argnums_list:
                 x = modified[idx]
-                n_dims = x.shape[-1]
 
                 def f_single(xi: torch.Tensor, _idx: int = idx) -> torch.Tensor:
                     call_args = list(modified)
@@ -414,17 +388,20 @@ class TorchBackend(AbstractBackend):
                     return func(*call_args, **kwargs)
 
                 cols = []
-                for d in range(n_dims):
+                for flat_idx in range(x.numel()):
                     tangent = torch.zeros_like(x)
-                    tangent[..., d] = 1.0
+                    tangent.reshape(-1)[flat_idx] = 1.0
 
                     def first_dir(xi: torch.Tensor, _t=tangent, _f=f_single) -> torch.Tensor:
                         _, jv = self.jvp(_f, xi, _t)
                         return jv
 
                     _, jv2 = self.jvp(first_dir, x, tangent)
-                    cols.append(jv2[..., None] if jv2.dim() == x.dim() - 1 else jv2)
-                outs.append(torch.cat(cols, dim=-1) if cols[0].dim() else torch.stack(cols, dim=-1))
+                    cols.append(jv2)
+                diagonal = torch.stack(cols, dim=-1)
+                outs.append(
+                    diagonal.reshape(tuple(cols[0].shape) + tuple(x.shape))
+                )
             return outs[0] if len(outs) == 1 else tuple(outs)
 
         return grad2_fn
@@ -564,8 +541,8 @@ class TorchBackend(AbstractBackend):
         func: Callable[..., torch.Tensor],
         inputs: torch.Tensor,
     ) -> torch.Tensor:
-        """Full Hessian via ``torch.autograd.functional.hessian``."""
-        return torch.autograd.functional.hessian(func, inputs, create_graph=True)
+        """Full Hessian via ``torch.func`` transforms."""
+        return torch.func.hessian(func)(inputs)
 
     # ------------------------------------------------------------------
     # Neural-network model interface

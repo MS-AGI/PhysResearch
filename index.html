@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="google-site-verification" content="tVmj-E9E21jz2KGCHmP1FyOudRZHyvZZK1ARGaNubEE" />
-<title>PhysAI: A Multi-Backend Physics-Informed Neural Network Library for PDE Solving at Research Scale</title>
+<title>PhysAI — Numerical Methods for Differential Equations</title>
 <style>
   :root {
     --bg: #030712;
@@ -170,24 +170,287 @@
   }
   footer a { color: var(--accent1); text-decoration: none; }
   footer a:hover { text-decoration: underline; }
+
+  /* ---------- Audience parts ---------- */
+  .part-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent1); font-weight: 700; margin-bottom: 0.4rem; }
+  .part-banner { border-top: 1px solid var(--border); padding-top: 3rem; margin-top: 1rem; }
+  .part-banner h2 { font-size: 1.9rem; margin: 0 0 0.5rem; }
+  .part-banner p { color: var(--text-muted); max-width: 760px; margin: 0 0 1.5rem; }
+  .steps { counter-reset: step; list-style: none; margin: 0 0 2rem; padding: 0; display: grid; gap: 0.7rem; }
+  .steps li { counter-increment: step; padding-left: 2.4rem; position: relative; color: var(--text-muted); }
+  .steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: rgba(154,145,251,0.15); color: var(--accent1); font-weight: 700; font-size: 0.85rem; display: grid; place-items: center; }
+  .steps li strong { color: var(--text); }
+  a.card { display: block; text-decoration: none; }
+
+  /* ---------- Audience toggle ---------- */
+  .audience-bar { position: sticky; top: 49px; z-index: 40; background: rgba(3,7,18,0.9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+  .audience-inner { max-width: 1000px; margin: 0 auto; padding: 0.7rem 1.5rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .audience-label { font-size: 0.8rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  .toggle { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--bg-panel); border: 1px solid var(--border); }
+  .toggle button { font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--text-muted); background: transparent; border: 0; padding: 0.4rem 1.2rem; border-radius: 999px; cursor: pointer; transition: background 0.2s ease, color 0.2s ease; }
+  .toggle button[aria-selected="true"] { background: linear-gradient(135deg, var(--accent3), var(--accent2)); color: #fff; }
+  .toggle button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
+  .panel[hidden] { display: none; }
+  .part-banner { border-top: 0; padding-top: 2rem; margin-top: 0; }
+
+  /* The audience selector changes the whole presentation, not just the copy. */
+  body[data-audience="physicists"] {
+    --bg: #fff;
+    --bg-panel: #fff;
+    --border: #d7d7d7;
+    --text: #171717;
+    --text-muted: #373737;
+    --text-dim: #5b5b5b;
+    --accent1: #203b56;
+    --accent2: #642b2b;
+    --accent3: #555;
+    font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+    line-height: 1.75;
+    background-image: none;
+    font-variant-numeric: oldstyle-nums;
+  }
+  body[data-audience="physicists"] .container {
+    max-width: 900px;
+  }
+  body[data-audience="physicists"] .nav,
+  body[data-audience="physicists"] .audience-bar {
+    position: static;
+    background: transparent;
+    backdrop-filter: none;
+  }
+  body[data-audience="physicists"] .nav {
+    border-bottom: 1px solid var(--border);
+  }
+  body[data-audience="physicists"] .nav-inner {
+    max-width: 900px;
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+  }
+  body[data-audience="physicists"] .audience-bar {
+    border-bottom: 1px solid var(--border);
+  }
+  body[data-audience="physicists"] .audience-inner {
+    max-width: 900px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  body[data-audience="physicists"] .nav-links {
+    gap: 1.1rem;
+    font-size: 0.84rem;
+  }
+  body[data-audience="physicists"] .nav-links a {
+    text-decoration: none;
+  }
+  body[data-audience="physicists"] .nav-links a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  body[data-audience="physicists"] .nav-brand,
+  body[data-audience="physicists"] h1,
+  body[data-audience="physicists"] h2,
+  body[data-audience="physicists"] h3 {
+    font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  }
+  body[data-audience="physicists"] .nav-brand {
+    color: var(--accent1);
+    font-size: 1.2rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  body[data-audience="physicists"] .attention-hero {
+    justify-content: flex-start;
+    padding: 4.5rem 2rem 3.5rem;
+    text-align: left;
+    background: transparent;
+    border-bottom: 0;
+  }
+  body[data-audience="physicists"] .hero-glow-1,
+  body[data-audience="physicists"] .hero-glow-2 {
+    display: none;
+  }
+  body[data-audience="physicists"] .hero-content {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  body[data-audience="physicists"] .hero-content h1 {
+    max-width: 820px;
+    font-size: clamp(2.15rem, 4.2vw, 3rem);
+    color: var(--text);
+  }
+  body[data-audience="physicists"] .hero-content h1 {
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  body[data-audience="physicists"] .hero-content p.lead {
+    max-width: 680px;
+    margin: 0 0 1.5rem;
+    font-size: 1.2rem;
+  }
+  body[data-audience="physicists"] .text-gradient {
+    background: none;
+    color: var(--accent1);
+    -webkit-text-fill-color: currentColor;
+  }
+  body[data-audience="physicists"] .citation-box {
+    display: none;
+  }
+  body[data-audience="physicists"] .toggle {
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+  }
+  body[data-audience="physicists"] .toggle button {
+    padding: 0.35rem 0.65rem;
+    border-radius: 0;
+  }
+  body[data-audience="physicists"] .toggle button[aria-selected="true"] {
+    border-radius: 0;
+    background: transparent;
+    color: var(--accent2);
+    box-shadow: inset 0 -2px var(--accent2);
+  }
+  body[data-audience="physicists"] footer a {
+    color: var(--accent2);
+  }
+  body[data-audience="physicists"] .steps li::before {
+    width: 1.5rem;
+    height: auto;
+    background: transparent;
+    color: var(--accent1);
+    border-radius: 0;
+    content: counter(step) ".";
+    font-family: inherit;
+    font-size: 1rem;
+  }
+  body[data-audience="physicists"] a:not(.btn):not(.card) {
+    text-decoration-color: rgba(36,75,98,0.45);
+    text-underline-offset: 0.18em;
+  }
+  body[data-audience="physicists"] .physics-definitions {
+    margin: 1.5rem 0 0;
+  }
+  body[data-audience="physicists"] .physics-definitions > div {
+    display: grid;
+    grid-template-columns: minmax(10rem, 0.45fr) 1.55fr;
+    gap: 1rem;
+    padding: 0.9rem 0;
+    border-top: 1px solid var(--border);
+  }
+  body[data-audience="physicists"] .physics-definitions dt {
+    color: var(--accent1);
+    font-weight: 700;
+  }
+  body[data-audience="physicists"] .physics-definitions dd {
+    margin: 0;
+    color: var(--text-muted);
+  }
+  body[data-audience="physicists"] .reference-list {
+    list-style: none;
+    margin: 1.25rem 0 0;
+    padding: 0;
+  }
+  body[data-audience="physicists"] .reference-list li {
+    display: grid;
+    grid-template-columns: minmax(12rem, 0.7fr) 1.3fr;
+    gap: 1rem;
+    padding: 0.8rem 0;
+    border-top: 1px solid var(--border);
+  }
+  body[data-audience="physicists"] .reference-list a {
+    font-weight: 700;
+  }
+  body[data-audience="physicists"] .reference-list span {
+    color: var(--text-muted);
+  }
+  body[data-audience="physicists"] .equation-table-scroll {
+    width: 100%;
+    margin: 1.5rem 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  body[data-audience="physicists"] .equation-table {
+    width: 100%;
+    min-width: 860px;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    text-align: left;
+  }
+  body[data-audience="physicists"] .equation-table th,
+  body[data-audience="physicists"] .equation-table td {
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  body[data-audience="physicists"] .equation-table thead th {
+    color: var(--accent1);
+    font-weight: 700;
+  }
+  body[data-audience="physicists"] .equation-table tbody th {
+    color: var(--text-muted);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  body[data-audience="physicists"] .equation-table code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 0.95em;
+  }
+  body[data-audience="physicists"] section.block {
+    padding: 3.5rem 0;
+  }
+  body[data-audience="physicists"] h2.section-title {
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  @media (max-width: 700px) {
+    body[data-audience="physicists"] .physics-definitions > div,
+    body[data-audience="physicists"] .reference-list li {
+      grid-template-columns: 1fr;
+      gap: 0.2rem;
+    }
+    body[data-audience="physicists"] .attention-hero {
+      padding: 3rem 1.5rem 2.5rem;
+    }
+  }
+  body[data-audience="sciml"] .physicist-only { display: none !important; }
+  body[data-audience="physicists"] .sciml-only { display: none !important; }
 </style>
 </head>
-<body>
+<body data-audience="physicists">
 
 <nav class="nav">
   <div class="nav-inner">
     <div class="nav-brand">PhysAI</div>
     <div class="nav-links">
-      <a href="#overview">Overview</a>
-      <a href="#installation">Installation</a>
-      <a href="#structure">Structure</a>
-      <a href="#quick-start">Quick Start</a>
-      <a href="#testing">Testing</a>
-      <a href="#citation">Citation</a>
-      <a href="https://physai-workbench.vercel.app/" style="font-style: italic;">WorkBench</a>
+      <a class="physicist-only" href="#physics-method">The method</a>
+      <a class="physicist-only" href="#physics-loss">How fitting works</a>
+      <a class="physicist-only" href="#physics-trust">Validation</a>
+      <a class="physicist-only" href="#physics-reading">Examples</a>
+      <a class="physicist-only" href="#physics-equations">Equation table</a>
+      <a class="sciml-only" href="#overview">Overview</a>
+      <a class="sciml-only" href="#installation">Installation</a>
+      <a class="sciml-only" href="#structure">Structure</a>
+      <a class="sciml-only" href="#quick-start">Quick Start</a>
+      <a class="sciml-only" href="#testing">Testing</a>
+      <a class="sciml-only" href="#citation">Citation</a>
+      <a class="sciml-only" href="https://physai-workbench.vercel.app/" style="font-style: italic;">WorkBench</a>
     </div>
   </div>
 </nav>
+
+<div class="audience-bar">
+  <div class="audience-inner">
+    <span class="audience-label">View:</span>
+    <div class="toggle" role="tablist" aria-label="Audience">
+      <button type="button" role="tab" id="tab-physicists" aria-selected="true" aria-controls="panel-physicists" data-aud="physicists">Physicist</button>
+      <button type="button" role="tab" id="tab-sciml" aria-selected="false" aria-controls="panel-sciml" data-aud="sciml">SciML</button>
+    </div>
+  </div>
+</div>
 
 <section class="attention-hero">
   <div class="hero-glow-1"></div>
@@ -196,14 +459,22 @@
     <a href="#citation" class="citation-box">
       If you leverage this library, its neural operators, or its cross-validation pipelines in academic work, please cite the repository or the official Zenodo DOI: <code>10.5281/zenodo.17214724</code>.
     </a>
-    <a href="#testing" class="badge">Rigorously Tested — Tier A/B/C Suite</a>
-    <h1>PhysAI: <span class="text-gradient">Unified Operator Synthesis &amp; Cross-Validation</span></h1>
-    <p class="lead">
-      An open-source, multi-backend framework implementing Physics-Informed Neural Networks (PINNs), Fourier Neural
-      Operators (FNOs), and a Unified Spectral Element Neural Operator (USENO). Write a governing equation once and
+    <a href="#testing" class="badge sciml-only">Rigorously Tested — Tier A/B/C Suite</a>
+    <h1>PhysAI:
+      <span class="text-gradient physicist-only">Numerical solutions of partial differential equations</span>
+      <span class="text-gradient sciml-only">Unified Operator Synthesis &amp; Cross-Validation</span>
+    </h1>
+    <p class="lead physicist-only">
+      You provide the differential equation, domain, known coefficients, and boundary and initial data. PhysAI fits
+      a neural network that returns an approximate field at any coordinate. It reduces equation and data mismatch
+      at selected points; this does not prove the equation is satisfied everywhere.
+    </p>
+    <p class="lead sciml-only">
+      An open-source, multi-backend framework implementing PINNs, Fourier Neural Operators, USENO, Hamiltonian,
+      Lagrangian, and symplectic networks, and Deep Ritz energy minimization. Write a governing equation once and
       train it with invariant performance across PyTorch, JAX, TensorFlow, and PaddlePaddle.
     </p>
-    <div class="cta-group">
+    <div class="cta-group sciml-only">
       <a href="#installation" class="btn btn-primary">
         Installation Guide
         <svg class="btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -213,7 +484,7 @@
       </a>
       <a href="#quick-start" class="btn btn-secondary">Quick Start</a>
     </div>
-    <div class="cta-group">
+    <div class="cta-group sciml-only">
       <a href="#workbench-setup" class="btn btn-wb">PhysAI WorkBench Setup</a>
     </div>
   </div>
@@ -221,6 +492,182 @@
 
 <div class="container">
 
+
+  <!-- Audience: physicists -->
+  <div class="panel" id="panel-physicists">
+  <section class="block part-banner" id="for-physicists">
+    <h2 class="section-title">Example: one-dimensional diffusion</h2>
+    <p class="section-sub">
+      The first script models a scalar field on a unit interval. The field is zero at both ends and starts with a
+      sine-shaped profile. The network predicts how it changes over time; the script compares that prediction with
+      the known exact solution.
+    </p>
+    <p>
+      It prints the relative error for that run; this is a measured result, not a promised accuracy.
+      <a href="examples/tutorial_heat_equation.py">Open the script</a> ·
+      <a href="docs/tutorial1.md">Follow the walkthrough</a>.
+    </p>
+  </section>
+
+  <section class="block" id="physics-method">
+    <h2 class="section-title">How the network represents the field</h2>
+    <p class="section-sub">
+      Give the network spatial coordinates and, for a time-dependent problem, a time; it returns the field value
+      there. Think of it as a flexible trial function: its internal parameters are adjusted during training.
+      Automatic differentiation computes the derivatives needed by the equation. Unlike a finite-difference method,
+      it fits one continuous function rather than storing values on a fixed grid. The code checks the PDE at points
+      inside the domain and checks prescribed values at boundary and initial points.
+    </p>
+    <dl class="physics-definitions">
+      <div>
+        <dt>Forward problem</dt>
+        <dd>The equation's coefficients are known; find the field that satisfies the equation and supplied boundary and initial data.</dd>
+      </div>
+      <div>
+        <dt>Inverse problem</dt>
+        <dd>Use measurements to estimate an unknown coefficient along with the field. The measurements must contain enough information to determine that coefficient.</dd>
+      </div>
+      <div>
+        <dt>Coupled system</dt>
+        <dd>For several interacting fields, the network predicts all fields together and checks each governing equation.</dd>
+      </div>
+      <div>
+        <dt>Domain</dt>
+        <dd>For a non-rectangular shape, describe the region; boundary conditions are checked at points sampled on its boundary.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="block" id="physics-loss">
+    <h2 class="section-title">How fitting works</h2>
+    <p class="section-sub">
+      At each training step, the program substitutes the predicted field and its derivatives into the equation.
+      The remaining mismatch is called the residual. It also measures how far the field is from the prescribed
+      boundary and initial values and, when supplied, the observed measurements.
+    </p>
+    <p>
+      It squares and averages each mismatch over its own set of points, then combines the averages into one score.
+      Weights control the balance between terms; they are not uncertainty estimates. Training adjusts the network's
+      internal parameters to lower this score. A low score says the selected points fit well, not what happens
+      between them.
+    </p>
+  </section>
+
+  <section class="block" id="physics-trust">
+    <h2 class="section-title">How to check the result</h2>
+    <ol class="steps">
+      <li>Check that the equation, units, coordinates and boundary/initial data match the physical problem.</li>
+      <li>Start with a case whose solution is known; compare the predicted field with it.</li>
+      <li>Look at equation, boundary, initial and measurement errors separately.</li>
+      <li>Check the equation again at points that were not used during training.</li>
+      <li>When possible, compare with a conventional numerical solver and check that its answer is converged.</li>
+    </ol>
+    <p class="section-sub">
+      This approach is useful when measurements, irregular boundaries or several coupled conditions are central to
+      the problem. For a straightforward forward calculation, a well-tested spectral or finite-element solver is
+      often the better tool and a useful independent check.
+    </p>
+  </section>
+
+  <section class="block" id="physics-equations">
+    <h2 class="section-title">The 57 built-in equations</h2>
+    <p class="section-sub">
+      These are the equations implemented by the built-in residuals, with their output fields, coordinate order,
+      and unit convention. PhysAI does not assign or convert units: except where stated, choose a consistent system
+      yourself. The <a href="docs/equations.md">full reference</a> explains dimensional checks and implementation details.
+    </p>
+    <div class="equation-table-scroll" role="region" aria-label="All 57 built-in equations" tabindex="0">
+      <table class="equation-table">
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Registry name</th>
+            <th scope="col">Equation implemented</th>
+            <th scope="col">Network outputs; point coordinates</th>
+            <th scope="col">Units</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">1</th><td><code>poisson</code> / <code>laplace</code></td><td><code>&#8722;&#916;u = f(x); Laplace is the f = 0 case.</code></td><td><code>u; spatial coordinates [x&#8321;,&#8230;,x_d]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">2</th><td><code>helmholtz</code></td><td><code>&#916;u + k&#178;u = f(x)</code></td><td><code>u; spatial coordinates</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">3</th><td><code>darcy</code></td><td><code>&#8722;&#8711;&#183;(K(x)&#8711;u) = f(x)</code></td><td><code>u; spatial coordinates</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">4</th><td><code>biharmonic</code></td><td><code>&#916;&#178;u = f(x)</code></td><td><code>u; spatial coordinates</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">5</th><td><code>biharmonic_steady</code></td><td><code>u&#8339;&#8339;&#8339;&#8339; + 2u&#8339;&#8339;&#7527;&#7527; + u&#7527;&#7527;&#7527;&#7527; = f(x,y)</code></td><td><code>u; [x,y]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">6</th><td><code>eikonal</code></td><td><code>norm(&#8711;u) = f(x)</code></td><td><code>u; spatial coordinates</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">7</th><td><code>euler_tricomi</code></td><td><code>u&#7527;&#7527; &#8722; x u&#8339;&#8339; = 0</code></td><td><code>u; [x,y]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">8</th><td><code>stokes</code></td><td><code>&#8722;&#956;&#916;&#119854; + &#8711;p = &#119839;, &#8711;&#183;&#119854; = 0</code></td><td><code>[u,v,p]; [x,y]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">9</th><td><code>brinkman_darcy</code></td><td><code>&#8722;&#956;_eff &#916;&#119854; + (&#956;/K)&#119854; + &#8711;p = &#119839;</code></td><td><code>[u,v,p]; [x,y]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">10</th><td><code>heat</code> / <code>diffusion</code></td><td><code>u&#8348; &#8722; &#945;&#916;u = f(x,t)</code></td><td><code>u; [x&#8321;,&#8230;,x_d,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">11</th><td><code>reaction_diffusion</code></td><td><code>u&#8348; = D&#916;u + R(u); default R(u)=u(1&#8722;u).</code></td><td><code>u; [x&#8321;,&#8230;,x_d,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">12</th><td><code>fisher_kpp</code></td><td><code>u&#8348; &#8722; D&#916;u &#8722; r u(1&#8722;u) = 0</code></td><td><code>u; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">13</th><td><code>allen_cahn</code></td><td><code>u&#8348; = &#949;&#178;&#916;u + u(1&#8722;u&#178;)</code></td><td><code>u; [x,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">14</th><td><code>cahn_hilliard</code></td><td><code>u&#8348; = &#916;w, w = &#8722;&#949;&#178;&#916;u + u&#179; &#8722; u</code></td><td><code>[u,w]; [x&#8321;,&#8230;,x_d,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">15</th><td><code>cahn_hilliard_2d</code></td><td><code>c&#8348; &#8722; &#916;&#956; = 0, &#956; = c&#179; &#8722; c &#8722; &#947;&#916;c</code></td><td><code>[c,&#956;]; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">16</th><td><code>porous_medium</code></td><td><code>u&#8348; &#8722; &#916;(u&#7504;) = 0, m &gt; 1</code></td><td><code>u; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">17</th><td><code>phase_field_crystal</code></td><td><code>&#966;&#8348; &#8722; &#916;(&#966;&#179; &#8722; &#949;&#966; + 2&#916;&#966; + &#916;&#178;&#966;) = 0</code></td><td><code>&#966;; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">18</th><td><code>swift_hohenberg</code></td><td><code>u&#8348; &#8722; ru + (1+&#916;)&#178;u + u&#179; = 0</code></td><td><code>u; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">19</th><td><code>gray_scott</code></td><td><code>u&#8348; = D&#7524;&#916;u &#8722; uv&#178; + F(1&#8722;u); v&#8348; = D&#7525;&#916;v + uv&#178; &#8722; (F+k)v</code></td><td><code>[u,v]; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">20</th><td><code>gierer_meinhardt</code></td><td><code>a&#8348; = D&#8336;&#916;a + a&#178;/i &#8722; &#956;&#8336;a + &#961;&#8336;; i&#8348; = D&#7522;&#916;i + a&#178; &#8722; &#956;&#7522;i</code></td><td><code>[a,i]; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">21</th><td><code>fitzhugh_nagumo</code></td><td><code>v&#8348; = D&#7525;&#916;v + v &#8722; v&#179; &#8722; w + I; w&#8348; = D_w&#916;w + av &#8722; bw</code></td><td><code>[v,w]; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">22</th><td><code>perona_malik</code></td><td><code>u&#8348; &#8722; &#8711;&#183;(exp(&#8722;norm(&#8711;u)&#178;/K&#178;)&#8711;u) = 0</code></td><td><code>u; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">23</th><td><code>dendritic_solidification</code></td><td><code>&#966;&#8348; &#8722; &#949;&#178;&#916;&#966; &#8722; &#966;(1&#8722;&#966;)(&#966;&#8722;1/2+atan(KT)) = 0; T&#8348; &#8722; &#916;T &#8722; K&#966;&#8348; = 0</code></td><td><code>[&#966;,T]; [x,y,z,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">24</th><td><code>wave</code></td><td><code>u&#8348;&#8348; &#8722; c&#178;&#916;u = f(x,t)</code></td><td><code>u; [x&#8321;,&#8230;,x_d,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">25</th><td><code>viscous_wave</code></td><td><code>u&#8348;&#8348; &#8722; c&#178;&#916;u &#8722; &#957;&#916;u&#8348; = 0</code></td><td><code>u; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">26</th><td><code>klein_gordon</code></td><td><code>u&#8348;&#8348; &#8722; c&#178;&#916;u + m&#178;u = f(x,t)</code></td><td><code>u; [x&#8321;,&#8230;,x_d,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">27</th><td><code>klein_gordon_nonlinear_2d</code></td><td><code>u&#8348;&#8348; &#8722; &#916;u + m&#178;u + &#947;u&#179; = 0</code></td><td><code>u; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">28</th><td><code>sine_gordon_2d</code></td><td><code>u&#8348;&#8348; &#8722; &#916;u + sin(u) = 0</code></td><td><code>u; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">29</th><td><code>advection</code></td><td><code>u&#8348; + &#119836;&#183;&#8711;u = 0</code></td><td><code>u; [x&#8321;,&#8230;,x_d,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">30</th><td><code>burgers</code></td><td><code>u&#8348; + u u&#8339; &#8722; &#957;u&#8339;&#8339; = 0</code></td><td><code>u; [x,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">31</th><td><code>burgers_2d</code></td><td><code>u&#8348; + u u&#8339; + v u&#7527; &#8722; &#957;&#916;u = 0; v&#8348; + u v&#8339; + v v&#7527; &#8722; &#957;&#916;v = 0</code></td><td><code>[u,v]; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">32</th><td><code>kdv</code></td><td><code>u&#8348; + 6u u&#8339; + u&#8339;&#8339;&#8339; = 0</code></td><td><code>u; [x,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">33</th><td><code>kuramoto_sivashinsky</code></td><td><code>u&#8348; + u u&#8339; + &#945;u&#8339;&#8339; + &#946;u&#8339;&#8339;&#8339;&#8339; = 0</code></td><td><code>u; [x,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">34</th><td><code>kadomtsev_petviashvili</code></td><td><code>&#8706;&#8339;(u&#8348; + 6u u&#8339; + u&#8339;&#8339;&#8339;) + &#955;u&#7527;&#7527; = 0</code></td><td><code>u; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">35</th><td><code>boussinesq_wave</code></td><td><code>u&#8348;&#8348; &#8722; u&#8339;&#8339; &#8722; 3&#8706;&#8339;&#8339;(u&#178;) &#8722; u&#8339;&#8339;&#8339;&#8339; = 0</code></td><td><code>u; [x,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">36</th><td><code>regularised_long_wave</code></td><td><code>u&#8348; + u&#8339; + u u&#8339; &#8722; &#956;u&#8339;&#8339;&#8348; = 0</code></td><td><code>u; [x,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">37</th><td><code>navier_stokes</code></td><td><code>&#961;(u&#8348; + &#119854;&#183;&#8711;&#119854;) = &#8722;&#8711;p + &#956;&#916;&#119854;, &#8711;&#183;&#119854; = 0</code></td><td><code>[u,v,p]; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">38</th><td><code>euler</code></td><td><code>&#961;&#8348; + (&#961;u)&#8339; = 0; (&#961;u)&#8348; + (&#961;u&#178;+p)&#8339; = 0; E&#8348; + [u(E+p)]&#8339; = 0; p=(&#947;&#8722;1)(E&#8722;&#961;u&#178;/2)</code></td><td><code>[&#961;,u,E]; [x,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">39</th><td><code>shallow_water_2d</code></td><td><code>h&#8348; + u h&#8339; + v h&#7527; + h(u&#8339;+v&#7527;)=0; u&#8348;+u u&#8339;+v u&#7527;+g h&#8339;=0; v&#8348;+u v&#8339;+v v&#7527;+g h&#7527;=0</code></td><td><code>[h,u,v]; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">40</th><td><code>boussinesq_convection</code></td><td><code>u&#8348;+u u&#8339;+v u&#7527;+p&#8339;&#8722;Pr&#916;u=0; v&#8348;+u v&#8339;+v v&#7527;+p&#7527;&#8722;Pr&#916;v&#8722;Ra Pr T=0; u&#8339;+v&#7527;=0; T&#8348;+uT&#8339;+vT&#7527;&#8722;&#916;T=0</code></td><td><code>[u,v,p,T]; [x,y,t]</code></td><td>Pr, Ra dimensionless; scales not stored</td></tr>
+          <tr><th scope="row">41</th><td><code>relativistic_fluid</code></td><td><code>&#8706;&#8348;(&#947;_L h&#8722;p)+&#8706;&#8339;(&#947;_L&#178;hu)=0; &#8706;&#8348;(&#947;_L&#178;hu)+&#8706;&#8339;(&#947;_L&#178;hu&#178;+p)=0; p=0.333h, &#947;_L=(1&#8722;u&#178;/c&#178;)&#8315;&#185;&#5151;&#178;</code></td><td><code>[h,u]; [x,t]</code></td><td>Caller-defined; c defaults to 1</td></tr>
+          <tr><th scope="row">42</th><td><code>quantum_relativistic_fluid</code></td><td><code>&#8706;&#8348;(&#947;_Lh&#8722;p_tot)+&#8706;&#8339;(&#947;_L&#178;hu)=0; &#8706;&#8348;(&#947;_L&#178;hu)+&#8706;&#8339;(&#947;_L&#178;hu&#178;+p_tot)=0; p_tot=0.333h+Q, Q=&#8722;(&#8463;&#178;/2m)&#8706;&#8339;&#8339;&#8730;h/&#8730;h</code></td><td><code>[h,u]; [x,t]</code></td><td>Caller-defined; c, m, &#8463; default to 1</td></tr>
+          <tr><th scope="row">43</th><td><code>schrodinger</code></td><td><code>i&#8463;&#968;&#8348; = &#8722;(&#8463;&#178;/2m)&#916;&#968; + V(x)&#968;</code></td><td><code>[Re &#968;, Im &#968;]; [x&#8230;,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">44</th><td><code>nls</code></td><td><code>i&#8463;&#968;&#8348; = &#8722;(&#8463;&#178;/2m)&#916;&#968; + g abs(&#968;)&#178; &#968;</code></td><td><code>[Re &#968;, Im &#968;]; [x&#8230;,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">45</th><td><code>nlse_2d</code></td><td><code>i&#968;&#8348; + &#916;&#968; + &#946; abs(&#968;)&#178; &#968; = 0</code></td><td><code>[Re &#968;, Im &#968;]; [x,y,t]</code></td><td>Caller-defined; commonly nondimensionalised</td></tr>
+          <tr><th scope="row">46</th><td><code>complex_ginzburg_landau_2d</code></td><td><code>&#968;&#8348; = &#968; + (1+ic&#8321;)&#916;&#968; &#8722; (1+ic&#8323;)abs(&#968;)&#178; &#968;</code></td><td><code>[Re &#968;, Im &#968;]; [x,y,t]</code></td><td>Caller-defined; commonly nondimensionalised</td></tr>
+          <tr><th scope="row">47</th><td><code>radhakrishnan_kundu_lakshmanan</code></td><td><code>i&#968;&#8348; + &#945;&#968;&#8339;&#8339; + &#946; abs(&#968;)&#178; &#968; + i&#947;&#968;&#8339;&#8339;&#8339; = 0</code></td><td><code>[Re &#968;, Im &#968;]; [x,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">48</th><td><code>dirac</code> / <code>dirac_equation</code></td><td><code>i&#8463;&#968;&#8348; = (&#8722;i&#8463;c &#120514;&#183;&#8711; + &#946;_D mc&#178;)&#968;</code></td><td><code>Interleaved real/imaginary spinor components; [x&#8230;,t]</code></td><td>Caller-defined; constants are numerical inputs</td></tr>
+          <tr><th scope="row">49</th><td><code>bose_einstein</code> / <code>gross_pitaevskii</code></td><td><code>i&#8463;&#968;&#8348; = &#8722;(&#8463;&#178;/2m)&#916;&#968; + V_trap(x)&#968; + g abs(&#968;)&#178; &#968;; default V_trap=m&#969;&#178; norm(x)&#178;/2</code></td><td><code>[Re &#968;, Im &#968;]; [x&#8230;,t]</code></td><td>Caller-defined; constants are numerical inputs</td></tr>
+          <tr><th scope="row">50</th><td><code>phonon</code> / <code>phonons</code></td><td><code>u&#8348;&#8348; &#8722; c&#178;u&#8339;&#8339; &#8722; &#946;a&#178;u&#8339;&#8339;&#8339;&#8339; = 0; c&#178;=Ka&#178;/m, &#946;=c&#178;/12</code></td><td><code>u; [x,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">51</th><td><code>fokker_planck</code></td><td><code>p&#8348; = &#8722;&#8711;&#183;(A(x)p) + &#189;&#8711;&#178;(D(x)p)</code></td><td><code>p; [x&#8321;,&#8230;,x_d,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">52</th><td><code>fokker_planck_2d</code></td><td><code>p&#8348; + &#8711;&#183;(&#956;p) &#8722; D&#916;p = 0; &#956; is the constant drift vector</code></td><td><code>p; [x,y,t]</code></td><td>Caller-defined</td></tr>
+          <tr><th scope="row">53</th><td><code>drift_diffusion_poisson</code></td><td><code>n&#8348; = &#8711;&#183;(D&#8345;&#8711;n &#8722; &#956;&#8345;n&#8711;&#968;); &#8722;&#916;&#968; = (q/&#949;)(n&#8722;p&#8722;C_d)</code></td><td><code>[n,&#968;]; [x&#8230;,t]</code></td><td>Caller-defined; semiconductor scales not stored</td></tr>
+          <tr><th scope="row">54</th><td><code>black_scholes_2d</code></td><td><code>V&#8348; + rS&#8321;V_{S&#8321;}+rS&#8322;V_{S&#8322;} + &#189;&#963;&#8321;&#178;S&#8321;&#178;V_{S&#8321;S&#8321;}+&#189;&#963;&#8322;&#178;S&#8322;&#178;V_{S&#8322;S&#8322;}+&#961;&#963;&#8321;&#963;&#8322;S&#8321;S&#8322;V_{S&#8321;S&#8322;}&#8722;rV=0</code></td><td><code>V; [S&#8321;,S&#8322;,t]</code></td><td>Caller-defined finance units</td></tr>
+          <tr><th scope="row">55</th><td><code>heston_volatility</code></td><td><code>U&#8348;+rS U_S+&#954;(&#952;&#8722;v)U_v + &#189;vS&#178;U_{SS}+&#189;&#963;&#178;vU_{vv}+&#961;&#963;vS U_{Sv}&#8722;rU=0</code></td><td><code>U; [S,v,t]</code></td><td>Caller-defined finance units</td></tr>
+          <tr><th scope="row">56</th><td><code>fermi_gas</code> / <code>fermi_dirac</code></td><td><code>n&#8348;+(nu)&#8339;=0; (nu)&#8348;+(nu&#178;+p(n))&#8339;=0; p(n)=K_F n^{5/3}, K_F=(&#8463;&#178;/5m)(6&#960;&#178;/g_s)^{2/3}</code></td><td><code>[n,u]; [x,t]</code></td><td>Caller-defined; constants are numerical inputs</td></tr>
+          <tr><th scope="row">57</th><td><code>einstein_field</code> / <code>efe</code></td><td><code>G_{&#956;&#957;}+&#923;g_{&#956;&#957;}&#8722;8&#960;T_{&#956;&#957;}=0 (default vacuum T_{&#956;&#957;}=0)</code></td><td><code>Ten independent symmetric-metric components; [t,x,y,z]</code></td><td>Geometric units by default: c=G=1</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="block" id="physics-reading">
+    <h2 class="section-title">Examples and references</h2>
+    <ul class="reference-list">
+      <li><a href="examples/tutorial_heat_equation.py">Heat-equation example</a><span>Code and measured comparison with the analytic solution above.</span></li>
+      <li><a href="docs/tutorial2.md">Custom PDE tutorial</a><span>Advection-diffusion residual and registration workflow.</span></li>
+      <li><a href="docs/examples.md">All runnable examples</a><span>Scripts, configured training budgets and commands.</span></li>
+      <li><a href="docs/concepts.md">Method and limitations</a><span>Interpretation of sampled losses and appropriate use cases.</span></li>
+      <li><a href="docs/guide_inv.md">Inverse problems</a><span>Identifiability and fitting unknown coefficients from observations.</span></li>
+      <li><a href="docs/guide_val.md">Validation</a><span>Fresh-point residuals, conserved quantities and independent solvers.</span></li>
+      <li><a href="docs/guide_b_and_g.md">Boundary conditions and geometry</a><span>Boundary operators on rectangular and non-rectangular regions.</span></li>
+      <li><a href="docs/guide_h_and_l.md">Hamiltonian and Lagrangian models</a><span>Variational dynamics and structure-preserving maps.</span></li>
+      <li><a href="docs/equations.md">All 57 built-in equations</a><span>Implemented forms, output fields, coordinates and unit conventions.</span></li>
+    </ul>
+  </section>
+  </div>
+
+  <!-- Audience: scientific-ML practitioners -->
+  <div class="panel" id="panel-sciml">
   <!-- Overview -->
   <section class="block" id="overview">
     <h2 class="section-title">Overview</h2>
@@ -231,14 +678,14 @@
 
     <div class="stat-grid">
       <div class="stat-card"><div class="num">57</div><div class="label">Governing equations</div></div>
-      <div class="stat-card"><div class="num">3</div><div class="label">Model architectures</div></div>
+      <div class="stat-card"><div class="num">7</div><div class="label">Model families</div></div>
       <div class="stat-card"><div class="num">4</div><div class="label">Backends</div></div>
       <div class="stat-card"><div class="num">A/B/C</div><div class="label">Test tiers</div></div>
     </div>
 
     <ul class="feature-list">
       <li><strong>57 governing equations</strong> — elliptic/static problems, diffusion–reaction systems, hyperbolic/wave equations, nonlinear transport, fluid dynamics, quantum and dispersive systems, kinetic/probabilistic equations, excitable media, and relativistic/quantum-field theory (general relativity, the Dirac equation, quantum-gas statistics, phonon transport).</li>
-      <li><strong>Three model architectures</strong> — a Fourier-feature PINN (<code>physai.models.pinn</code>), a Fourier Neural Operator (<code>physai.models.fno</code>, Li et al. 2020), and a Chebyshev-basis USENO (<code>physai.models.spectral_element</code> / <code>spectralpinn</code>) with C⁰/C¹ interface-continuity losses for stiff multiphysics problems.</li>
+      <li><strong>Seven model families</strong> — PINN, FNO, USENO, canonical HNN, Lagrangian Neural Networks, symplectic flow-map networks, and Deep Ritz energy minimization for variational PDEs.</li>
       <li><strong><code>AutoOptimizer</code></strong> — reads equation order, nonlinearity, and stiffness to emit a frozen <code>RuntimeConfig</code>: learning rate, optimizer choice, collocation-point density, loss weighting, warm-up schedule, network size, and precision.</li>
       <li><strong>Arbitrary geometry via SDFs</strong> — box, ball, cylinder, half-space, ellipsoid, torus, capsule, 2-D polygon primitives; CSG combinators; user-defined SDFs; mesh import (<code>.stl</code>/<code>.obj</code>/<code>.ply</code>/<code>.off</code>); Dirichlet/Neumann/Robin/periodic boundary conditions on arbitrary regions.</li>
       <li><strong>Numerical cross-validation</strong> — <code>Trainer.cross_validate(...)</code> compares the model with an independent Dedalus box solve, embedded-boundary finite differences, or optional native solver adapters for FiPy, FEniCS, FEniCSx, and Meep.</li>
@@ -307,7 +754,7 @@ requirements.txt</code></pre>
   <section class="block" id="quick-start">
     <h2 class="section-title">Quick Start</h2>
     <p class="section-sub">
-      These three runnable examples demonstrate a user-registered Maxwell residual with animation,
+      These runnable examples demonstrate a user-registered Maxwell residual with animation,
       a wave PINN compared with AutoSolve or the optional custom solve-box path, and the Einstein vacuum residual with Schwarzschild
       exterior metric data. Run the commands from the repository root after installing PhysAI and
       the dependencies required by each example.
@@ -324,12 +771,24 @@ requirements.txt</code></pre>
     <h3>3. Fit a Schwarzschild exterior with the Einstein field residual</h3>
     <p>Trains <code>einstein_field</code> against the isotropic-coordinate Schwarzschild vacuum metric outside the horizon, then prints a held-out relative L2 metric error. Source: <a href="examples/schwarzschild_einstein_residual.py">examples/schwarzschild_einstein_residual.py</a>.</p>
     <pre><code>python examples/schwarzschild_einstein_residual.py</code></pre>
+
+    <h3>4. Learn Hamiltonian dynamics with HNN and SympNet</h3>
+    <p>Fits a canonical Hamiltonian vector field and a symplectic one-step map for the harmonic oscillator. Source: <a href="examples/hamiltonian_dynamics.py">examples/hamiltonian_dynamics.py</a>.</p>
+    <pre><code>python examples/hamiltonian_dynamics.py</code></pre>
+
+    <h3>5. Learn Euler-Lagrange dynamics with an LNN</h3>
+    <p>Learns the harmonic-oscillator Lagrangian and derives acceleration from the Euler-Lagrange equations using the shared supervised Trainer. Source: <a href="examples/lagrangian_dynamics.py">examples/lagrangian_dynamics.py</a>.</p>
+    <pre><code>python examples/lagrangian_dynamics.py</code></pre>
+
+    <h3>6. Minimize a Poisson energy with Deep Ritz</h3>
+    <p>Solves a manufactured unit-square Poisson problem by minimizing its variational energy. Source: <a href="examples/deep_ritz_poisson.py">examples/deep_ritz_poisson.py</a>.</p>
+    <pre><code>python examples/deep_ritz_poisson.py</code></pre>
   </section>
 
   <!-- Architectures -->
   <section class="block">
     <h2 class="section-title">Model Architectures</h2>
-    <p class="section-sub">Three architectures share the same backend abstraction and residual definitions.</p>
+    <p class="section-sub">Seven model families share the backend abstraction, with training objectives matched to each model's physics.</p>
     <div class="card-grid">
       <div class="card">
         <h3>Fourier-Feature PINN</h3>
@@ -342,6 +801,18 @@ requirements.txt</code></pre>
       <div class="card">
         <h3>USENO (Spectral Element)</h3>
         <p><code>physai.models.spectral_element</code> / <code>spectralpinn</code> — Chebyshev-basis Unified Spectral Element Neural Operator with C⁰/C¹ interface-continuity losses for stiff multiphysics problems.</p>
+      </div>
+      <div class="card">
+        <h3>Hamiltonian and Symplectic Networks</h3>
+        <p><code>physai.models.hnn</code> learns a scalar Hamiltonian and its canonical vector field. For spatially discretized fields, pack field and conjugate momentum arrays with <code>pack_field_phase_space</code>. <code>physai.models.sympnet</code> learns a fixed-step symplectic map on the same finite-dimensional state.</p>
+      </div>
+      <div class="card">
+        <h3>Lagrangian Neural Network</h3>
+        <p><code>physai.models.lnn</code> learns a scalar <code>L(q, q_dot[, t])</code> and computes acceleration by solving the Euler-Lagrange equations. For continuous field equations, <code>build_field_lnn</code> and <code>LagrangianFieldResidual</code> accept structured fields and a user-defined first-order density for residual training.</p>
+      </div>
+      <div class="card">
+        <h3>Deep Ritz</h3>
+        <p><code>physai.models.deep_ritz</code> minimizes a user-defined variational energy density for scalar or structured vector, spinor, and tensor fields over any coordinate dimension. Use quadrature weights or a domain measure, with optional Dirichlet boundary penalties.</p>
       </div>
     </div>
   </section>
@@ -426,7 +897,7 @@ solution = autosolve(
       <p style="margin:0 0 1.25rem;color:var(--text-muted);">
         Singh, M. (<a href="https://orcid.org/0009-0009-3913-6929">orcid.org/0009-0009-3913-6929</a>) (2026).
         <em>PhysAI: A Multi-Backend Physics-Informed Neural Network Framework for Solving, Cross-Validating, and
-        Visualizing Ordinary and Partial Differential Equations</em> (Version 5.5.0) [Computer software]. Zenodo.
+        Visualizing Ordinary and Partial Differential Equations</em> (Version 5.6.0) [Computer software]. Zenodo.
         <a href="https://doi.org/10.5281/zenodo.17214724">https://doi.org/10.5281/zenodo.17214724</a>
       </p>
       <div class="label">BibTeX</div>
@@ -435,10 +906,10 @@ solution = autosolve(
   title     = {PhysAI: A Multi-Backend Physics-Informed Neural Network
                Framework for Solving, Cross-Validating, and Visualizing
                Ordinary and Partial Differential Equations},
-  month     = sep,
+  month     = nov,
   year      = 2026,
   publisher = {Zenodo},
-  version   = {5.5.0},
+  version   = {5.6.0},
   doi       = {10.5281/zenodo.17214724},
   url       = {https://doi.org/10.5281/zenodo.17214724},
   orcid     = {0009-0009-3913-6929}
@@ -448,7 +919,7 @@ solution = autosolve(
   <section id="workbench-setup" class="block">
     <h2 class="section-title" style="font-style: italic;">PhysAI WorkBench</h2>
     <p class="section-sub" style="white-space: pre-line;">
-      This is a new feature introduced from physai-5.5.0 onwards.
+      This is a new feature introduced from physai-5.5.1 onwards.
     
       An interactive instant code generator(obviously not AI-generated) for PhysAI.
       Pick a geometry (or upload a mesh), an equation and a method; the app generates an official PhysAI script. Running scripts from Workbench in a connected Python/Jupyter runtime is one option while the other is to run `pip install physai`  and then run the copied-from-platform script yourself.
@@ -485,6 +956,7 @@ solution = autosolve(
     </code></pre>
   </section>
 
+  </div><!-- /panel-sciml -->
 </div>
 
 <footer>
@@ -493,5 +965,44 @@ solution = autosolve(
   </div>
 </footer>
 
+
+<script>
+(function () {
+  var panels = { physicists: document.getElementById('panel-physicists'), sciml: document.getElementById('panel-sciml') };
+  var tabs = { physicists: document.getElementById('tab-physicists'), sciml: document.getElementById('tab-sciml') };
+  function show(aud, remember) {
+    if (!panels[aud]) return;
+    document.body.setAttribute('data-audience', aud);
+    Object.keys(panels).forEach(function (k) {
+      panels[k].hidden = (k !== aud);
+      tabs[k].setAttribute('aria-selected', k === aud ? 'true' : 'false');
+    });
+    if (remember) { try { localStorage.setItem('physai-audience', aud); } catch (e) {} }
+  }
+  function audienceOf(el) {
+    for (var k in panels) { if (panels[k].contains(el)) return k; }
+    return null;
+  }
+  Object.keys(tabs).forEach(function (k) {
+    tabs[k].addEventListener('click', function () { show(k, true); });
+  });
+  // Links to a section inside the hidden view switch the view first.
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a) return;
+    var id = a.getAttribute('href').slice(1);
+    var target = id && document.getElementById(id);
+    var aud = target && audienceOf(target);
+    if (aud && panels[aud].hidden) { show(aud, true); target.scrollIntoView(); e.preventDefault(); }
+  });
+  var start = 'physicists';
+  try { start = localStorage.getItem('physai-audience') || start; } catch (e) {}
+  var hash = location.hash.slice(1);
+  if (hash === 'for-sciml') start = 'sciml';
+  else if (hash === 'for-physicists') start = 'physicists';
+  else if (hash && document.getElementById(hash) && audienceOf(document.getElementById(hash))) start = audienceOf(document.getElementById(hash));
+  show(start, false);
+})();
+</script>
 </body>
 </html>

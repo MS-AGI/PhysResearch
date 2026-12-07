@@ -379,6 +379,19 @@ class TestTrainerPredictAndCheckpoint:
         assert tuple(out.shape) == (5, 1)
         assert out.requires_grad is False
 
+    @pytest.mark.parametrize("filename", ["trained_model", "trained_model.npz"])
+    def test_train_saves_final_checkpoint_when_path_is_requested(self, tmp_path, filename):
+        trainer = _build_poisson_trainer(max_epochs=1)
+        checkpoint_dir = tmp_path / "checkpoints"
+
+        trainer.train(save_path=checkpoint_dir / filename)
+
+        checkpoint = checkpoint_dir / "trained_model.npz"
+        assert checkpoint.is_file()
+        with np.load(checkpoint) as saved:
+            assert "_step" in saved
+            assert any(key.startswith("param::") for key in saved.files)
+
     def test_checkpoint_round_trip_restores_parameters(self, tmp_path):
         trainer = _build_poisson_trainer(max_epochs=5)
         trainer.train()
@@ -547,7 +560,7 @@ class TestTrainerGeometryBoundaryConditions:
 # ---------------------------------------------------------------------------
 
 class TestTrainerDiffMode:
-    @pytest.mark.parametrize("mode", ["reverse", "forward", "taylor"])
+    @pytest.mark.parametrize("mode", ["reverse", "forward"])
     def test_spatial_grad_finite_across_modes(self, mode):
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
         spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
@@ -565,6 +578,27 @@ class TestTrainerDiffMode:
         grad = trainer._spatial_grad(pts)
         assert torch.isfinite(grad).all()
         assert tuple(grad.shape) == (6, 2)
+
+    def test_taylor_is_rejected_for_first_order_boundary_gradients(self):
+        domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
+        spec = ProblemSpec(
+            pde_name="poisson",
+            domain=domain,
+            backend_name="torch",
+            n_collocation=8,
+            n_bc_points=4,
+            max_epochs=1,
+        )
+        config = AutoOptimizer(backend, verbose=False).analyse(spec)
+        model = PINN(
+            backend,
+            layer_sizes=config.model.layer_sizes,
+            activation=config.model.activation,
+        )
+        residual = build_residual("poisson", backend)
+
+        with pytest.raises(ValueError, match="second-order derivatives"):
+            Trainer(backend, config, model, residual, diff_mode="taylor")
 
 
 # ---------------------------------------------------------------------------
@@ -966,6 +1000,43 @@ class TestTrainerLiveDashboard:
         assert "training complete" in dashboard.logs[-1].lower()
         assert (tmp_path / "physai_session.log").exists()
 
+    def test_pdf_report_exports_with_headless_matplotlib(self, monkeypatch):
+        from types import SimpleNamespace
+        from pathlib import Path
+        import matplotlib
+        from physai.dashboard import RichDashboardCallback
+
+        # Force an interactive backend first so the report's explicit Agg
+        # selection is exercised in a headless terminal-style run.
+        matplotlib.use("svg", force=True)
+        history = SimpleNamespace(
+            steps=[0, 1, 2],
+            total_loss=[1.0, 0.25, 0.05],
+            terms={"pde": [0.8, 0.2, 0.04]},
+            val_loss=[1.1, 0.3, 0.06],
+            lr=[1e-3, 1e-3, 1e-3],
+            wall_time=[0.1, 0.2, 0.3],
+        )
+        config = SimpleNamespace(
+            problem=SimpleNamespace(pde_name="poisson", target_loss=0.1),
+            model=SimpleNamespace(arch="pinn"),
+        )
+        trainer = SimpleNamespace(history=history, config=config, backend=backend)
+        report = Path.cwd() / "_physai_headless_report_test.pdf"
+        callback = RichDashboardCallback(
+            enable_chat=False, log_file=None,
+            report_file=str(report),
+        )
+
+        try:
+            callback._export_report(trainer)
+
+            assert report.is_file()
+            assert report.read_bytes().startswith(b"%PDF")
+            assert matplotlib.get_backend().lower() == "agg"
+        finally:
+            report.unlink(missing_ok=True)
+
     def test_dashboard_chat_without_model_path_raises(self):
         from physai.dashboard import RichDashboardCallback
         with pytest.raises(ValueError, match="model_path"):
@@ -1029,15 +1100,17 @@ class TestTrainerSpectralElement:
         assert prediction.shape == (3, 1)
         assert torch.isfinite(prediction).all()
 
-    def test_train_dispatches_to_spectral_element_loop(self):
+    def test_train_dispatches_to_spectral_element_loop_and_saves_checkpoint(self, tmp_path):
         config = _make_spectral_element_config(max_epochs=3)
         t_points = torch.rand(3, 1)
         trainer = Trainer.for_spectral_element(config, [{2: 1.0}], t_points, nonlinear_fn=None)
-        history = trainer.train()
+        checkpoint = tmp_path / "spectral_model.npz"
+        history = trainer.train(save_path=checkpoint)
         assert len(history.steps) == 3
         assert all(np.isfinite(v) for v in history.total_loss)
         # spectral_element metrics carry their own weight_* terms, not pde/bc
         assert "loss_pde" in history.terms
+        assert checkpoint.is_file()
 
     def test_spectral_element_train_end_to_end_callbacks_fire(self):
         events = []

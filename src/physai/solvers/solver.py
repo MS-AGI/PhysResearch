@@ -725,7 +725,7 @@ class Solver:
                 h_sum = h_minus + h_plus
                 diag += 2.0 * (1.0 / h_minus + 1.0 / h_plus) / h_sum
                 for sign, h_side in ((-1, h_minus), (1, h_plus)):
-                    neighbor_flat, _fraction, boundary = side_data[sign]
+                    _distance, neighbor_flat, boundary = side_data[sign]
                     coefficient = -2.0 / (h_sum * h_side)
                     if boundary is None:
                         rows.append(row)

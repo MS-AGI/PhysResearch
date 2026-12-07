@@ -360,6 +360,9 @@ class PaddleBackend(AbstractBackend):
     def einsum(self, equation: str, *operands: paddle.Tensor) -> paddle.Tensor:
         return paddle.einsum(equation, *operands)
 
+    def solve(self, matrix: paddle.Tensor, rhs: paddle.Tensor) -> paddle.Tensor:
+        return paddle.linalg.solve(matrix, rhs.unsqueeze(-1)).squeeze(-1)
+
     # ------------------------------------------------------------------
     # FFT
     # ------------------------------------------------------------------

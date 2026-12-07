@@ -3,8 +3,10 @@ from .losses import LossTerm as LossTerm, WeightedLossComposite as WeightedLossC
 from .pde_residual import PoissonResidual as PoissonResidual, HeatResidual as HeatResidual, WaveResidual as WaveResidual, BurgersResidual as BurgersResidual, NavierStokesResidual as NavierStokesResidual, AdvectionResidual as AdvectionResidual, HelmholtzResidual as HelmholtzResidual, AllenCahnResidual as AllenCahnResidual, CahnHilliardResidual as CahnHilliardResidual, SchrodingerResidual as SchrodingerResidual, KleinGordonResidual as KleinGordonResidual, ReactionDiffusionResidual as ReactionDiffusionResidual, EikonalResidual as EikonalResidual, DarcyResidual as DarcyResidual, EulerResidual as EulerResidual, BiharmonicResidual as BiharmonicResidual, StokesResidual as StokesResidual, NLSResidual as NLSResidual, KdVResidual as KdVResidual, FokkerPlanckResidual as FokkerPlanckResidual, NonlinearSchrodinger2DResidual as NonlinearSchrodinger2DResidual, SineGordon2DResidual as SineGordon2DResidual, FisherKPPResidual as FisherKPPResidual, KleinGordonNonlinear2DResidual as KleinGordonNonlinear2DResidual, FitzHughNagumoResidual as FitzHughNagumoResidual, CahnHilliard2DResidual as CahnHilliard2DResidual, KuramotoSivashinskyResidual as KuramotoSivashinskyResidual, KadomtsevPetviashviliResidual as KadomtsevPetviashviliResidual, PorousMediumResidual as PorousMediumResidual, BiharmonicSteadyResidual as BiharmonicSteadyResidual, BoussinesqWaveResidual as BoussinesqWaveResidual, EulerTricomiResidual as EulerTricomiResidual, FokkerPlanck2DResidual as FokkerPlanck2DResidual, SwiftHohenbergResidual as SwiftHohenbergResidual, BlackScholes2DResidual as BlackScholes2DResidual, RegularisedLongWaveResidual as RegularisedLongWaveResidual, GiererMeinhardtResidual as GiererMeinhardtResidual, GrayScottResidual as GrayScottResidual, ViscousWaveResidual as ViscousWaveResidual, RadhakrishnanKunduLakshmananResidual as RadhakrishnanKunduLakshmananResidual, ComplexGinzburgLandau2DResidual as ComplexGinzburgLandau2DResidual, DriftDiffusionPoissonResidual as DriftDiffusionPoissonResidual, ShallowWater2DResidual as ShallowWater2DResidual, HestonVolatilityResidual as HestonVolatilityResidual, PhaseFieldCrystalResidual as PhaseFieldCrystalResidual, BrinkmanDarcyFlowResidual as BrinkmanDarcyFlowResidual, PeronaMalikResidual as PeronaMalikResidual, Burgers2DResidual as Burgers2DResidual, BoussinesqConvectionResidual as BoussinesqConvectionResidual, DendriticSolidificationResidual as DendriticSolidificationResidual, RelativisticFluidCoreResidual as RelativisticFluidCoreResidual, EinsteinFieldResidual as EinsteinFieldResidual, PhononResidual as PhononResidual, DiracResidual as DiracResidual, BoseEinsteinCondensateResidual as BoseEinsteinCondensateResidual, FermiGasResidual as FermiGasResidual, QuantumRelativisticFluidResidual as QuantumRelativisticFluidResidual, PDEResidual as PDEResidual, MixedResidual as MixedResidual, PDE_REGISTRY as PDE_REGISTRY, build_residual as build_residual
 
 from .pde_residual import register_pde as register_pde, unregister_pde as unregister_pde
-from .latex_pde import LatexPDEResidual as LatexPDEResidual, build_latex_residual as build_latex_residual, register_latex_pde as register_latex_pde
+from .latex_pde import FieldComponent as FieldComponent, LatexPDEResidual as LatexPDEResidual, build_latex_residual as build_latex_residual, register_latex_pde as register_latex_pde
+from .tensor_calculus import TensorIndexSpaceSpec as TensorIndexSpaceSpec, TensorFieldSpec as TensorFieldSpec, CadabraIndex as CadabraIndex, CadabraTensorContext as CadabraTensorContext, CadabraTensorResidual as CadabraTensorResidual, parse_tensor_latex_equations as parse_tensor_latex_equations, build_tensor_latex_residual as build_tensor_latex_residual, register_tensor_latex_pde as register_tensor_latex_pde, cadabra_simplify as cadabra_simplify, cadabra_geometry as cadabra_geometry
 from .auto_optimizer import PDE_META_DEFAULTS as PDE_META_DEFAULTS, get_pde_meta as get_pde_meta, register_pde_meta as register_pde_meta, unregister_pde_meta as unregister_pde_meta
+from .inverse import CoefficientSet as CoefficientSet, InverseResidual as InverseResidual, TrainableCoefficient as TrainableCoefficient, TrainableField as TrainableField
 
 __all__ = [
     "PDEMeta",
@@ -80,12 +82,27 @@ __all__ = [
     "register_pde",
     "unregister_pde",
     "LatexPDEResidual",
+    "FieldComponent",
+    "TensorIndexSpaceSpec",
+    "TensorFieldSpec",
+    "CadabraIndex",
+    "CadabraTensorContext",
+    "CadabraTensorResidual",
+    "parse_tensor_latex_equations",
+    "build_tensor_latex_residual",
+    "register_tensor_latex_pde",
+    "cadabra_simplify",
+    "cadabra_geometry",
     "build_latex_residual",
     "register_latex_pde",
     "PDE_META_DEFAULTS",
     "get_pde_meta",
     "register_pde_meta",
     "unregister_pde_meta",
+    "TrainableCoefficient",
+    "TrainableField",
+    "CoefficientSet",
+    "InverseResidual",
     "build_residual",
     "mse_loss",
     "mae_loss",

@@ -40,7 +40,7 @@ import pytest
 import torch
 
 from physai.core.latex_pde import build_latex_residual, register_latex_pde
-from physai.core.pde_residual import build_residual
+from physai.core.pde_residual import build_residual, unregister_pde
 
 # ---------------------------------------------------------------------------
 # Backends: LatexPDEResidual is backend-agnostic (it only calls generic
@@ -391,6 +391,101 @@ class TestDifficult:
         _assert_residual_zero(backend, r)
 
 
+class TestStructuredFieldsAndCustomOperators:
+    def test_vector_component_derivative_fraction(self, backend):
+        residual = build_latex_residual(
+            r"\frac{\partial A_{0}}{\partial x} = 1",
+            backend,
+            fields=("A",),
+            coordinates=("x", "y"),
+            field_shapes={"A": (2,)},
+        )
+        points = _points(backend, 8, 2, seed=17)
+
+        def model(xy):
+            x, y = xy[..., 0], xy[..., 1]
+            return _stack(backend, [x, 0.0 * y])
+
+        result = residual(model, points)
+
+        assert residual.n_components == 2
+        assert result.shape == (8,)
+        _assert_residual_zero(backend, result)
+
+    def test_native_tensor_shape_and_numeric_component_indices(self, backend):
+        residual = build_latex_residual(
+            r"\frac{\partial T_{1,0}}{\partial x} = 2",
+            backend,
+            fields=("T",),
+            coordinates=("x", "y"),
+            field_shapes={"T": (2, 2)},
+        )
+        points = _points(backend, 6, 2, seed=18)
+
+        def model(xy):
+            x = xy[..., 0]
+            zero = 0.0 * x
+            row0 = backend.stack([zero, zero], axis=-1)
+            row1 = backend.stack([2.0 * x, zero], axis=-1)
+            return backend.stack([row0, row1], axis=-2)
+
+        result = residual(model, points)
+
+        assert result.shape == (6,)
+        _assert_residual_zero(backend, result)
+
+    def test_custom_geometry_operator_gets_space_and_component_reference(self, backend):
+        def covariant_x(residual, model_fn, points, component):
+            partial = residual._differentiate(model_fn, points, component, ("x",))
+            value = residual._component_value(model_fn, points, component)
+            return partial + residual.space["connection"] * value
+
+        residual = build_latex_residual(
+            "covariant_x(A_{0}) = 2*x + 3",
+            backend,
+            fields=("A",),
+            coordinates=("x", "y"),
+            field_shapes={"A": (2,)},
+            space={"connection": 2.0},
+            operators={"covariant_x": covariant_x},
+            operator_orders={"covariant_x": 1},
+        )
+        points = _points(backend, 6, 2, seed=19)
+
+        def model(xy):
+            x, y = xy[..., 0], xy[..., 1]
+            return _stack(backend, [x + 1.0, 0.0 * y])
+
+        result = residual(model, points)
+
+        assert residual.order == 1
+        _assert_residual_zero(backend, result)
+
+    def test_registration_preserves_structured_field_metadata(self, backend):
+        name = "test_only_registered_vector_component_latex"
+        register_latex_pde(
+            name,
+            r"\frac{\partial A_{0}}{\partial x} = 1",
+            fields=("A",),
+            coordinates=("x", "y"),
+            field_shapes={"A": (2,)},
+            overwrite=True,
+        )
+        try:
+            residual = build_residual(name, backend)
+            points = _points(backend, 6, 2, seed=20)
+
+            def model(xy):
+                x, y = xy[..., 0], xy[..., 1]
+                return _stack(backend, [x, 0.0 * y])
+
+            result = residual(model, points)
+            assert residual.n_components == 2
+            _assert_residual_zero(backend, result)
+        finally:
+            unregister_pde(name)
+
+
 # ---------------------------------------------------------------------------
 # Registration path + safety — same buildScript() code path as the web app,
 # and the "safe AST interpreter, no eval" guarantee the module docstring
@@ -407,18 +502,21 @@ class TestRegistrationAndSafety:
             name, r"\frac{\partial u}{\partial t} = \alpha \nabla^2 u",
             fields=("u",), coordinates=("x", "t"), parameters={"alpha": 0.5}, overwrite=True,
         )
-        registered = build_residual(name, backend)
-        direct = build_latex_residual(
-            r"\frac{\partial u}{\partial t} = \alpha \nabla^2 u",
-            backend, fields=("u",), coordinates=("x", "t"), parameters={"alpha": 0.5},
-        )
-        pts = _points(backend, 6, 2, seed=10)
+        try:
+            registered = build_residual(name, backend)
+            direct = build_latex_residual(
+                r"\frac{\partial u}{\partial t} = \alpha \nabla^2 u",
+                backend, fields=("u",), coordinates=("x", "t"), parameters={"alpha": 0.5},
+            )
+            pts = _points(backend, 6, 2, seed=10)
 
-        def model(xt):
-            x, t = xt[..., 0], xt[..., 1]
-            return (_exp(backend, -0.5 * 4.0 * t) * _sin(backend, 2.0 * x))[..., None]
+            def model(xt):
+                x, t = xt[..., 0], xt[..., 1]
+                return (_exp(backend, -0.5 * 4.0 * t) * _sin(backend, 2.0 * x))[..., None]
 
-        _assert_allclose(backend, registered(model, pts), direct(model, pts))
+            _assert_allclose(backend, registered(model, pts), direct(model, pts))
+        finally:
+            unregister_pde(name, missing_ok=True)
 
     def test_unknown_symbol_is_rejected(self, backend):
         """A field/parameter/coordinate that was never declared must be

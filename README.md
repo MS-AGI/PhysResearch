@@ -28,6 +28,41 @@ PhysAI is an open-source, multi-backend framework for solving partial differenti
 
 ---
 
+> **Two views of this README:** [For physicists](#part-1-for-physicists) · [For scientific-ML practitioners](#part-2-for-scientific-ml-practitioners). (The interactive toggle is on the [project site](https://ms-agi.github.io/PhysAI/).)
+
+# Part 1: For physicists
+
+*Start here if you think in equations, boundary conditions and Lagrangians rather than in neural-network architectures. Part 2, below, is the same library described for scientific-ML practitioners.*
+
+PhysAI solves differential equations by training a neural network to satisfy them. You write down the physics (an equation, a domain, boundary and initial conditions); PhysAI supplies the network, the optimiser and the bookkeeping. The network is a trial function u<sub>θ</sub>(x, t); automatic differentiation computes its derivatives, and training minimises sampled mean-square violations of the equation and constraints. Zero empirical loss means those violations vanish at the points evaluated; it does not by itself establish that the PDE holds throughout the continuous domain. PINN training does not require a spatial mesh or explicit time-stepping.
+
+**What it is good for.** Inverse problems (fitting a diffusivity, wave speed or coupling to measurements); irregular geometries defined by signed-distance functions or imported meshes; structure-preserving models of mechanics (Hamiltonian, Lagrangian, symplectic networks); and smooth, differentiable surrogates of a solution. **What it is not.** On a plain forward problem a spectral or finite-element code is often faster and more accurate. PINN accuracy and runtime depend on the problem, sampling, configuration, backend and hardware; run the linked tutorial to measure them for your setup. PhysAI's cross-validation tools make comparisons possible, and you should make them.
+
+**Six steps.** (1) Nondimensionalise so variables are O(1). (2) Describe the domain. (3) Pick a built-in equation from the registry (57 of them) or register your own. (4) Let `AutoOptimizer` choose network size, learning rate and loss weights. (5) Sample interior, boundary and initial points and train. (6) Validate against an exact solution, a classical solver and conservation laws.
+
+Input points are rows `[x₁, …, x_d, t]` (space first, **time last**). A residual is the left-hand side minus the right-hand side of your equation.
+
+| I want to… | Read |
+| --- | --- |
+| understand what the method does and when to trust it | [Concepts](docs/concepts.md) |
+| solve a first problem, checked against its exact answer | [Tutorial 1: the heat equation](docs/tutorial1.md) |
+| solve my own equation | [Tutorial 2: register your own PDE](docs/tutorial2.md) |
+| use a non-rectangular domain or mixed boundary conditions | [Boundaries and geometry](docs/guide_b_and_g.md) |
+| learn Hamiltonian/Lagrangian dynamics or symplectic flow maps | [Hamiltonian and Lagrangian models](docs/guide_h_and_l.md) |
+| fit unknown coefficients to data | [Inverse problems](docs/guide_inv.md) |
+| decide whether a trained network is right | [Validating a solution](docs/guide_val.md) |
+| look up an equation and its conventions | [Equation reference](docs/reference.md) |
+| decode an ML term | [Glossary](docs/glossary.md) |
+| fix an error or a bad result | [Troubleshooting](docs/troubleshooting.md) |
+
+The full set starts at [docs/index.md](docs/index.md).
+
+---
+
+# Part 2: For scientific-ML practitioners
+
+*The library described in framework terms: backends, model families, optimisation and the test suite.*
+
 ## Overview
 
 **PhysAI** is a research library for approximating solutions to partial and ordinary differential equations with neural networks, built around the physics rather than around any single deep learning framework. It implements **Physics-Informed Neural Networks (PINNs)**, **Fourier Neural Operators (FNOs)**, and a **Unified Spectral Element Neural Operator (USENO)** on a common backend abstraction spanning **PyTorch, JAX, TensorFlow, and PaddlePaddle**, so the same governing equation, domain, and boundary/initial conditions train identically regardless of which deep learning framework a given lab, cluster, or paper already standardizes on.
@@ -37,7 +72,7 @@ The library is organized around the physics problem, not the network architectur
 ### What's actually here
 
 * **57 governing equations**, spanning elliptic/static problems, diffusion–reaction systems, hyperbolic/wave equations, nonlinear transport, fluid dynamics, quantum and dispersive systems, kinetic/probabilistic equations, excitable media, and relativistic/quantum-field theory (general relativity, the Dirac equation, quantum-gas statistics, phonon transport) — see [Governing Equations](#governing-equations) below, and [Planned Equations](#planned-equations) for what's coming next.
-* **Three model architectures**: a Fourier-feature PINN (`physai.models.pinn`), a Fourier Neural Operator (`physai.models.fno`, following Li et al., 2020), and a Chebyshev-basis Unified Spectral Element Neural Operator (`physai.models.spectral_element` / `spectralpinn`, following the USENO formulation of Feugmo & Pankaczy) with C⁰ (value) and C¹ (flux) interface-continuity losses for stiff multiphysics problems.
+* **Seven model families**: a Fourier-feature PINN (`physai.models.pinn`), a Fourier Neural Operator (`physai.models.fno`, following Li et al., 2020), a Chebyshev-basis Unified Spectral Element Neural Operator (`physai.models.spectral_element` / `spectralpinn`), a Hamiltonian Neural Network (scalar energy with its canonical vector field), a Lagrangian Neural Network (learned scalar Lagrangian with Euler–Lagrange acceleration), a Symplectic Neural Network (structure-preserving fixed-step flow map), and Deep Ritz networks for minimizing variational energy functionals. Field LNN supports structured fields through a user-supplied first-order Lagrangian density and Euler–Lagrange residual. HNN/SympNet can model spatially discretized or modal field phase space using canonical field/momentum packing helpers. Deep Ritz supports scalar or structured vector, spinor, and tensor fields over any coordinate dimension. HNN/LNN supervised dynamics use the shared `Trainer`; field-LNN residuals use its collocation path; SympNet trajectory fitting uses `SympNetTrainer`; Deep Ritz uses `DeepRitzTrainer`.
 * **`AutoOptimizer`**: reads equation order, nonlinearity, and stiffness to emit a frozen `RuntimeConfig` — learning rate, optimizer choice (Adam, with an optional L-BFGS fine-tuning phase), collocation-point density, residual/boundary loss weighting, warm-up/curriculum schedule, network width and depth, and float32 vs. float64 precision.
 * **Arbitrary geometry via signed distance functions**: primitives (box, ball, cylinder, half-space, ellipsoid, torus, capsule, 2-D polygon), CSG combinators (`union`, `intersection`, `difference`, `smooth_union`, `invert`), user-defined SDFs as plain Python callables, and mesh import (`.stl`/`.obj`/`.ply`/`.off`) — with a `BoundaryConditionSet` attaching Dirichlet, Neumann, Robin, or periodic conditions to arbitrary regions of the boundary (`face_region`, `everywhere`, or a custom predicate).
 * **Numerical cross-validation**, not only closed forms: `Trainer.cross_validate(...)` compares model outputs with independent Dedalus, embedded-boundary finite-difference, or optional native solver results. See [Numerical Cross-Validation](#numerical-cross-validation).
@@ -112,7 +147,7 @@ requirements.txt
 
 ## Quick Start
 
-These runnable examples show a user-registered Maxwell residual and animation, a wave PINN cross-validated against Dedalus, and a PINN trained with the Einstein vacuum residual using Schwarzschild exterior metric data. Run commands from the repository root after installing PhysAI and the relevant dependencies.
+These runnable examples show user-registered Maxwell and Einstein residuals, a wave PINN cross-validated against Dedalus, Hamiltonian dynamics learned with HNN and SympNet, and a Poisson problem solved by minimizing its Ritz energy. Run commands from the repository root after installing PhysAI and the relevant dependencies.
 
 ### 1. Register Maxwell's equations and animate the field
 
@@ -138,7 +173,78 @@ This example trains `einstein_field` against the exact isotropic-coordinate Schw
 python examples/schwarzschild_einstein_residual.py
 ~~~
 
+### 4. Learn a Hamiltonian system with HNN and SympNet
+
+This harmonic-oscillator example checks the canonical signs `q_dot = dH/dp` and `p_dot = -dH/dq`. The HNN learns the vector field through the shared `Trainer`; the SympNet learns exact fixed-step trajectory maps with whole trajectories held out for validation. See [examples/hamiltonian_dynamics.py](examples/hamiltonian_dynamics.py).
+
+~~~bash
+python examples/hamiltonian_dynamics.py
+~~~
+
+### 5. Learn second-order dynamics with an LNN
+
+The LNN learns a scalar Lagrangian `L(q, q_dot)` and obtains acceleration by solving the Euler–Lagrange equations. This harmonic-oscillator example uses `L = 0.5*q_dot**2 - 0.5*q**2`, giving `q_ddot = -q`; `Trainer` fits the acceleration from `[q, q_dot]`/`q_ddot` data.
+
+~~~bash
+python examples/lagrangian_dynamics.py
+~~~
+
+For your own systems, set `DomainSpec.spatial_dims=2*d` for `d` generalized coordinates, use `ProblemSpec(pde_name="lagrangian", model_arch="lnn")`, and pass state rows `[q, q_dot]` plus acceleration targets `[q_ddot]` to `Trainer`. For an explicitly time-dependent Lagrangian, also set `DomainSpec.time_domain` and append `t` to each input row as `[q, q_dot, t]`. The learned velocity Hessian `d²L/dq_dot²` must be nonsingular; a singular or constrained Lagrangian needs a constrained/mechanically reduced formulation.
+
+For continuous field theories, use `LagrangianFieldNetwork` plus `LagrangianFieldResidual`. Build the model with `build_field_lnn(backend, coordinate_dim=D, field_shape=...)`; for example, a 4-component complex Dirac spinor can be stored as `field_shape=(4, 2)`, while a 4D symmetric metric can use 10 independent real components. Provide `ProblemSpec(model_arch="field_lnn", field_shape=...)`, a density callback `density(field, field_gradient, coordinates)`, and train the returned Euler–Lagrange residual at spacetime collocation points with `Trainer`. `field_gradient` has flattened field-component and coordinate axes. The density callback must include the physical metric/measure and handle field constraints. The generic residual assumes a first-order density; for gravity, use an equivalent first-order formulation with the appropriate boundary terms rather than passing the raw second-derivative Einstein–Hilbert density. Singular gauge systems need gauge fixing or constrained variables.
+
+For canonical field dynamics, spatially discretize or truncate the field to modes, then use `pack_field_phase_space` to create `[q, p]` inputs for HNN and SympNet, with `field_shape` to unpack results. The field Hamiltonian must include the spatial operator and quadrature measure; these networks then learn the finite-dimensional semidiscrete dynamics.
+
+### 6. Solve Poisson's equation with Deep Ritz
+
+The Deep Ritz method minimizes the variational energy for `-laplacian(u) = f`, using the pointwise density
+`0.5 * |grad(u)|^2 - f*u`. Dirichlet data can be imposed through a hard constraint or a boundary penalty.
+This example uses the known unit-square solution `u = sin(pi*x) sin(pi*y)`.
+
+For vector, spinor, tensor, or other structured fields, pass `field_shape` to `DeepRitz`/`build_deep_ritz` and provide an `energy_density(model_fn, points)` matching the field's physics. Coordinate dimension is set independently by `spatial_dim`; pass points sampled in the physical domain and use `integration_weights` or `domain_volume` for its measure. Complex components can be stored as real/imaginary pairs. `field_jacobian` returns derivatives for every field component. The built-in `poisson_energy_density` is intentionally scalar-only.
+
+~~~bash
+python examples/deep_ritz_poisson.py
+~~~
+
+### Saving trained models
+
+The shared `Trainer`, `DeepRitzTrainer`, and `SympNetTrainer` can save the final trained model by passing `save_path` to `train`. The output is a portable `.npz` checkpoint; the extension is optional, and no checkpoint is written when `save_path` is omitted.
+
+~~~python
+history = trainer.train(save_path="checkpoints/model.npz")
+history = deep_ritz_trainer.train(epochs=100, save_path="checkpoints/deep_ritz")
+history = sympnet_trainer.train(epochs=100, save_path="checkpoints/sympnet")
+~~~
+
 One JAX-specific step for other scripts: because JAX/Flax keep parameters outside the model object rather than on it, call trainer.init_jax(dummy_input) once after constructing Trainer and before trainer.train() when using the JAX backend.
+
+### Inverse problems: identify unknown coefficients
+
+`TrainableCoefficient` estimates a scalar PDE parameter jointly with the solution PINN from observations. The residual must use that parameter at evaluation time (for example, `HeatResidual.alpha`); coefficients that are converted to Python floats or cached into derived values during residual construction cannot be optimized. Positive and bounded constraints are available, and the shared residual-based `Trainer` supports Torch, JAX, TensorFlow, and Paddle.
+
+```python
+from physai.core.inverse import TrainableCoefficient
+from physai.core.pde_residual import HeatResidual
+from physai.trainer import Trainer
+
+# Supply the regular Trainer arguments (backend, config, model, collocation
+# points, and observation points/values) for your problem.
+trainer = Trainer(
+    backend, config, model,
+    HeatResidual(backend, alpha=0.05),  # deliberately imperfect initial guess
+    collocation_points=collocation_points,
+    data_points=observation_points,
+    data_values=observed_values,
+    trainable_coefficients=[
+        TrainableCoefficient("alpha", initial=0.05, positive=True),
+    ],
+)
+history = trainer.train()
+print("Estimated diffusivity:", trainer.coefficients["alpha"])
+```
+
+See [examples/inverse_heat_diffusivity.py](examples/inverse_heat_diffusivity.py) for a complete synthetic heat-equation example. `TrainableField` instead learns a coordinate-dependent coefficient network; for example, use `TrainableField("alpha", initial=0.2, input_dims=(0,), positive=True)` for a positive `alpha(x)` when the first residual input column is `x`, and query its values with `trainer.field_values("alpha", points)`. A field is passed to the residual as a per-point tensor, so the residual must combine it elementwise with its per-point quantities. For variational inverse problems, `DeepRitzTrainer` accepts the same scalar/field definitions when its energy density uses the supplied `coefficients` mapping; observations are required to identify unknowns.
 
 ---
 ## Governing Equations
@@ -156,7 +262,7 @@ One JAX-specific step for other scripts: because JAX/Flax keep parameters outsid
 | Kinetic / probabilistic | `fokker_planck`, `fokker_planck_2d`, `drift_diffusion_poisson` |
 | Excitable media / pattern formation | `fitzhugh_nagumo`, `dendritic_solidification` |
 | First-order / geometric | `eikonal` |
-| **Relativistic & quantum-field theory** | `einstein_field` (Einstein field equations, symmetry-reduced), `dirac` (relativistic spin-½ wave equation), `bose_einstein` (Gross–Pitaevskii / BEC), `fermi_gas` (Fermi–Dirac quantum-gas statistics), `phonon` (lattice-vibration dispersion and thermal transport), `quantum_relativistic_fluid` (relativistic hydrodynamics with a quantum-corrected equation of state) |
+| **Relativistic & quantum-field theory** | `einstein_field` (full nonlinear Einstein field equations for a general symmetric 4-D metric), `dirac` (relativistic spin-½ wave equation), `bose_einstein` (Gross–Pitaevskii / BEC), `fermi_gas` (Fermi–Dirac quantum-gas statistics), `phonon` (lattice-vibration dispersion and thermal transport), `quantum_relativistic_fluid` (relativistic hydrodynamics with a quantum-corrected equation of state) |
 | Auxiliary: mathematical finance | `black_scholes_2d`, `heston_volatility` — included because the Black–Scholes and Heston PDEs share the same parabolic/elliptic residual machinery as the rest of the registry, not a primary focus of the library |
 
 Composite/coupled multi-physics residuals built from the equations above are also available — see the "Mixed / composite residuals" section of `pde_residual.py`.
@@ -181,7 +287,7 @@ Beyond checking a trained network against a closed-form solution (available for 
 * **Arbitrary geometry and PDE residuals** (`geometry=<a physai.geometry.Geometry>`) — `Solver.solve_geometry` keeps sparse embedded-boundary finite-difference fast paths for Poisson, Helmholtz, and heat, and routes other registered PDEs or caller-supplied residuals through `autosolve`. AutoSolve works from the `residual(model_fn, points)` contract on boxes, CSG, smooth SDFs, and mesh geometries; unregistered equations can supply a residual callable with their constraints.
 * **General classical discretizations**: `Solver.solve(method="discrete_geometry", geometry=..., ...)` solves a sparse linear system or nonlinear residual/Jacobian system on any `Geometry`, including CSG and smooth SDF shapes. Supply `assembler(context) -> (A, b)` or `residual_fn(u, context)` plus `jacobian_fn(u, context)`. The context includes the masked grid, compact unknown indices, projected boundary crossings, normals, and optional space-time coordinates. This handles any PDE for which you provide a classical discretization; a PDE name alone does not determine a numerical scheme.
 * **Unregistered PDE residuals**: `autosolve(residual, geometry, ...)` accepts any callable with the existing `residual(model_fn, points) -> residual tensor` contract, including residual classes not in `PDE_REGISTRY`. It uses a smooth Gaussian RBF field and SciPy nonlinear least squares, with geometry-aware interior/boundary samples, Dirichlet/Neumann/Robin/periodic constraints, optional initial/data constraints, and an `AutoSolverOptimizer` that budgets collocation points from geometry, output count, and available PDE metadata. The optimizer scales anisotropic space-time coordinates, balances PDE and constraint residual blocks, and selects extra RBF regularization when the kernel is ill-conditioned. For a new coupled system, pass `n_output`; the residual must support the selected backend's differentiation operations. RBF collocation is a general method, while convergence still depends on the PDE, constraints, smoothness, and resolution. Example: `solution = autosolve(my_residual, geometry, backend="torch", n_output=2, boundary_conditions=bcs)`.
-* **LaTeX equations into AutoSolve**: `build_latex_residual(...)` validates supported syntax and returns a backend-differentiable residual that can be passed straight to `autosolve(residual, geometry, ...)`. Or call `register_latex_pde(...)` and let `autosolve(geometry=..., pde="name", ...)` build the registered residual. The parser supports arithmetic, common scalar functions, partial derivative fractions/subscripts, and scalar Laplacians; declare field/coordinate order explicitly. AutoSolve still needs a geometry and suitable boundary, initial, or data constraints for the problem.
+* **LaTeX equations into AutoSolve**: `build_latex_residual(...)` validates supported syntax and returns a backend-differentiable residual that can be passed straight to `autosolve(residual, geometry, ...)`. Or call `register_latex_pde(...)` and let `autosolve(geometry=..., pde="name", ...)` build the registered residual. Declare each vector, tensor, or spinor field's component shape with `field_shapes` and write explicit integer component indices (`A_{0}`, `T_{0,1}` or `A[0]`, `T[0,1]`). Supply one scalar equation per residual component. For geometry-aware equations, pass the user-defined space through `space=` and implement operators such as `CovD` in `operators=`; the parser does not infer a metric, connection, tetrad, or index convention from LaTeX. AutoSolve still needs a geometry and suitable boundary, initial, or data constraints for the problem.
 * **Native solver adapters** — pass `solver_method="fipy"`, `"fenics"`, `"fenicsx"`, or `"meep"` and its native arguments through `solver_kwargs`. For a custom adapter, register it with `register_solver`; `register_equation_solver` can associate a PDE name with a solver. FiPy and scalar finite-element results are normalized automatically. For Meep or a custom result format, pass `classical_result_adapter` that returns coordinates and named values. These packages are installed in the same Conda environment by `physai.install_solver_dependencies()`.
 
 ```python
@@ -247,7 +353,125 @@ solution = autosolve(
 )
 ```
 
-For a one-off equation, call `build_latex_residual(equation, backend, fields=..., coordinates=..., parameters=...)` and pass the returned object as the first argument to `autosolve(residual, geometry, ...)`. The current LaTeX parser accepts its documented scalar expression grammar; it does not interpret arbitrary LaTeX commands or tensor notation. AutoSolve convergence depends on the equation, constraints, geometry sampling, and resolution.
+For a one-off equation, call `build_latex_residual(equation, backend, fields=..., coordinates=..., parameters=...)` and pass the returned object as the first argument to `autosolve(residual, geometry, ...)`. A field with shape `(4, 4)` contributes 16 flattened model channels (or can be returned with its native trailing tensor shape when it is the only declared field). Shaped fields must be selected component by component so every residual stays scalar; Einstein summation is intentionally not guessed. Custom differential-operator callbacks have the signature `operator(residual, model_fn, points, *args)`, receive field arguments as `FieldComponent(name, indices)`, and can read the provided `residual.space` and `residual.backend`. This supports user-defined coordinate spaces and conventions while leaving their geometry-specific mathematics explicit.
+
+```python
+from physai import build_latex_residual
+
+# A four-component vector field; each equation is one scalar component.
+maxwell_like = build_latex_residual(
+    [r"D(A_{0}, t) + D(A_{1}, x) = 0"],
+    backend,
+    fields=("A",),
+    field_shapes={"A": (4,)},
+    coordinates=("x", "t"),
+)
+
+# A rank-2 tensor on an application-defined curved space. The callback can
+# evaluate the covariant derivative using the metric/connection in `space`.
+def covariant_derivative(residual, model_fn, points, field, axis):
+    # field is FieldComponent("T", (mu, nu)); axis is a coordinate name.
+    return my_geometry_covariant_derivative(
+        residual.space, residual.backend, model_fn, points, field, axis,
+        diff_mode=residual.diff_mode,
+    )
+
+einstein_component = build_latex_residual(
+    r"CovD(T_{0,1}, r) - S_{0,1} = 0",
+    backend,
+    fields=("T", "S"),
+    field_shapes={"T": (4, 4), "S": (4, 4)},
+    coordinates=("t", "r", "theta", "phi"),
+    space=my_user_defined_spacetime,
+    operators={"CovD": covariant_derivative},
+    operator_orders={"CovD": 1},
+)
+```
+
+AutoSolve convergence depends on the equation, constraints, geometry sampling, and resolution.
+
+### Symbolic tensor algebra, geometry, and field theory
+
+The scalar `build_latex_residual(...)` path remains available for scalar equations and explicitly selected components. Cadabra provides the abstract-index tensor and field-theory algebra; component residuals still evaluate through the selected PhysAI backend. Install the optional Cadabra engine:
+
+```bash
+pip install "physai[field-theory]"      # Cadabra2 Python module on Linux x86_64/arm64
+```
+
+Pre-Cadabra callers can opt into the isolated compatibility fallback; it is
+never selected automatically by the Cadabra API:
+
+```bash
+pip install "physai[legacy-symbolic-tensors]"  # SymPy tensor residual fallback
+pip install "physai[legacy-relativity]"        # EinsteinPy geometry fallback
+```
+
+Import those APIs explicitly from `physai.core.legacy_tensor_calculus`. New
+code should use the Cadabra exports from `physai` or `physai.core`.
+
+`CadabraTensorContext` is the primary abstract tensor and field-theory interface. It declares index spaces and tensor fields and applies Cadabra properties before parsing/canonicalizing expressions. Cadabra's algorithms cover tensor symmetries, dummy indices, Clifford products, and Fierz transformations. `add_vector`, `add_spinor`, and `add_clifford_generator` provide direct typed declarations; set representation, metric, index, and connection conventions explicitly.
+
+`build_tensor_latex_residual(...)` requires a `CadabraTensorContext`. Cadabra parses and canonicalizes the equations, expands abstract index components (without scalar simplification), and PhysAI evaluates each component with the selected backend's autodiff. Cadabra is the only symbolic engine in this path.
+
+```python
+from physai import CadabraTensorContext
+
+ctx = CadabraTensorContext()
+ctx.add_index_space(
+    "spacetime", 4,
+    signature=(1, -1, -1, -1),
+    coordinates=("t", "x", "y", "z"),
+)
+ctx.add_tensor("A", (("spacetime", "up"),))
+ctx.add_tensor("B", (("spacetime", "down"),))
+ctx.add_tensor("Gamma", (
+    ("spacetime", "up"), ("spacetime", "down"), ("spacetime", "down"),
+))
+mu_up = ctx.index("mu", "spacetime", "up")
+mu_down = -mu_up
+contraction = ctx.apply("A", mu_up) * ctx.apply("B", mu_down)
+contraction = ctx.canonicalize(contraction)
+assert ctx.free_indices(contraction) == ()  # mu is an Einstein dummy index
+```
+
+To compile an abstract-index PDE, declare its coordinate space and connection tensor, then bind the connection components:
+
+```python
+from physai import CadabraTensorContext, build_tensor_latex_residual
+from physai.backends import get_backend
+
+backend = get_backend("torch")
+ctx = CadabraTensorContext()
+ctx.add_index_space("space", 1, coordinates=("x",), metric_components=[[1.0]])
+ctx.add_tensor("A", (("space", "up"),))
+ctx.add_tensor("Gamma", (
+    ("space", "up"), ("space", "down"), ("space", "down"),
+))
+ctx.bind_components("Gamma", [[[2.0]]])
+divergence = build_tensor_latex_residual(
+    r"\nabla_{\mu} A^{\mu} = 0",
+    backend,
+    context=ctx,
+    connections={"space": "Gamma"},
+)
+# model_fn(points) returns the vector components in declaration order.
+```
+
+Model fields use flattened real channels in declaration order. Bound components accept numeric arrays or scalar LaTeX strings in declared coordinates. Supply metric components when contractions need concrete metric values. `cadabra_geometry(ctx, "space")` builds Cadabra expressions for the metric, Levi-Civita connection equation, Riemann tensor, and Ricci contraction from the declarations; it does not invent a metric or coordinate chart.
+
+`cadabra_simplify(expression, context=...)` runs Cadabra directly. Select algorithm sequences such as `("join_gamma", "distribute", "eliminate_kronecker", "canonicalise")` for Clifford expressions. Cadabra is optional; install the `field-theory` extra where supported, or install Cadabra from its [official packages](https://cadabra.science/download.html).
+
+The official macOS Homebrew and Windows release installers provide Cadabra's
+standalone application; they do not automatically add the `cadabra2` Python
+module to PhysAI's Conda environment. The bundled installer offers those
+native install instructions and installs the Python module into its Conda
+environment only where Cadabra publishes compatible Linux wheels.
+
+For full manifold charts, frames, tensor fields, and Levi-Civita geometry, [SageManifolds](https://doc.sagemath.org/html/en/reference/manifolds/sage/manifolds/differentiable/tensorfield.html) is available within SageMath rather than as a lightweight PhysAI extra. It can serve as an external symbolic geometry stage; pass the resulting metric/connection data into a PhysAI component operator. For spinors, declare the spinor index space, representation, metric signature, gamma-matrix convention, and (on curved spaces) tetrad/spin connection. For spin-foam models, also declare the chosen group, representations, complexes, and amplitudes; generic spinor algebra cannot select those model-specific rules.
+
+The tensor context can represent mixed tensors with slots in different declared spaces. A spinor example must declare both the spinor bundle and the spacetime derivative connection, for example `psi: (spinor, up)`, `Gamma: (spinor, up) × (spacetime, down) × (spinor, down)`, and `connections={"spinor": "Gamma"}`. The gamma matrices, tetrad, signature, representation, and connection coefficients remain explicit user data. There is no built-in guess for a Clifford representation or spin-foam amplitudes. Each numerical field is represented by a finite component array; all coordinate names must be unique across spaces, and every nonconstant metric or connection used by the residual must be supplied as symbolic component data or bound components.
+
+**Supported scope:** Cadabra-backed declarations, tensor canonicalization, component expansion, vectors, spinors, Clifford generators, tensor symmetries, and Cadabra's field-theory algorithms. Residual lowering preserves backend autodifferentiation for partial derivatives; the LaTeX interface is a subset, not a complete TeX engine. PhysAI does not guess representations, metrics, spin connections, or spin-foam models.
 
 ---
 
@@ -321,17 +545,17 @@ If you use **PhysAI** in your research, academic publication, or official work, 
 Please cite the software as follows:
 
 **APA:**
-> Singh, M. ([https://orcid.org/0009-0009-3913-6929](https://orcid.org/0009-0009-3913-6929)) (2026). *PhysAI: A Multi-Backend Physics-Informed Neural Network Framework for Solving, Cross-Validating, and Visualizing Ordinary and Partial Differential Equations* (Version 5.5.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.17214724
+> Singh, M. ([https://orcid.org/0009-0009-3913-6929](https://orcid.org/0009-0009-3913-6929)) (2026). *PhysAI: A Multi-Backend Physics-Informed Neural Network Framework for Solving, Cross-Validating, and Visualizing Ordinary and Partial Differential Equations* (Version 5.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.17214724
 
 **BibTeX:**
 ```bibtex
 @software{singh_physai_2026,
   author       = {Mankrit Singh},
   title        = {PhysAI: A Multi-Backend Physics-Informed Neural Network Framework for Solving, Cross-Validating, and Visualizing Ordinary and Partial Differential Equations},
-  month        = sep,
+  month        = nov,
   year         = 2026,
   publisher    = {Zenodo},
-  version      = {5.5.0},
+  version      = {5.6.0},
   doi          = {10.5281/zenodo.17214724},
   url          = {https://doi.org/10.5281/zenodo.17214724},
   orcid        = {0009-0009-3913-6929}
@@ -343,7 +567,7 @@ Please cite the software as follows:
 ## PhysAI WorkBench
 [Go To WorkBench](https://physai-workbench.vercel.app)
 
-This is a new feature introduced from physai-5.5.0 onwards.
+This is a new feature introduced from physai-5.5.1 onwards.
 An interactive instant code generator(obviously not AI-generated) for [PhysAI](https://ms-agi.github.io/PhysAI). Pick a geometry (or upload a mesh),
 an equation and a method; the app generates an official PhysAI script. Running scripts from Workbench in a connected Python/Jupyter runtime is one option while the other is to run `pip install physai`  and then run the copied-from-platform script yourself.
 

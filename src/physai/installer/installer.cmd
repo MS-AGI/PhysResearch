@@ -26,6 +26,9 @@ if %errorlevel% equ 0 (
     echo [-] WSL execution declined by user.
     echo You can run it yourself later with:
     echo     wsl bash "$(wslpath -a (WSL_PATH)'!WSL_PATH!')"
+    echo Cadabra's standalone Windows installer is available at:
+    echo     https://github.com/kpeeters/cadabra2/releases/latest
+    echo For PhysAI's Python integration, install Cadabra inside the WSL Python environment.
     pause
     exit /b 1
 )
@@ -54,6 +57,10 @@ echo    wsl --install
 echo.
 echo Once installed, restart your machine and re-run this script.
 echo.
+echo Cadabra's standalone Windows installer is available at:
+echo    https://github.com/kpeeters/cadabra2/releases/latest
+echo For PhysAI's Python integration, install Cadabra inside the WSL Python environment.
+echo.
 pause
 exit /b 1
 ::CMDLITERAL
@@ -70,7 +77,7 @@ echo "=================================================="
 echo "   PhysAI Solver Stack Installer for Linux / WSL / macOS   "
 echo "=================================================="
 
-echo -e "\n[1/3] Checking for Conda installation..."
+echo -e "\n[1/4] Checking for Conda installation..."
 CONDA_CMD=""
 
 # 1. Check if 'conda' is already available in PATH or as a shell function
@@ -189,7 +196,7 @@ else
 fi
 
 # User confirmation to deploy the optional solver environment
-echo -e "\n[2/3] Preparing the PhysAI solver environment."
+echo -e "\n[2/4] Preparing the PhysAI solver environment."
 echo "This creates a Conda environment named 'physai-solvers' with Python 3.11."
 echo "Packages: Dedalus, FiPy, classic FEniCS, FEniCSx, Meep, and CuPy."
 read -r -p "Do you want to proceed? (y/n): " proceed
@@ -200,9 +207,46 @@ fi
 
 # Install the optional solver stack from conda-forge. These compiled stacks
 # share MPI/PETSc dependencies, so let Conda resolve a compatible set.
-echo -e "\n[3/3] Installing the solver packages... this may take a while."
+echo -e "\n[3/4] Installing the solver packages... this may take a while."
 "$CONDA_CMD" create -n physai-solvers -c conda-forge \
     python=3.11 pip dedalus fipy fenics-dolfin fenics-dolfinx pymeep cupy -y
+
+echo -e "\n[4/4] Optional Cadabra2 installation."
+CADABRA_INSTALLED="no"
+if [[ "$OSTYPE" == "darwin"* ]]; then
+    echo "The Cadabra Python wheels are published for Linux, not macOS."
+    echo "The official macOS package installs the standalone application:"
+    echo "    brew tap kpeeters/repo"
+    echo "    brew install cadabra2"
+    echo "This does not install the Cadabra Python module into 'physai-solvers'."
+    read -r -p "Install the standalone Cadabra application with Homebrew? (y/n): " install_native_cadabra
+    if [[ "$install_native_cadabra" == "y" || "$install_native_cadabra" == "Y" ]]; then
+        if ! command -v brew &> /dev/null; then
+            echo "[-] Homebrew is required. Install it from https://brew.sh/ and re-run the Cadabra install."
+            exit 1
+        fi
+        brew tap kpeeters/repo
+        brew install cadabra2
+        CADABRA_INSTALLED="native app"
+    fi
+elif [[ "$OSTYPE" == "linux"* ]]; then
+    read -r -p "Install the Cadabra2 Python module into 'physai-solvers'? (y/n): " install_python_cadabra
+    if [[ "$install_python_cadabra" == "y" || "$install_python_cadabra" == "Y" ]]; then
+        ARCH_TYPE="$(uname -m)"
+        if [[ "$ARCH_TYPE" != "x86_64" && "$ARCH_TYPE" != "aarch64" ]]; then
+            echo "[-] PyPI Cadabra2 wheels are available for Linux x86_64 and arm64 only."
+            echo "See https://cadabra.science/download.html for native packages or source builds."
+            exit 1
+        fi
+        "$CONDA_CMD" run -n physai-solvers python -m pip install "cadabra2>=2.5"
+        "$CONDA_CMD" run -n physai-solvers python -c \
+            "import cadabra2; print('Cadabra2 Python module imported successfully')"
+        CADABRA_INSTALLED="yes"
+    fi
+else
+    echo "Automatic Cadabra installation is not configured for this platform."
+    echo "See https://cadabra.science/download.html for official packages."
+fi
 
 echo -e "\n=================================================="
 echo "[+] The PhysAI solver environment was installed successfully!"
@@ -211,3 +255,22 @@ echo "To start using it, open a new terminal window and run:"
 echo "    conda activate physai-solvers"
 echo "    python -m pip install physai"
 echo "Then run PhysAI from this environment to use the installed solver adapters."
+if [[ "$CADABRA_INSTALLED" == "yes" ]]; then
+    echo "Cadabra2's Python module is installed in 'physai-solvers'."
+elif [[ "$CADABRA_INSTALLED" == "native app" ]]; then
+    echo "Cadabra's standalone macOS application is installed; it is separate from the Conda Python module."
+elif [[ "$OSTYPE" == "linux"* ]]; then
+    ARCH_TYPE="$(uname -m)"
+    if [[ "$ARCH_TYPE" == "x86_64" || "$ARCH_TYPE" == "aarch64" ]]; then
+        echo "Cadabra2 was not installed. On supported Linux, add it later with:"
+        echo "    conda run -n physai-solvers python -m pip install 'cadabra2>=2.5'"
+    else
+        echo "Cadabra2 was not installed. See https://cadabra.science/download.html for Linux packages."
+    fi
+elif [[ "$OSTYPE" == "darwin"* ]]; then
+    echo "Cadabra's standalone macOS application was not installed. Install it later with:"
+    echo "    brew tap kpeeters/repo"
+    echo "    brew install cadabra2"
+else
+    echo "Cadabra2 was not installed. See https://cadabra.science/download.html for platform-specific packages."
+fi

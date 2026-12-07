@@ -2,11 +2,17 @@ from .models.pinn import *
 from .models.fno import *
 from .models.spectral_element import *
 from .models.spectralpinn import *
+from .models.hnn import *
+from .models.lnn import *
+from .models.sympnet import *
+from .models.deep_ritz import *
 from .solvers import *
 from .core.losses import *
 from .core.auto_optimizer import *
 from .core.pde_residual import *
+from .core.inverse import *
 from .core.latex_pde import *
+from .core.tensor_calculus import *
 from .trainer import *
 from .visualization import *
 from .visualization_nd import *

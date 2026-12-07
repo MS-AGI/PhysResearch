@@ -340,6 +340,9 @@ class TensorFlowBackend(AbstractBackend):
     def einsum(self, equation: str, *operands: "tf.Tensor") -> "tf.Tensor":
         return tf.einsum(equation, *operands)
 
+    def solve(self, matrix: "tf.Tensor", rhs: "tf.Tensor") -> "tf.Tensor":
+        return tf.linalg.solve(matrix, rhs[..., None])[..., 0]
+
     # ------------------------------------------------------------------
     # FFT  — delegates to tf.signal
     # ------------------------------------------------------------------
@@ -449,30 +452,91 @@ class TensorFlowBackend(AbstractBackend):
         func: Callable[..., "tf.Tensor"],
         argnums_list: Sequence[int],
     ) -> Callable[..., "tf.Tensor"]:
-        """Sweeps one-hot tangents via ForwardAccumulator — see torch/jax backends."""
+        """Materialize the full Jacobian by sweeping input-basis JVPs."""
         @functools.wraps(func)
         def grad_fn(*args: Any, **kwargs: Any) -> Any:
             modified = list(args)
             outs = []
             for idx in argnums_list:
                 x = tf.convert_to_tensor(modified[idx], dtype=self._dtype)
-                n_dims = x.shape[-1]
 
                 def f_single(xi, _idx=idx):
                     call_args = list(modified)
                     call_args[_idx] = xi
                     return func(*call_args, **kwargs)
 
-                cols = []
-                for d in range(n_dims):
-                    tangent = tf.one_hot(d, n_dims, dtype=self._dtype)
-                    tangent = tf.broadcast_to(tangent, tf.shape(x))
-                    _, jv = self.jvp(f_single, x, tangent)
-                    cols.append(jv[..., None] if jv.shape.rank == x.shape.rank - 1 else jv)
-                outs.append(tf.concat(cols, axis=-1) if cols[0].shape.rank else tf.stack(cols, axis=-1))
+                n_elements = tf.size(x)
+                basis = tf.reshape(
+                    tf.eye(n_elements, dtype=self._dtype),
+                    tf.concat([tf.reshape(n_elements, [1]), tf.shape(x)], axis=0),
+                )
+                jvps = tf.vectorized_map(
+                    lambda tangent: self.jvp(f_single, x, tangent)[1],
+                    basis,
+                )
+                permutation = tf.concat(
+                    [tf.range(1, tf.rank(jvps)), [0]],
+                    axis=0,
+                )
+                jacobian = tf.transpose(jvps, permutation)
+                output_shape = tf.shape(jvps)[1:]
+                input_shape = tf.shape(x)
+                outs.append(
+                    tf.reshape(
+                        jacobian,
+                        tf.concat([output_shape, input_shape], axis=0),
+                    )
+                )
             return outs[0] if len(outs) == 1 else tuple(outs)
 
         return grad_fn
+
+    def _grad_taylor(
+        self,
+        func: Callable[..., "tf.Tensor"],
+        argnums_list: Sequence[int],
+    ) -> Callable[..., "tf.Tensor"]:
+        """Return second directional derivatives along each input basis."""
+        @functools.wraps(func)
+        def grad2_fn(*args: Any, **kwargs: Any) -> Any:
+            modified = list(args)
+            outs = []
+            for idx in argnums_list:
+                x = tf.convert_to_tensor(modified[idx], dtype=self._dtype)
+
+                def f_single(xi, _idx=idx):
+                    call_args = list(modified)
+                    call_args[_idx] = xi
+                    return func(*call_args, **kwargs)
+
+                n_elements = tf.size(x)
+                basis = tf.reshape(
+                    tf.eye(n_elements, dtype=self._dtype),
+                    tf.concat([tf.reshape(n_elements, [1]), tf.shape(x)], axis=0),
+                )
+
+                def second_direction(tangent):
+                    def first_dir(xi):
+                        _, jv = self.jvp(f_single, xi, tangent)
+                        return jv
+
+                    return self.jvp(first_dir, x, tangent)[1]
+
+                second = tf.vectorized_map(second_direction, basis)
+                permutation = tf.concat(
+                    [tf.range(1, tf.rank(second)), [0]],
+                    axis=0,
+                )
+                diagonal = tf.transpose(second, permutation)
+                outs.append(
+                    tf.reshape(
+                        diagonal,
+                        tf.concat([tf.shape(second)[1:], tf.shape(x)], axis=0),
+                    )
+                )
+            return outs[0] if len(outs) == 1 else tuple(outs)
+
+        return grad2_fn
 
     def grad(
         self,
@@ -491,21 +555,18 @@ class TensorFlowBackend(AbstractBackend):
         another call to ``grad`` on top.
 
         ``mode="forward"`` sweeps a ``ForwardAccumulator`` over each input
-        dimension instead — cheaper when ``func`` has many output components
-        relative to input width (coupled/mixed residual systems).
+        basis direction to materialize the full Jacobian.
 
         TF has no first-class Taylor-mode/jet primitive, so ``mode="taylor"``
-        composes two forward sweeps (forward-over-forward) via nested
-        ``ForwardAccumulator``s rather than raising, at roughly 2x the cost
-        of ``mode="forward"``.
+        computes second directional derivatives by nesting two forward
+        accumulators for each input basis direction.
         """
         argnums_list = [argnums] if isinstance(argnums, int) else list(argnums)
 
         if mode == "forward":
             return self._grad_forward(func, argnums_list)
         if mode == "taylor":
-            first = self._grad_forward(func, argnums_list)
-            return self._grad_forward(first, argnums_list)
+            return self._grad_taylor(func, argnums_list)
         if mode != "reverse":
             raise ValueError(f"Unknown differentiation mode: {mode!r}")
 
@@ -613,7 +674,13 @@ class TensorFlowBackend(AbstractBackend):
                 output = func(x)
                 scalar = tf.reduce_sum(output)
             grad = inner.gradient(scalar, x)
-        return outer.jacobian(grad, x)
+        hessian = outer.jacobian(grad, x)
+        if hessian is None:
+            return tf.zeros(
+                tf.concat([tf.shape(x), tf.shape(x)], axis=0),
+                dtype=x.dtype,
+            )
+        return hessian
 
     # ------------------------------------------------------------------
     # Neural-network model interface

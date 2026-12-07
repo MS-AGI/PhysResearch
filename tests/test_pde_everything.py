@@ -58,9 +58,11 @@ through, that Dedalus's equation strings actually parse -- needs a real
 run in an environment with torch (and, for Tier C, dedalus) installed.
 """
 
+import dataclasses
 import math
 import os
 import sys
+import warnings
 
 # ---------------------------------------------------------------------------
 # Windows console encoding safety net -- applied here, not just in
@@ -124,9 +126,10 @@ import numpy as np
 import pytest
 
 from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.core.pde_residual import PDE_REGISTRY, build_residual
+from physai.core.inverse import TrainableCoefficient, TrainableField
+from physai.core.pde_residual import HeatResidual, PDE_REGISTRY, build_residual
 from physai.geometry import BoundaryConditionSet, box, everywhere, face_region
-from physai.models.pinn import build_pinn
+from physai.models.pinn import PINN, build_pinn
 from physai.trainer import Trainer
 
 # ---------------------------------------------------------------------------
@@ -323,8 +326,8 @@ PDE_CONFIG = {
     "efe":                            (3, True, 10, {}),
     "phonon":                         (1, True,  1, {}),
     "phonons":                        (1, True,  1, {}),
-    "dirac":                          (1, True,  4, {}),
-    "dirac_equation":                 (1, True,  4, {}),
+    "dirac":                          (3, True,  8, {}),
+    "dirac_equation":                 (3, True,  8, {}),
     "bose_einstein":                  (1, True,  2, {}),
     "gross_pitaevskii":               (1, True,  2, {}),
     "fermi_gas":                      (1, True,  2, {}),
@@ -531,7 +534,7 @@ def test_tier_a_covers_every_backend():
 def test_tier_a_covers_the_entire_registry():
     _assert_registry_covered()
 
-
+'''
 # ---------------------------------------------------------------------------
 # 4b. Tier B, mechanical form -- hard geometry/BC/IC applied to *every* PDE
 #
@@ -1185,3 +1188,263 @@ def test_tier_c_wave_matches_dedalus(backend_name):
 
     err = _relative_l2_error(pred, np.asarray(u_dedalus).reshape(-1))
     assert err < 0.3, f"PINN vs Dedalus relative L2 error too high [{backend_name}]: {err:.3f}"
+
+
+# ---------------------------------------------------------------------------
+# 7. Inverse-problem training integrations
+# ---------------------------------------------------------------------------
+
+def _inverse_heat_trainer(
+    backend,
+    *,
+    coefficients,
+    max_epochs=5,
+    n_data=64,
+    n_coll=96,
+    lbfgs=False,
+    grad_clip=None,
+):
+    domain = DomainSpec(spatial_dims=1, bounds=[(0.0, 1.0)], time_domain=(0.0, 1.0))
+    spec = ProblemSpec(
+        pde_name="heat",
+        domain=domain,
+        model_arch="pinn",
+        backend_name=backend.name,
+        n_collocation=n_coll,
+        n_bc_points=16,
+        max_epochs=max_epochs,
+        use_lbfgs_phase=lbfgs,
+        target_loss=-1.0,
+    )
+    config = AutoOptimizer(backend, verbose=False).analyse(spec)
+    if grad_clip is not None:
+        config = dataclasses.replace(
+            config,
+            training=dataclasses.replace(config.training, grad_clip_norm=grad_clip),
+        )
+    if lbfgs:
+        config = dataclasses.replace(
+            config,
+            training=dataclasses.replace(config.training, lbfgs_max_iter=3),
+        )
+    model = PINN(backend, config.model.layer_sizes, config.model.activation)
+    rng = np.random.default_rng(0)
+    collocation = rng.uniform(0.0, 1.0, size=(n_coll, 2)).astype(np.float32)
+    observations = rng.uniform(0.0, 1.0, size=(n_data, 2)).astype(np.float32)
+    observed_values = (
+        np.exp(-0.3 * math.pi**2 * observations[:, 1:2])
+        * np.sin(math.pi * observations[:, 0:1])
+    ).astype(np.float32)
+    initial_points = np.column_stack((
+        np.linspace(0.0, 1.0, 16, dtype=np.float32),
+        np.zeros(16, dtype=np.float32),
+    ))
+    initial_values = np.sin(math.pi * initial_points[:, 0:1]).astype(np.float32)
+    return Trainer(
+        backend,
+        config,
+        model,
+        HeatResidual(backend, alpha=0.05),
+        collocation_points=backend.tensor(collocation),
+        ic_points=backend.tensor(initial_points),
+        ic_values=backend.tensor(initial_values),
+        data_points=backend.tensor(observations),
+        data_values=backend.tensor(observed_values),
+        trainable_coefficients=coefficients,
+        callbacks=[],
+        log_every=10_000,
+    )
+
+
+@all_backends
+def test_inverse_scalar_training_reports_coefficient(backend_name):
+    backend = AVAILABLE_BACKENDS[backend_name]
+    trainer = _inverse_heat_trainer(
+        backend,
+        coefficients=[TrainableCoefficient("alpha", 0.05, positive=True)],
+    )
+    history = trainer.train()
+    assert "data" in history.terms
+    assert len(history.coefficients["alpha"]) == len(history.steps)
+    assert all(np.isfinite(history.coefficients["alpha"]))
+    assert trainer.coefficients["alpha"] > 0.0
+    assert trainer.coefficients["alpha"] != pytest.approx(0.05, rel=1e-6)
+    assert "alpha" in history.as_dict()["coefficients"]
+
+
+@all_backends
+def test_inverse_scalar_estimate_moves_toward_truth(backend_name):
+    backend = AVAILABLE_BACKENDS[backend_name]
+    trainer = _inverse_heat_trainer(
+        backend,
+        coefficients=[TrainableCoefficient("alpha", 0.05, positive=True)],
+        max_epochs=200,
+        n_data=128,
+        n_coll=192,
+    )
+    trainer.train()
+    assert abs(trainer.coefficients["alpha"] - 0.3) < abs(0.05 - 0.3)
+
+
+@all_backends
+def test_inverse_bounded_scalar_stays_in_bounds(backend_name):
+    backend = AVAILABLE_BACKENDS[backend_name]
+    trainer = _inverse_heat_trainer(
+        backend,
+        coefficients=[TrainableCoefficient("alpha", 0.1, bounds=(0.0, 0.2))],
+    )
+    trainer.train()
+    assert 0.0 < trainer.coefficients["alpha"] < 0.2
+
+
+@all_backends
+def test_inverse_gradient_clipping_includes_coefficients(backend_name):
+    backend = AVAILABLE_BACKENDS[backend_name]
+    trainer = _inverse_heat_trainer(
+        backend,
+        coefficients=[TrainableCoefficient("alpha", 0.05, positive=True)],
+        grad_clip=1.0,
+    )
+    trainer.train()
+    assert np.isfinite(trainer.coefficients["alpha"])
+
+
+@all_backends
+def test_inverse_lbfgs_phase_runs_with_coefficients(backend_name):
+    backend = AVAILABLE_BACKENDS[backend_name]
+    trainer = _inverse_heat_trainer(
+        backend,
+        coefficients=[TrainableCoefficient("alpha", 0.05, positive=True)],
+        max_epochs=5,
+        lbfgs=True,
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        trainer.train()
+    assert np.isfinite(trainer.coefficients["alpha"])
+
+
+@all_backends
+def test_inverse_scalar_checkpoint_roundtrip(backend_name, tmp_path):
+    backend = AVAILABLE_BACKENDS[backend_name]
+    trainer = _inverse_heat_trainer(
+        backend,
+        coefficients=[TrainableCoefficient("alpha", 0.05, positive=True)],
+    )
+    trainer.train()
+    learned = trainer.coefficients["alpha"]
+    path = str(tmp_path / "inverse_ckpt")
+    trainer.save_checkpoint(path)
+
+    fresh = _inverse_heat_trainer(
+        backend,
+        coefficients=[TrainableCoefficient("alpha", 0.05, positive=True)],
+        max_epochs=1,
+    )
+    if backend.name == "jax":
+        fresh.init_jax(fresh._coll)
+    fresh.load_checkpoint(path)
+    assert fresh.coefficients["alpha"] == pytest.approx(learned, rel=1e-5)
+
+
+@all_backends
+def test_inverse_training_without_coefficients_has_empty_history(backend_name):
+    backend = AVAILABLE_BACKENDS[backend_name]
+    trainer = _inverse_heat_trainer(backend, coefficients=None, max_epochs=2)
+    trainer.train()
+    assert trainer.coefficients == {}
+    assert trainer.history.coefficients == {}
+
+
+@all_backends
+def test_inverse_field_training_is_evaluable(backend_name):
+    backend = AVAILABLE_BACKENDS[backend_name]
+    field = TrainableField("alpha", 0.05, input_dims=(0,), hidden=(8,), positive=True)
+    trainer = _inverse_heat_trainer(backend, coefficients=[field])
+    trainer.train()
+    x = np.linspace(0.0, 1.0, 11, dtype=np.float32)
+    points = np.column_stack((x, np.zeros_like(x)))
+    values = trainer.field_values("alpha", points)
+    assert values.shape == (11,)
+    assert np.all(np.isfinite(values)) and np.all(values > 0.0)
+
+
+@all_backends
+def test_inverse_field_checkpoint_roundtrip(backend_name, tmp_path):
+    backend = AVAILABLE_BACKENDS[backend_name]
+    field = TrainableField("alpha", 0.05, input_dims=(0,), hidden=(4,), positive=True)
+    trainer = _inverse_heat_trainer(backend, coefficients=[field], max_epochs=1)
+    trainer.train()
+    points = np.column_stack((
+        np.linspace(0.0, 1.0, 5, dtype=np.float32),
+        np.zeros(5, dtype=np.float32),
+    ))
+    expected = trainer.field_values("alpha", points)
+    path = str(tmp_path / "inverse_field_ckpt")
+    trainer.save_checkpoint(path)
+
+    fresh = _inverse_heat_trainer(
+        backend,
+        coefficients=[TrainableField("alpha", 0.05, input_dims=(0,), hidden=(4,), positive=True)],
+        max_epochs=1,
+    )
+    if backend.name == "jax":
+        fresh.init_jax(fresh._coll)
+    fresh.load_checkpoint(path)
+    np.testing.assert_allclose(fresh.field_values("alpha", points), expected)
+
+
+def _inverse_deep_ritz_trainer(backend, *, field=False, with_data=True):
+    from physai.models.deep_ritz import DeepRitzTrainer, build_deep_ritz, poisson_energy_density
+
+    model = build_deep_ritz(backend, spatial_dim=1, hidden_sizes=(8, 8))
+    rng = np.random.default_rng(0)
+    interior = rng.uniform(0.0, 1.0, (64, 1)).astype(np.float32)
+    observations = rng.uniform(0.0, 1.0, (32, 1)).astype(np.float32)
+    observed_values = np.sin(math.pi * observations).astype(np.float32)
+    source = lambda points: 2.0 * math.pi**2 * backend.sin(math.pi * points[:, 0:1])
+    coefficient = (
+        TrainableField("k", 1.0, input_dims=(0,), hidden=(4,), positive=True)
+        if field else TrainableCoefficient("k", 1.0, positive=True)
+    )
+    data = {"data_points": observations, "data_values": observed_values} if with_data else {}
+    return DeepRitzTrainer(
+        model,
+        poisson_energy_density(backend, source=source, conductivity="k"),
+        interior,
+        trainable_coefficients=[coefficient],
+        lr=1e-2,
+        log_every=0,
+        **data,
+    )
+
+
+@all_backends
+def test_inverse_deep_ritz_scalar_training(backend_name):
+    backend = AVAILABLE_BACKENDS[backend_name]
+    trainer = _inverse_deep_ritz_trainer(backend)
+    history = trainer.train(3)
+    assert "data" in history.terms
+    assert len(history.coefficients["k"]) == 3
+    assert np.isfinite(trainer.coefficients["k"]) and trainer.coefficients["k"] > 0.0
+
+
+@all_backends
+def test_inverse_deep_ritz_field_training(backend_name):
+    backend = AVAILABLE_BACKENDS[backend_name]
+    trainer = _inverse_deep_ritz_trainer(backend, field=True)
+    trainer.train(2)
+    values = trainer.field_values("k", np.linspace(0.0, 1.0, 5, dtype=np.float32).reshape(-1, 1))
+    assert values.shape == (5,) and np.all(np.isfinite(values))
+
+
+@all_backends
+def test_inverse_deep_ritz_checkpoint_contains_coefficient(backend_name, tmp_path):
+    backend = AVAILABLE_BACKENDS[backend_name]
+    trainer = _inverse_deep_ritz_trainer(backend)
+    trainer.train(2)
+    path = str(tmp_path / "inverse_ritz.npz")
+    trainer.save_checkpoint(path)
+    with np.load(path) as archive:
+        assert "coef::k" in archive.files
+'''

@@ -20,6 +20,7 @@ Heuristics implemented
 * Optimizer choice         (L-BFGS for smooth, Adam for high-dim / chaotic)
 * Collocation density      (dimension-aware, PDE-order-aware)
 * Loss weighting           (residual-to-BC ratio from literature priors)
+* Adaptive loss balancing  (gradient-norm self-adaptive weights, Wang et al.)
 * Adaptive curriculum      (RAR – Residual-Adaptive Refinement schedule)
 * Warm-up schedule         (cosine vs linear based on batch size)
 * FNO vs PINN selection    (spectral content heuristic from domain size)
@@ -34,12 +35,15 @@ import warnings
 from dataclasses import dataclass, field, asdict, replace
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
-import jax
-import tensorflow as tf
-import torch
+from typing import TYPE_CHECKING
 
 from physai.backends.base import AbstractBackend
 from physai.geometry import Geometry
+
+if TYPE_CHECKING:  # only for type annotations; the backends are optional at runtime
+    import jax
+    import tensorflow as tf
+    import torch
 
 # ---------------------------------------------------------------------------
 # PDE metadata registry
@@ -58,6 +62,12 @@ class PDEMeta:
     recommended_arch: str   # "pinn" | "fno" | "spectral_element" | "both"
 
 _PDE_META: Dict[str, PDEMeta] = {
+    # Data-driven canonical Hamiltonian ODE identification. This metadata is
+    # for explicit ``model_arch='hnn'`` sizing only; it does not register a
+    # PDE residual or make HNN an automatic choice for ordinary PDE tasks.
+    "hamiltonian":          PDEMeta("hamiltonian",     1, True,  1, False, "mixed", "pinn"),
+    # Supervised Euler-Lagrange acceleration learning from (q, q_dot) states.
+    "lagrangian":           PDEMeta("lagrangian",      2, True,  1, False, "mixed", "pinn"),
     # =========================================================================
     # ORIGINAL METADATA ENTRIES
     # =========================================================================
@@ -159,9 +169,10 @@ _PDE_META: Dict[str, PDEMeta] = {
     # boussinesq_wave); single scalar field, non-stiff at normal wavenumbers.
     "phonon":                PDEMeta("phonon",                4, True,  1, True,  "high",  "fno"),
     "phonons":               PDEMeta("phonons",                4, True,  1, True,  "high",  "fno"),
-    # Dirac (1+1-D): first-order hyperbolic system, 4 real components
-    # (2-component complex spinor), linear (no self-interaction term) but
-    # numerically stiff for small mass (near-massless dispersion).
+    # Dirac: first-order hyperbolic system. Registered default is the 1+1-D /
+    # 2+1-D two-component spinor (4 real channels); the 3+1-D four-component
+    # spinor (8 real channels) is selected from DomainSpec by
+    # ``_resolve_n_components``.
     "dirac":                 PDEMeta("dirac",                 1, False, 4, True,  "mixed", "pinn"),
     "dirac_equation":        PDEMeta("dirac_equation",        1, False, 4, True,  "mixed", "pinn"),
     # Bose-Einstein / Gross-Pitaevskii: same order/stiffness/spectral
@@ -187,6 +198,11 @@ _PDE_META: Dict[str, PDEMeta] = {
 
 _PDE_META_LOCK = threading.RLock()
 _VALID_SPECTRAL_BIAS = ("low", "mixed", "high")
+#: Accepted values for ``ProblemSpec.loss_strategy`` ("auto" = let the
+#: heuristics choose); the rest map 1:1 to ``WeightedLossComposite``.
+_VALID_LOSS_STRATEGIES = (
+    "auto", "fixed", "softmax_temp", "relobralo", "grad_norm", "uncertainty",
+)
 _VALID_RECOMMENDED_ARCH = ("pinn", "fno", "spectral_element", "both")
 
 #: Field defaults used when a user-registered PDE supplies only part of its
@@ -319,16 +335,25 @@ class ProblemSpec:
 
     Parameters
     ----------
-    pde_name       : one of the keys in PDE_REGISTRY
+    pde_name       : one of the keys in PDE_REGISTRY, or ``"hamiltonian"`` /
+                     ``"lagrangian"`` for supervised mechanics learning
     domain         : DomainSpec
     n_collocation  : override for number of collocation points (None → auto)
     n_bc_points    : override for number of boundary points   (None → auto)
-    model_arch     : "pinn" | "fno" | "spectral_element" | "auto"
+    model_arch     : "pinn" | "fno" | "spectral_element" | "hnn" | "lnn" |
+                     "field_lnn" | "deep_ritz" | "auto"
     backend_name   : "torch" | "jax" | "tensorflow"
     target_loss    : training convergence threshold
     max_epochs     : hard stop
     use_lbfgs_phase: whether to run L-BFGS fine-tuning after Adam warm-up
     extra_params   : any PDE-specific parameters forwarded to residual
+    field_shape    : optional semantic output shape for Deep Ritz or field-LNN
+                     vectors, tensors, spinors, or other structured fields
+    loss_strategy  : "auto" | "fixed" | "grad_norm" | "softmax_temp" |
+                     "relobralo" | "uncertainty" — how PDE/BC/IC/data loss
+                     terms are balanced. "auto" picks gradient-norm
+                     self-adaptive weights for residual-based PINN training
+                     and static weights elsewhere.
     """
     pde_name:         str
     domain:           DomainSpec
@@ -340,6 +365,30 @@ class ProblemSpec:
     max_epochs:       int            = 20_000
     use_lbfgs_phase:  bool           = True
     extra_params:     Dict[str, Any] = field(default_factory=dict)
+    field_shape:      Optional[Tuple[int, ...]] = None
+    loss_strategy:    str            = "auto"
+
+    def __post_init__(self) -> None:
+        self.loss_strategy = str(self.loss_strategy).strip().lower()
+        if self.loss_strategy not in _VALID_LOSS_STRATEGIES:
+            raise ValueError(
+                f"ProblemSpec.loss_strategy must be one of "
+                f"{_VALID_LOSS_STRATEGIES}, got {self.loss_strategy!r}."
+            )
+        if self.field_shape is not None:
+            shape = (
+                (self.field_shape,)
+                if isinstance(self.field_shape, int) and not isinstance(self.field_shape, bool)
+                else tuple(self.field_shape)
+            )
+            if not shape or any(
+                not isinstance(size, int) or isinstance(size, bool) or size <= 0
+                for size in shape
+            ):
+                raise ValueError("ProblemSpec.field_shape must contain positive integer dimensions.")
+            if self.model_arch.lower() not in {"deep_ritz", "field_lnn", "auto"}:
+                raise ValueError("ProblemSpec.field_shape applies to 'deep_ritz' and 'field_lnn'.")
+            self.field_shape = shape
 
 
 # ---------------------------------------------------------------------------
@@ -358,10 +407,11 @@ class SchedulerConfig:
 
 @dataclass(frozen=True)
 class ModelConfig:
-    arch:             str             # "pinn" | "fno" | "spectral_element"
+    arch:             str             # "pinn" | "fno" | "spectral_element" | "hnn" | "lnn" | "field_lnn" | "deep_ritz"
     layer_sizes:      Tuple[int, ...]
     activation:       str
     use_residual:     bool
+    field_shape:      Optional[Tuple[int, ...]] = None
     # FNO-specific
     fno_modes:        Optional[Tuple[int, ...]] = None
     fno_width:        int                       = 64
@@ -391,6 +441,12 @@ class TrainingConfig:
     dtype:              str          # "float32" | "float64"
     grad_clip_norm:     Optional[float]
     use_jit:            bool
+    # Adaptive loss balancing (consumed by Trainer -> WeightedLossComposite).
+    # Defaults keep hand-built TrainingConfig objects on static weights.
+    loss_strategy:      str            = "fixed"
+    loss_reweight_every: int           = 100
+    grad_norm_target:   Optional[str]  = "pde"
+    grad_norm_ema:      float          = 0.0
 
 
 @dataclass(frozen=True)
@@ -490,6 +546,24 @@ def _select_optimizer(
 
     return opt_name, lr, weight_decay
 
+#: Minimum collocation count by total input dimension (space + time).
+_COLLOCATION_FLOOR: Dict[int, int] = {1: 1024, 2: 4096, 3: 8192}
+
+#: Residuals whose evaluation is so expensive that the floor is skipped.
+_HEAVY_RESIDUAL_PDES = frozenset({"einstein_field", "efe"})
+
+#: PDEs on which L-BFGS is reported to diverge / return NaN (PINNacle:
+#: Wave1d-C, Wave2d-MS, Gray-Scott, KS, NS-CG) or that are hyperbolic /
+#: chaotic and share that failure mode. The L-BFGS hand-off is disabled for
+#: these by default.
+_LBFGS_UNSAFE_PDES = frozenset({
+    "wave", "klein_gordon", "klein_gordon_nonlinear_2d", "sine_gordon_2d",
+    "viscous_wave", "phonon", "phonons", "euler_tricomi",
+    "gray_scott", "kuramoto_sivashinsky",
+    "navier_stokes", "boussinesq_convection", "brinkman_darcy",
+})
+
+
 def _select_collocation(
     meta: PDEMeta,
     domain: DomainSpec,
@@ -502,7 +576,16 @@ def _select_collocation(
     base  = 500 * (2 ** min(d - 1, 4))   # exponential growth with dimension
     order_mult = 1.5 ** (meta.order - 1)  # higher-order PDEs need more pts
     nl_mult    = 1.5 if meta.nonlinear else 1.0
-    return int(base * order_mult * nl_mult)
+    n = int(base * order_mult * nl_mult)
+
+    # Literature floor (PINNacle: 8,192 interior pts in 2-D / 32,768 in 3-D;
+    # Wang et al.: 4,096-8,192 per step). Larger batches helped in every
+    # ablation, so the heuristic count above is never allowed to fall below
+    # a dimension-dependent floor. Tensor-calculus residuals (Einstein)
+    # are exempt: each evaluation costs hundreds of grad calls.
+    if meta.name not in _HEAVY_RESIDUAL_PDES:
+        n = max(n, _COLLOCATION_FLOOR.get(min(d, 3), 8192))
+    return n
 
 
 def _select_bc_points(
@@ -512,8 +595,8 @@ def _select_bc_points(
 ) -> int:
     if n_override is not None:
         return n_override
-    # Typically 10–20% of interior points
-    return max(100, n_collocation // 8)
+    # PINNacle pairs 8,192 interior with 2,048 boundary points (25%).
+    return max(100, n_collocation // 4)
 
 
 def _select_model_arch(
@@ -521,12 +604,57 @@ def _select_model_arch(
     meta: PDEMeta,
     backend: AbstractBackend,
 ) -> str:
+    pde_key = spec.pde_name.lower()
+    if pde_key == "hamiltonian":
+        if spec.model_arch.lower() != "hnn":
+            raise ValueError(
+                "pde_name='hamiltonian' describes supervised Hamiltonian "
+                "ODE data; set model_arch='hnn' explicitly."
+            )
+        if spec.domain.time_domain is not None:
+            raise ValueError(
+                "HNN phase-space states use [q, p] coordinates and must not "
+                "include a time coordinate in DomainSpec."
+            )
+        if spec.domain.spatial_dims % 2:
+            raise ValueError(
+                "HNN phase-space input dimension must be even: one q and one "
+                "p coordinate per degree of freedom."
+            )
+        return "hnn"
+
+    if pde_key == "lagrangian":
+        if spec.model_arch.lower() != "lnn":
+            raise ValueError(
+                "pde_name='lagrangian' describes supervised Euler-Lagrange "
+                "acceleration learning; set model_arch='lnn' explicitly."
+            )
+        if spec.domain.spatial_dims % 2:
+            raise ValueError(
+                "LNN spatial state dimension must be even: one q and one "
+                "q_dot coordinate per generalized coordinate; time is appended separately."
+            )
+        return "lnn"
+
     if spec.model_arch != "auto":
         requested = spec.model_arch.lower()
-        supported = {"pinn", "fno", "spectral_element"}
+        supported = {"pinn", "fno", "spectral_element", "deep_ritz", "field_lnn"}
+        if requested == "hnn":
+            raise ValueError("model_arch='hnn' requires pde_name='hamiltonian'.")
+        if requested == "lnn":
+            raise ValueError("model_arch='lnn' requires pde_name='lagrangian'.")
+        if requested == "deep_ritz":
+            if spec.domain.time_domain is not None:
+                raise ValueError(
+                    "Deep Ritz currently models static spatial variational "
+                    "problems; time-dependent action models need a spacetime formulation."
+                )
+            return "deep_ritz"
+        if requested == "field_lnn":
+            return "field_lnn"
         if requested not in supported:
             raise ValueError(
-                f"model_arch must be 'auto' or one of {sorted(supported)}, "
+                f"model_arch must be 'auto' or one of {sorted(supported | {'hnn', 'lnn'})}, "
                 f"got {spec.model_arch!r}."
             )
         if requested == "spectral_element" and spec.domain.time_domain is None:
@@ -614,20 +742,52 @@ def _select_activation(meta: PDEMeta) -> str:
     return "tanh"
 
 
+_DIRAC_NAMES = frozenset({"dirac", "dirac_equation"})
+
+
+def _resolve_n_components(pde_name: str, meta: PDEMeta, domain: DomainSpec) -> int:
+    """Real output channels, accounting for domain-dependent systems.
+
+    Dirac uses interleaved (re, im) pairs: 2 spinor components (4 channels)
+    in 1+1-D / 2+1-D, 4 spinor components (8 channels) in 3+1-D.
+    """
+    if pde_name.lower() in _DIRAC_NAMES:
+        return 8 if domain.spatial_dims == 3 else 4
+    return meta.n_components
+
+
 def _build_model_config(
     arch: str,
     meta: PDEMeta,
     domain: DomainSpec,
     kappa: float,
+    field_shape: Optional[Tuple[int, ...]] = None,
+    pde_name: str = "",
 ) -> ModelConfig:
     d          = domain.spatial_dims + (1 if domain.time_domain else 0)
     n_in       = d
-    n_out      = meta.n_components
+    n_components = _resolve_n_components(pde_name, meta, domain)
+    # Preserve a registered system equation's output count by default; users
+    # can provide a structured shape (for example, (2, 2) for a tensor).
+    resolved_field_shape = (
+        (n_components,)
+        if arch in {"deep_ritz", "field_lnn"} and field_shape is None
+        else field_shape
+    )
+    n_out = (
+        1 if arch in {"hnn", "lnn"}
+        else math.prod(resolved_field_shape) if arch in {"deep_ritz", "field_lnn"}
+        else n_components
+    )
 
     # Network width scales with stiffness and dimensionality
     base_width = 64
     width      = int(base_width * (1 + kappa) * math.sqrt(d))
-    width      = min(max(width, 32), 512)
+    # Wang et al. (Expert's Guide): width 128-512 is the effective range for
+    # MLP-PINNs. FNO is excluded: the original FNO settings are already
+    # narrower (width 20-64), so flooring it would only encourage overfitting.
+    min_width  = 32 if arch == "fno" else 128
+    width      = min(max(width, min_width), 512)
 
     # Depth: higher-order PDEs benefit from deeper networks
     depth = 3 + meta.order
@@ -687,6 +847,7 @@ def _build_model_config(
         layer_sizes=layer_sizes,
         activation=activation,
         use_residual=use_residual,
+        field_shape=resolved_field_shape if arch in {"deep_ritz", "field_lnn"} else None,
     )
 
 
@@ -697,7 +858,9 @@ def _build_loss_weights(meta: PDEMeta, kappa: float) -> Dict[str, float]:
     PDE residual weight is 1.0 (reference). BC and IC weights are
     elevated for stiff, nonlinear, or high-order problems.
     """
-    bc_factor = 10.0 * (1.0 + kappa)
+    # PINNacle: raising the BC weight to 100 cut Poisson2d-C error from
+    # 0.69 to 0.035. 100 is therefore the floor; stiffness scales it up.
+    bc_factor = 100.0 * (1.0 + kappa)
     ic_factor = 5.0  * (1.0 + kappa) if meta.stiff else 1.0
     return {
         "pde":  1.0,
@@ -722,6 +885,69 @@ def _build_scheduler(
             min_lr       = 1e-7,
         )
     return SchedulerConfig(name="none")
+
+
+#: Backends on which Trainer can run the gradient-norm strategy.
+_GRAD_NORM_BACKENDS = frozenset({"torch", "paddle", "tensorflow", "jax"})
+#: Strategies that read concrete loss values every step and therefore
+#: cannot run inside JAX's traced loss function.
+_JAX_TRACE_SAFE_STRATEGIES = frozenset({"fixed", "grad_norm"})
+#: Architectures trained on residual + BC/IC point clouds, where balancing
+#: several loss terms is meaningful.
+_RESIDUAL_ARCHS = frozenset({"pinn"})
+
+
+def _select_loss_strategy(
+    spec: ProblemSpec,
+    arch: str,
+    backend_name: str,
+) -> str:
+    """
+    Choose how the loss terms are balanced.
+
+    PINNacle and Wang et al. (An Expert's Guide to Training PINNs) both
+    report that static weights are the dominant failure mode, and that
+    gradient-norm self-adaptive weighting is the cheap first fix (BC weight
+    100 alone took Poisson2d-C from 0.69 to 0.035). ``"auto"`` therefore
+    selects ``"grad_norm"`` for residual-based PINN training on any backend
+    that supports it, and ``"fixed"`` for everything else (supervised
+    HNN/LNN/FNO/Deep-Ritz/spectral-element models have no PDE/BC trade-off
+    to balance).
+
+    An explicit user choice is honoured, except that strategies which
+    cannot run on the chosen backend are downgraded to ``"fixed"`` with a
+    warning rather than failing mid-training.
+    """
+    requested = spec.loss_strategy
+    backend_name = backend_name.lower()
+
+    if requested == "auto":
+        if arch in _RESIDUAL_ARCHS and backend_name in _GRAD_NORM_BACKENDS:
+            return "grad_norm"
+        return "fixed"
+
+    if requested == "grad_norm" and backend_name not in _GRAD_NORM_BACKENDS:
+        warnings.warn(
+            f"loss_strategy='grad_norm' is not supported on backend "
+            f"'{backend_name}'; using 'fixed'.",
+            UserWarning,
+        )
+        return "fixed"
+    if backend_name == "jax" and requested not in _JAX_TRACE_SAFE_STRATEGIES:
+        warnings.warn(
+            f"loss_strategy='{requested}' needs concrete loss values every "
+            f"step and cannot run inside JAX's traced loss; using 'fixed'. "
+            f"Use 'grad_norm' for adaptive weighting on JAX.",
+            UserWarning,
+        )
+        return "fixed"
+    return requested
+
+
+def _select_reweight_every(max_epochs: int) -> int:
+    """Reweight cadence: Wang et al. update every ~1,000 steps; scale down
+    for short runs so adaptation still happens ~20 times."""
+    return max(10, min(1000, max_epochs // 20))
 
 
 def _select_dtype(meta: PDEMeta, kappa: float, backend_name: str) -> str:
@@ -793,14 +1019,18 @@ class AutoOptimizer:
         n_coll  = _select_collocation(meta, spec.domain, spec.n_collocation)
         n_bc    = _select_bc_points(spec.domain, spec.n_bc_points, n_coll)
         arch    = _select_model_arch(spec, meta, self.backend)
-        m_cfg   = _build_model_config(arch, meta, spec.domain, kappa)
+        m_cfg   = _build_model_config(
+            arch, meta, spec.domain, kappa, spec.field_shape, spec.pde_name,
+        )
         weights = _build_loss_weights(meta, kappa)
         sched   = _build_scheduler(opt_name, spec.max_epochs, n_coll, kappa)
         dtype   = _select_dtype(meta, kappa, spec.backend_name)
 
         # RAR: activate for nonlinear or high-stiffness problems
         rar_enabled  = meta.nonlinear or kappa > 0.5
-        rar_interval = max(100, spec.max_epochs // 40)
+        # Literature default is a resample every ~2,000 iterations
+        # (RAD / PINNacle RAR); keep shorter cadence only for short runs.
+        rar_interval = max(100, min(2000, spec.max_epochs // 10))
         rar_fraction = 0.1 + 0.1 * kappa
 
         # Gradient clipping: use for high-stiffness
@@ -816,6 +1046,12 @@ class AutoOptimizer:
         # any L-BFGS refinement at all.
         force_lbfgs_phase = opt_name == "adam" and kappa <= 0.6
         use_lbfgs_phase   = spec.use_lbfgs_phase and (kappa > 0.4 or force_lbfgs_phase)
+        # L-BFGS returns NaN on wave, Gray-Scott, KS and NS in PINNacle;
+        # skip the hand-off for those.
+        if pde_key in _LBFGS_UNSAFE_PDES:
+            use_lbfgs_phase = False
+
+        loss_strategy = _select_loss_strategy(spec, arch, spec.backend_name)
 
         t_cfg = TrainingConfig(
             optimizer_name   = opt_name,
@@ -834,6 +1070,11 @@ class AutoOptimizer:
             dtype            = dtype,
             grad_clip_norm   = grad_clip,
             use_jit          = use_jit,
+            loss_strategy    = loss_strategy,
+            loss_reweight_every = _select_reweight_every(spec.max_epochs),
+            # Anchor on the PDE residual; Wang et al. smooth with EMA 0.9.
+            grad_norm_target = "pde",
+            grad_norm_ema    = 0.9 if loss_strategy == "grad_norm" else 0.0,
         )
 
         cfg = RuntimeConfig(
@@ -983,6 +1224,8 @@ class AutoOptimizer:
             f"  Collocation pts          : {t.n_collocation}\n"
             f"  Boundary pts             : {t.n_bc_points}\n"
             f"  Loss weights             : {t.loss_weights}\n"
+            f"  Loss strategy            : {t.loss_strategy}"
+            f"  (every {t.loss_reweight_every} steps)\n"
             f"  RAR enabled              : {t.rar_enabled}  (interval={t.rar_interval})\n"
             f"  L-BFGS phase             : {t.use_lbfgs_phase}\n"
             f"  Precision                : {t.dtype}\n"

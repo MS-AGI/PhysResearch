@@ -372,6 +372,9 @@ class JAXBackend(AbstractBackend):
     def einsum(self, equation: str, *operands: jnp.ndarray) -> jnp.ndarray:
         return jnp.einsum(equation, *operands)
 
+    def solve(self, matrix: jnp.ndarray, rhs: jnp.ndarray) -> jnp.ndarray:
+        return jnp.linalg.solve(matrix, rhs[..., None])[..., 0]
+
     # ------------------------------------------------------------------
     # FFT
     # ------------------------------------------------------------------
@@ -424,11 +427,20 @@ class JAXBackend(AbstractBackend):
         residual systems).
 
         ``mode="taylor"`` uses ``jax.experimental.jet`` to pull second-order
-        directional (Taylor coefficient) derivatives out of a single
-        forward sweep — used for cheap Laplacian diagonals.
+        directional derivatives along the input basis. It returns second-
+        order values, not a first-order gradient.
         """
         if mode == "reverse":
-            return jax.grad(func, argnums=argnums)
+            selected = (
+                argnums
+                if isinstance(argnums, int)
+                else tuple(argnums)
+            )
+
+            def scalarized(*args: Any, **kwargs: Any) -> jnp.ndarray:
+                return jnp.sum(func(*args, **kwargs))
+
+            return jax.grad(scalarized, argnums=selected)
         if mode == "forward":
             return jax.jacfwd(func, argnums=argnums)
         if mode == "taylor":
@@ -439,24 +451,26 @@ class JAXBackend(AbstractBackend):
                 outs = []
                 for idx in argnums_list:
                     x = args[idx]
-                    n_dims = x.shape[-1]
                     cols = []
-                    for d in range(n_dims):
-                        tangent = jnp.zeros_like(x).at[..., d].set(1.0)
+                    for flat_idx in range(x.size):
+                        tangent = jnp.zeros_like(x).reshape(-1)
+                        tangent = tangent.at[flat_idx].set(1.0).reshape(x.shape)
 
                         def f_single(xi):
                             call_args = list(args)
                             call_args[idx] = xi
                             return func(*call_args, **kwargs)
 
-                        # jet gives Taylor coefficients [f, f', f''/2!, ...]
-                        # along `tangent`; series=[[zeros]] seeds a pure
-                        # second directional derivative in one forward pass.
+                        # The second jet term is the second directional
+                        # derivative along this input basis direction.
                         _, (_, second) = jet.jet(
                             f_single, (x,), ((tangent, jnp.zeros_like(x)),)
                         )
-                        cols.append(second[..., None] if second.ndim == x.ndim - 1 else second)
-                    outs.append(jnp.concatenate(cols, axis=-1) if cols[0].ndim else jnp.stack(cols, axis=-1))
+                        cols.append(second)
+                    diagonal = jnp.stack(cols, axis=-1)
+                    outs.append(
+                        jnp.reshape(diagonal, cols[0].shape + x.shape)
+                    )
                 return outs[0] if len(outs) == 1 else tuple(outs)
 
             return taylor_grad
