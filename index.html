@@ -4,7 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="google-site-verification" content="tVmj-E9E21jz2KGCHmP1FyOudRZHyvZZK1ARGaNubEE" />
-<title>PhysAI — Numerical Methods for Differential Equations</title>
+<title>PhysAI — A toolkit for differential equations</title>
+<meta name="description" content="PhysAI is a Python toolkit for ordinary and partial differential equations: 57 built-in equations plus LaTeX input, neural and classical solvers, inverse fitting, equation discovery and cross-validation.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PhysAI — A toolkit for differential equations">
+<meta property="og:description" content="Define, solve, fit, discover and cross-check differential equations with neural and classical methods.">
+<meta property="og:url" content="https://ms-agi.github.io/PhysAI/">
 <style>
   :root {
     --bg: #030712;
@@ -459,20 +464,21 @@
     <a href="#citation" class="citation-box">
       If you leverage this library, its neural operators, or its cross-validation pipelines in academic work, please cite the repository or the official Zenodo DOI: <code>10.5281/zenodo.17214724</code>.
     </a>
-    <a href="#testing" class="badge sciml-only">Rigorously Tested — Tier A/B/C Suite</a>
+    <a href="#testing" class="badge sciml-only">Tiered test suite (A/B/C)</a>
     <h1>PhysAI:
-      <span class="text-gradient physicist-only">Numerical solutions of partial differential equations</span>
-      <span class="text-gradient sciml-only">Unified Operator Synthesis &amp; Cross-Validation</span>
+      <span class="text-gradient physicist-only">A toolkit for differential equations</span>
+      <span class="text-gradient sciml-only">Define, solve, fit, discover and cross-check differential equations</span>
     </h1>
     <p class="lead physicist-only">
-      You provide the differential equation, domain, known coefficients, and boundary and initial data. PhysAI fits
-      a neural network that returns an approximate field at any coordinate. It reduces equation and data mismatch
-      at selected points; this does not prove the equation is satisfied everywhere.
+      You provide the differential equation, domain, known coefficients, and boundary and initial data. PhysAI can solve it with a neural
+      network or a classical solver, fit unknown coefficients to measurements, or infer an equation from data. A neural
+      solution reduces equation and data mismatch at selected points; this does not prove the equation is satisfied everywhere.
     </p>
     <p class="lead sciml-only">
-      An open-source, multi-backend framework implementing PINNs, Fourier Neural Operators, USENO, Hamiltonian,
-      Lagrangian, and symplectic networks, and Deep Ritz energy minimization. Write a governing equation once and
-      train it with invariant performance across PyTorch, JAX, TensorFlow, and PaddlePaddle.
+      An open-source toolkit combining a 57-equation registry, LaTeX and tensor-notation input, neural solvers (PINNs,
+      Fourier Neural Operators, USENO, Hamiltonian, Lagrangian and symplectic networks, Deep Ritz), classical solvers
+      (Dedalus, embedded-boundary finite differences), inverse fitting, equation discovery and cross-validation. Neural
+      solvers run on PyTorch, JAX, TensorFlow, or PaddlePaddle through one backend interface.
     </p>
     <div class="cta-group sciml-only">
       <a href="#installation" class="btn btn-primary">
@@ -656,6 +662,7 @@
       <li><a href="examples/tutorial_heat_equation.py">Heat-equation example</a><span>Code and measured comparison with the analytic solution above.</span></li>
       <li><a href="docs/tutorial2.md">Custom PDE tutorial</a><span>Advection-diffusion residual and registration workflow.</span></li>
       <li><a href="docs/examples.md">All runnable examples</a><span>Scripts, configured training budgets and commands.</span></li>
+      <li><a href="docs/discovery.md">Discover a PDE from field data</a><span>Estimate a sparse governing equation in the Python API or Workbench from uniformly sampled grids.</span></li>
       <li><a href="docs/concepts.md">Method and limitations</a><span>Interpretation of sampled losses and appropriate use cases.</span></li>
       <li><a href="docs/guide_inv.md">Inverse problems</a><span>Identifiability and fitting unknown coefficients from observations.</span></li>
       <li><a href="docs/guide_val.md">Validation</a><span>Fresh-point residuals, conserved quantities and independent solvers.</span></li>
@@ -672,8 +679,12 @@
   <section class="block" id="overview">
     <h2 class="section-title">Overview</h2>
     <p class="section-sub">
-      PhysAI is a research library for approximating solutions to partial and ordinary differential equations with
-      neural networks, built around the physics rather than around any single deep learning framework.
+      PhysAI is a research toolkit for ordinary and partial differential equations, built around the physics rather than
+      around any single method or framework. It defines equations (a registry of 57, plus LaTeX and tensor-notation
+      input), solves them with neural methods (PINNs, FNOs, USENO, Deep Ritz, Hamiltonian, Lagrangian and symplectic
+      networks) or classical solvers (Dedalus, embedded-boundary finite differences, optional native adapters), fits
+      coefficients and discovers equations from data, and cross-checks the results. The neural methods share a backend
+      abstraction spanning PyTorch, JAX, TensorFlow, and PaddlePaddle.
     </p>
 
     <div class="stat-grid">
@@ -919,10 +930,10 @@ solution = autosolve(
   <section id="workbench-setup" class="block">
     <h2 class="section-title" style="font-style: italic;">PhysAI WorkBench</h2>
     <p class="section-sub" style="white-space: pre-line;">
-      This is a new feature introduced from physai-5.5.1 onwards.
+      This is a new feature introduced from physai-5.5.0 onwards.
     
       An interactive instant code generator(obviously not AI-generated) for PhysAI.
-      Pick a geometry (or upload a mesh), an equation and a method; the app generates an official PhysAI script. Running scripts from Workbench in a connected Python/Jupyter runtime is one option while the other is to run `pip install physai`  and then run the copied-from-platform script yourself.
+      Choose a task to solve a known PDE, fit scalar parameters for a built-in, registered custom or supported LaTeX PDE, or discover an equation from uniformly sampled field grids. Workbench generates an official PhysAI script. Running scripts from Workbench in a connected Python/Jupyter runtime is one option; another is to run `pip install physai` and then run the copied-from-platform script yourself.
 
       Workbench runs entirely in the browser and never sends your script or data to
       any server it doesn't already trust: it talks straight to a Jupyter server on

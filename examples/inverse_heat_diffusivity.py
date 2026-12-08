@@ -6,6 +6,7 @@ Run from the repository root. Runtime depends on your hardware:
 """
 from __future__ import annotations
 
+import argparse
 import math
 from dataclasses import replace
 
@@ -19,7 +20,9 @@ from physai.models.pinn import build_pinn
 from physai.trainer import Trainer
 
 
-def main() -> None:
+def main(max_epochs: int = 5000) -> None:
+    if max_epochs < 1:
+        raise ValueError("max_epochs must be positive")
     backend = TorchBackend()
     rng = np.random.default_rng(42)
     alpha_true = 0.3
@@ -33,7 +36,7 @@ def main() -> None:
         backend_name="torch",
         n_collocation=2048,
         n_bc_points=16,
-        max_epochs=5000,
+        max_epochs=max_epochs,
         use_lbfgs_phase=False,
     )
     config = AutoOptimizer(backend, verbose=False).analyse(spec)
@@ -80,4 +83,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--max-epochs", type=int, default=5000)
+    args = parser.parse_args()
+    if args.max_epochs < 1:
+        parser.error("--max-epochs must be positive")
+    main(max_epochs=args.max_epochs)

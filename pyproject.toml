@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "physai"
 version = "5.6.0"
-description = "Multi-backend Physics-Informed Neural Network (PINN) framework for solving, animating, and cross-validating ODEs/PDEs, with 50+ built-in equations, SDF-based geometry/CSG, and automatic architecture selection"
+description = "A Python toolkit for differential equations: a 57-equation registry with LaTeX and tensor-notation input, neural and classical solvers, SDF geometry, inverse fitting, equation discovery and cross-validation, on PyTorch, JAX, TensorFlow or PaddlePaddle"
 readme = "README.md"
 requires-python = ">=3.9"
 
@@ -36,7 +36,7 @@ keywords = [
     "Dedalus",
     "Physics Solver",
     "Spectral PINN",
-    "Multi-Backend Physics PINN library",
+    "Differential Equations",
     "PINN",
     "Physics-Informed Neural Network",
     "ODE",
@@ -44,8 +44,8 @@ keywords = [
     "Deep Learning",
     "Modular Library",
     "Built-in PDE support",
-    "Efficient and Fast Training for Great PDE Solving and visualization",
-    "Built-in Partial Differential Equations using pre-made PINN",
+    "Equation Discovery",
+    "Computational Physics",
     "physai",
     "Physics",
     "AI",

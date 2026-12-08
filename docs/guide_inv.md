@@ -38,6 +38,34 @@ you can plot it and see whether it has stopped moving.
 The complete, runnable synthetic example is
 [`inverse_heat_diffusivity.py`](../examples/inverse_heat_diffusivity.py).
 
+## Use inverse fitting in Workbench
+
+Choose **Fit unknown PDE coefficient(s)** from Workbench's **Task** menu.
+Inverse fitting is available for any built-in PDE, a custom PDE registered in
+the connected runtime, or a supported equation written in Workbench's LaTeX
+editor. Enter one or more unknown scalar coefficients as comma-separated
+`parameter=initial_guess` pairs. Names must match the residual's parameters;
+for a residual attribute with a different name, use
+`constructor_parameter=initial_guess->residual_attribute` (for example,
+Einstein's `cosmological_constant=0.1->Lambda`). For LaTeX equations, declare
+each parameter in the equation's **Parameters** field as well.
+
+The residual must use each selected coefficient at evaluation time. Some
+equations have no scalar coefficient to fit, and a custom residual must be
+registered in the connected runtime before the generated script runs. The
+generated PINN determines the number of field components from the selected
+equation. Upload a headerless CSV with one measurement per row, ordered as
+`[spatial coordinates..., time if time-dependent, field components...]`;
+component order is the PDE's output order (for LaTeX, the declared field
+order). Workbench can constrain every fitted coefficient to be positive, or
+leave coefficients unconstrained for signed parameters.
+
+The generated PINN uses the PDE residual and measurement loss; it does **not**
+create boundary or initial conditions. The observations must sufficiently
+constrain both the field and the fitted coefficients. For explicit boundary
+or initial data, spatially varying coefficients, or more control over each
+coefficient's bounds, use the Python API below.
+
 ### Requirements on the residual
 
 * The residual must **read the coefficient at evaluation time** (for example

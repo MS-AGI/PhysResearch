@@ -49,6 +49,15 @@ ENV/
 *.log
 *.tmp
 *.bak
+benchmark-results/
+
+# Preserve this recorded run; ignore future benchmark outputs.
+!benchmark-results/
+benchmark-results/*
+!benchmark-results/sequential-2026-12-07-python-3.14/
+benchmark-results/sequential-2026-12-07-python-3.14/*
+!benchmark-results/sequential-2026-12-07-python-3.14/*.json
+!benchmark-results/sequential-2026-12-07-python-3.14/*.log
 
 # ------------------------------
 # Keep examples and tests

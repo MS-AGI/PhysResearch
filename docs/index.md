@@ -1,13 +1,27 @@
 # PhysAI documentation
 
-PhysAI solves differential equations by training a neural network to satisfy
-them. You write down the physics (an equation, a domain, boundary and initial
-conditions); PhysAI handles the network, the optimiser and the bookkeeping.
+PhysAI is a toolkit for differential equations. You write down the physics (an
+equation, a domain, boundary and initial conditions); PhysAI can solve it with
+neural or classical methods, fit unknown coefficients to measurements, infer an
+equation from data, and cross-check one answer against another.
 
 These pages are written for physicists. They assume you know what a PDE, a
 boundary condition and a Lagrangian are, and they assume **no** machine-learning
 background. Every ML term is translated into physics language the first time it
 appears (see also the [glossary](glossary.md)).
+
+## What PhysAI covers
+
+| Task | What PhysAI offers | Read |
+| --- | --- | --- |
+| Define the equation | 57 built-in equations; your own in Python, LaTeX or tensor notation | [Tutorial 2](tutorial2.md), [Equation reference](reference.md) |
+| Describe the domain | Signed-distance primitives, CSG, imported meshes, mixed boundary conditions | [Boundaries and geometry](guide_b_and_g.md) |
+| Solve it | Neural: PINN, Fourier Neural Operator, spectral-element operator, Deep Ritz. Classical: Dedalus, embedded-boundary finite differences, native adapters | [Tutorial 1](tutorial1.md) |
+| Preserve structure | Hamiltonian, Lagrangian and symplectic models | [Hamiltonian and Lagrangian models](guide_h_and_l.md) |
+| Fit coefficients | Estimate unknown parameters from measurements | [Inverse problems](guide_inv.md) |
+| Discover equations | Sparse inference of an evolution equation from gridded data | [Data-to-PDE discovery](discovery.md) |
+| Check the answer | Cross-validation against classical solvers, exact solutions, conservation laws | [Validating a solution](guide_val.md) |
+| Measure and see | N-D visualization and animation; backend benchmarks | [Benchmarks](benchmarks.md) |
 
 ## Start here
 
@@ -15,6 +29,8 @@ appears (see also the [glossary](glossary.md)).
 | --- | --- |
 | Understand what the method actually does, and when to trust it | [Concepts: a physicist's view of PINNs](concepts.md) |
 | Browse and run the checked-in examples | [Runnable examples](examples.md) |
+| Infer a governing PDE from gridded measurements | [Data-to-PDE discovery](discovery.md) |
+| Compare training workloads and supported backends | [Performance benchmarks](benchmarks.md) |
 | Solve your first problem end-to-end (heat equation, checked against the exact answer) | [Tutorial 1: the heat equation](tutorial1.md) |
 | Solve *your own* equation, not one from the built-in list | [Tutorial 2: register your own PDE](tutorial2.md) |
 | Put boundary conditions on a non-rectangular domain | [Boundary conditions and geometry](guide_b_and_g.md) |
@@ -25,7 +41,7 @@ appears (see also the [glossary](glossary.md)).
 | Decode a machine-learning term | [Glossary](glossary.md) |
 | Fix an error or a bad result | [Troubleshooting](troubleshooting.md) |
 
-## The 60-second picture
+## The neural-solver picture in 60 seconds
 
 ```
  physics you write                 what PhysAI does                      what you get

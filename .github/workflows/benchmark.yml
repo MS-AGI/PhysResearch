@@ -1,0 +1,140 @@
+name: Benchmarks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmarks-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MPLBACKEND: Agg
+  OMP_NUM_THREADS: "4"
+  MKL_NUM_THREADS: "4"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  TF_CPP_MIN_LOG_LEVEL: "2"
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  benchmark:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        include:
+          - id: fno-torch
+            name: FNO Burgers / Torch / 3500 steps
+            extra: ""
+            script: benchmarks/fno_burgers.py
+            arguments: --backend torch --steps 3500
+          - id: fno-jax
+            name: FNO Burgers / JAX / 3500 steps
+            extra: jax
+            script: benchmarks/fno_burgers.py
+            arguments: --backend jax --steps 3500
+          - id: fno-tensorflow
+            name: FNO Burgers / TensorFlow / 3500 steps
+            extra: tensorflow
+            script: benchmarks/fno_burgers.py
+            arguments: --backend tensorflow --steps 3500
+          - id: fno-paddle
+            name: FNO Burgers / Paddle / 3500 steps
+            extra: paddle
+            script: benchmarks/fno_burgers.py
+            arguments: --backend paddle --steps 3500
+          - id: useno-jax
+            name: USENO optimization / JAX / 3500 steps
+            extra: jax
+            script: benchmarks/useno_jax.py
+            arguments: --steps 3500
+          - id: deep-ritz-poisson
+            name: Deep Ritz Poisson / Torch / 3500 steps
+            extra: ""
+            script: benchmarks/deep_ritz_poisson.py
+            arguments: --steps 3500
+          - id: hamiltonian-oscillator
+            name: Hamiltonian oscillator / Torch / 3500 steps
+            extra: ""
+            script: benchmarks/hamiltonian_oscillator.py
+            arguments: --steps 3500
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            pyproject.toml
+            requirements.txt
+
+      - name: Install CPU PyTorch and benchmark dependencies
+        shell: bash
+        run: |
+          uv pip install --system torch --index-url https://download.pytorch.org/whl/cpu
+          if [ -n "${{ matrix.extra }}" ]; then
+            uv pip install --system -e ".[${{ matrix.extra }}]"
+          else
+            uv pip install --system -e .
+          fi
+
+      - name: Run benchmark with a five-hour limit
+        run: >-
+          python benchmarks/run_workload.py
+          --id "${{ matrix.id }}"
+          --name "${{ matrix.name }}"
+          --result-dir run-results
+          --timeout-seconds 18000
+          --
+          python "${{ matrix.script }}" ${{ matrix.arguments }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-${{ matrix.id }}
+          path: run-results/*
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report:
+    name: Benchmark run report
+    if: always()
+    needs: [benchmark]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        if: always()
+        with:
+          pattern: benchmark-*
+          path: run-results
+          merge-multiple: true
+        continue-on-error: true
+
+      - name: Summarize completed and incomplete workloads
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          python .github/summarize_workloads.py
+          --title "Benchmark workflow"
+          --expected fno-torch,fno-jax,fno-tensorflow,fno-paddle,useno-jax,deep-ritz-poisson,hamiltonian-oscillator
+          --result-dir run-results

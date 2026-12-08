@@ -1,0 +1,144 @@
+name: Examples
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: examples-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MPLBACKEND: Agg
+  OMP_NUM_THREADS: "4"
+  MKL_NUM_THREADS: "4"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  TF_CPP_MIN_LOG_LEVEL: "2"
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  example:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        include:
+          - id: heat-equation
+            name: Heat equation tutorial
+            script: examples/tutorial_heat_equation.py
+            arguments: ""
+          - id: custom-pde
+            name: Custom PDE tutorial
+            script: examples/tutorial_custom_pde.py
+            arguments: ""
+          - id: inverse-heat-diffusivity
+            name: Inverse heat diffusivity (capped at 3000 epochs)
+            script: examples/inverse_heat_diffusivity.py
+            arguments: --max-epochs 3000
+          - id: deep-ritz-poisson
+            name: Deep Ritz Poisson
+            script: examples/deep_ritz_poisson.py
+            arguments: ""
+          - id: hamiltonian-dynamics
+            name: Hamiltonian dynamics
+            script: examples/hamiltonian_dynamics.py
+            arguments: ""
+          - id: lagrangian-dynamics
+            name: Lagrangian dynamics
+            script: examples/lagrangian_dynamics.py
+            arguments: ""
+          - id: maxwell-animation
+            name: Maxwell animation
+            script: examples/maxwell_animation.py
+            arguments: ""
+          - id: maxwell-latex
+            name: Maxwell from LaTeX
+            script: examples/maxwell_latex_register.py
+            arguments: ""
+          - id: schwarzschild-residual
+            name: Schwarzschild Einstein residual
+            script: examples/schwarzschild_einstein_residual.py
+            arguments: ""
+          - id: wave-cross-validation
+            name: Wave cross-validation
+            script: examples/wave_cross_validation.py
+            arguments: ""
+          - id: dirac-equation
+            name: Dirac equation
+            script: examples/dirac_eqn.py
+            arguments: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            pyproject.toml
+            requirements.txt
+
+      - name: Install CPU PyTorch, PhysAI, and dashboard extra
+        run: |
+          uv pip install --system torch --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --system -e ".[dashboard]"
+
+      - name: Run example with a five-hour limit
+        run: >-
+          python benchmarks/run_workload.py
+          --id "${{ matrix.id }}"
+          --name "${{ matrix.name }}"
+          --result-dir run-results
+          --timeout-seconds 18000
+          --
+          python "${{ matrix.script }}" ${{ matrix.arguments }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: example-${{ matrix.id }}
+          path: run-results/*
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report:
+    name: Example run report
+    if: always()
+    needs: [example]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        if: always()
+        with:
+          pattern: example-*
+          path: run-results
+          merge-multiple: true
+        continue-on-error: true
+
+      - name: Summarize completed and incomplete examples
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          python .github/summarize_workloads.py
+          --title "Example workflow"
+          --expected heat-equation,custom-pde,inverse-heat-diffusivity,deep-ritz-poisson,hamiltonian-dynamics,lagrangian-dynamics,maxwell-animation,maxwell-latex,schwarzschild-residual,wave-cross-validation,dirac-equation
+          --result-dir run-results

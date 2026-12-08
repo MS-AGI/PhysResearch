@@ -1,0 +1,19 @@
+{
+  "id": "fno-burgers-torch",
+  "name": "FNO Burgers / Torch",
+  "status": "passed",
+  "command": [
+    "/home/zeus/miniconda3/envs/cloudspace/bin/python",
+    "/teamspace/studios/this_studio/physai-library/benchmarks/fno_burgers.py",
+    "--backend",
+    "torch",
+    "--steps",
+    "3500"
+  ],
+  "started_at": "2026-12-07T17:25:50.778923+00:00",
+  "log": "fno-burgers-torch.log",
+  "return_code": 0,
+  "error": null,
+  "duration_seconds": 131.062,
+  "finished_at": "2026-12-07T17:28:01.840817+00:00"
+}

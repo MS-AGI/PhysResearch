@@ -550,10 +550,19 @@ class CoefficientSet:
 # ---------------------------------------------------------------------------
 
 def _numeric_attributes(obj: Any) -> List[str]:
-    return sorted(
+    names = {
         k for k, v in vars(obj).items()
         if not k.startswith("_") and isinstance(v, (int, float)) and not isinstance(v, bool)
-    )
+    }
+    for attribute in ("params", "parameters"):
+        mapping = getattr(obj, attribute, None)
+        if isinstance(mapping, dict):
+            names.update(
+                name for name, value in mapping.items()
+                if isinstance(name, str) and isinstance(value, (int, float, np.number))
+                and not isinstance(value, (bool, np.bool_))
+            )
+    return sorted(names)
 
 
 def _zero_field_output_layer(net: Any) -> None:
@@ -578,8 +587,8 @@ def _zero_field_output_layer(net: Any) -> None:
 
 class InverseResidual(PDEResidual):
     """
-    Wraps a ``PDEResidual`` so named attributes of it are replaced, on every
-    evaluation, by the current trainable coefficient values.
+    Wraps a ``PDEResidual`` so named attributes or parameter-map entries are
+    replaced, on every evaluation, by the current trainable coefficient values.
 
     Behaves as a ``PDEResidual`` itself (``__call__`` and ``loss``), so the
     Trainer, RAR resampling and the composite loss need no special handling.
@@ -596,7 +605,6 @@ class InverseResidual(PDEResidual):
         self.residual = residual
         self.coefficients = coefficients
         self._field_output_ndim: Optional[int] = None
-        params = getattr(residual, "params", None)
         attributes: Dict[str, str] = {}
         for n in coefficients.names:
             c = coefficients.spec(n)
@@ -606,6 +614,7 @@ class InverseResidual(PDEResidual):
                     f"both target residual attribute '{c.attribute}'."
                 )
             attributes[c.attribute] = n
+            params = self._parameter_mapping(residual, c.attribute)
             in_params = isinstance(params, dict) and c.attribute in params
             if not hasattr(residual, c.attribute) and not in_params:
                 raise ValueError(
@@ -620,6 +629,22 @@ class InverseResidual(PDEResidual):
                     f"{type(residual).__name__}.{c.attribute} is {type(current).__name__}, "
                     f"not a scalar number; it cannot be made trainable."
                 )
+
+    @staticmethod
+    def _parameter_mapping(
+        residual: PDEResidual,
+        name: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        mappings = []
+        for attribute in ("params", "parameters"):
+            mapping = getattr(residual, attribute, None)
+            if isinstance(mapping, dict):
+                mappings.append(mapping)
+        if name is not None:
+            for mapping in mappings:
+                if name in mapping:
+                    return mapping
+        return mappings[0] if mappings else None
 
     def _field_aligned_values(
         self,
@@ -676,23 +701,23 @@ class InverseResidual(PDEResidual):
     def _bound(self, points: Optional[Tensor] = None, overrides: Optional[Mapping[str, Any]] = None) -> Iterator[None]:
         vals = self.coefficients.values(points) if overrides is None else overrides
         inner = self.residual
-        saved: List[Tuple[str, bool, Any, bool, Any]] = []
-        params = getattr(inner, "params", None)
+        saved: List[Tuple[str, bool, Any, Optional[Dict[str, Any]], bool, Any]] = []
         try:
             for name in self.coefficients.names:
                 attr = self.coefficients.spec(name).attribute
+                params = self._parameter_mapping(inner, attr)
                 had_attr = hasattr(inner, attr)
                 had_param = isinstance(params, dict) and attr in params
                 saved.append((
                     attr, had_attr, getattr(inner, attr) if had_attr else None,
-                    had_param, params.get(attr) if had_param else None,
+                    params, had_param, params.get(attr) if had_param else None,
                 ))
                 setattr(inner, attr, vals[name])
                 if had_param:
                     params[attr] = vals[name]
             yield
         finally:
-            for attr, had_attr, old, had_param, old_param in reversed(saved):
+            for attr, had_attr, old, params, had_param, old_param in reversed(saved):
                 if had_attr:
                     setattr(inner, attr, old)
                 else:
@@ -700,7 +725,7 @@ class InverseResidual(PDEResidual):
                         delattr(inner, attr)
                     except AttributeError:
                         pass
-                if had_param:
+                if had_param and params is not None:
                     params[attr] = old_param
 
     # -- PDEResidual API -----------------------------------------------------

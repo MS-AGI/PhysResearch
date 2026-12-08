@@ -2,8 +2,10 @@
 
 These scripts are runnable demonstrations of PhysAI features. Run commands
 from the repository root after installing PhysAI and its required dependencies.
-The inverse-heat PINN's default 5000-epoch run takes at most 30 minutes,
-including on a medium-core CPU. Actual runtime varies with hardware.
+The manually triggered [Examples workflow](../.github/workflows/example.yml)
+runs the 11 training examples below, excludes the simulated live-dashboard
+demo, and caps the inverse-heat example at 3000 epochs. The example's normal
+command-line default remains 5000 epochs.
 
 | Example | What it demonstrates | Default training budget | Run |
 | --- | --- | --- | --- |

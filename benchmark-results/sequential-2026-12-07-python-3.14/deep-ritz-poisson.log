@@ -1,0 +1,12 @@
+[PhysAI] Some optional classical solver packages are not installed (Dedalus, FiPy, classic FEniCS, FEniCSx, Meep, CuPy). Skipping setup prompt in this non-interactive environment. Install it later with the bundled Conda installer, or set PHYSAI_NO_SOLVER_NOTICE=1 to stop seeing this message.
+
+──────────────────────────────────────────────────────────────────────
+  PhysAI Trainer  |  backend=torch  |  device=cpu
+──────────────────────────────────────────────────────────────────────
+  step       0  |  loss=9.8878e+01  |  lr=1.00e-03  |  energy=8.015e+00  boundary=9.086e-01  |  0.0s
+
+──────────────────────────────────────────────────────────────────────
+  Training complete  |  best_loss=-2.8527e+00  |  elapsed=105.9s
+──────────────────────────────────────────────────────────────────────
+
+backend=torch workload=deep-ritz-poisson steps=3500 seconds=105.938 steps_per_second=33.04 final_energy=-2.85269 relative_l2=0.145868

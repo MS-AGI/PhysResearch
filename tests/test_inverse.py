@@ -33,6 +33,7 @@ from physai.core.inverse import (
     TrainableField,
 )
 from physai.core.pde_residual import HeatResidual
+from physai.core.latex_pde import build_latex_residual
 from physai.models.pinn import PINN
 from physai.trainer import Trainer
 
@@ -244,6 +245,22 @@ class TestInverseResidual:
         want = np.asarray(backend.to_numpy(HeatResidual(backend, alpha=0.5)(model_fn, pts)))
         np.testing.assert_allclose(got, want, rtol=1e-4, atol=1e-5)
         assert inner.alpha == 0.1  # original restored after evaluation
+
+    def test_substitutes_latex_parameter_and_restores_mapping(self, backend):
+        cs = CoefficientSet(backend, [TrainableCoefficient("alpha", 0.5)])
+        if backend.name == "jax":
+            cs.jax_init()
+        inner = build_latex_residual(
+            "u = alpha", backend, fields=("u",), coordinates=("x",),
+            parameters={"alpha": 0.1},
+        )
+        wrapped = InverseResidual(inner, cs)
+        points = backend.tensor(np.zeros((4, 1), dtype=np.float32))
+        model_fn = lambda p: backend.tensor(np.ones((p.shape[0], 1), dtype=np.float32))
+
+        got = np.asarray(backend.to_numpy(wrapped(model_fn, points)))
+        np.testing.assert_allclose(got, 0.5, rtol=1e-5, atol=1e-6)
+        assert inner.parameters["alpha"] == 0.1
 
     def test_forwards_unknown_attributes(self, backend):
         cs = CoefficientSet(backend, [TrainableCoefficient("alpha", 0.5)])
