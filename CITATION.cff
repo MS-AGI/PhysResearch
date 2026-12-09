@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-title: "PhysAI: A Multi-Backend Physics-Informed Neural Network Framework for Solving, Cross-Validating, and Visualizing Ordinary and Partial Differential Equations"
+title: "PhysAI: A Research Framework for Physics and Mathematics"
 authors:
   - family-names: "Singh"
     given-names: "Mankrit"
@@ -10,5 +10,5 @@ repository-code: "https://github.com/MS-AGI/PhysAI"
 license: AGPL-3.0-only
 doi: "10.5281/zenodo.17214724"
 version: "5.6.0"
-date-released: "2026-11-23"
+date-released: "2026-12-09"
 message: "If you use this software, please cite it as below."

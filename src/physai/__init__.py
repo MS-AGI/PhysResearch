@@ -29,11 +29,26 @@ from .solver_setup import (
 )
 from .geometry import *
 from .utils import *
+from .hardware import (
+    DeviceInfo,
+    HardwareProfile,
+    detect_hardware,
+    calibrate_hardware,
+    recommended_device,
+    apply_runtime_settings,
+    apply_precision,
+)
+from .simulator import *
 
 # Non-blocking check for optional classical solver dependencies.
 # Never raises, never prompts/installs anything in CI/headless/cloud contexts —
 # see physai/solver_setup.py for the full policy.
 from .solver_setup import notify_solver_status as _notify_solver_status
 
-_notify_solver_status()
-del _notify_solver_status
+from .setup_notice import notify_setup_status as _notify_setup_status
+
+# An empty install gets the "choose at least one" notice; otherwise the usual
+# solver notice. Both stay silent outside interactive/verbose sessions.
+if not _notify_setup_status():
+    _notify_solver_status()
+del _notify_solver_status, _notify_setup_status

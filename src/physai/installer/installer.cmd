@@ -20,17 +20,21 @@ if %errorlevel% equ 0 (
             pause
             exit /b 1
         )
-        wsl bash -c "sed -i 's/\r$//' '!WSL_PATH!' 2>/dev/null; exec bash '!WSL_PATH!'"
-        exit /b %errorlevel%
+        wsl bash -c "sed -i 's/\r$//' '!WSL_PATH!' 2>/dev/null; exec bash '!WSL_PATH!' %*"
+        set "WSL_EXIT=!errorlevel!"
+        echo.
+        set /p "win_cadabra=Would you also like to install the standalone Cadabra2 Windows app? (y/n): "
+        if /i "!win_cadabra!"=="y" call :install_windows_cadabra
+        exit /b !WSL_EXIT!
     )
     echo [-] WSL execution declined by user.
-    echo You can run it yourself later with:
-    echo     wsl bash "$(wslpath -a (WSL_PATH)'!WSL_PATH!')"
-    echo Cadabra's standalone Windows installer is available at:
-    echo     https://github.com/kpeeters/cadabra2/releases/latest
-    echo For PhysAI's Python integration, install Cadabra inside the WSL Python environment.
+    echo You can run the solver stack yourself later with:
+    echo     wsl bash "!WSL_PATH!"
+    echo.
+    set /p "win_cadabra=Would you like to download and install the standalone Cadabra2 Windows app now? (y/n): "
+    if /i "!win_cadabra!"=="y" call :install_windows_cadabra
     pause
-    exit /b 1
+    exit /b 0
 )
 
 :: 2. Check for other running virtualization systems (e.g., Docker Desktop)
@@ -42,129 +46,193 @@ if %errorlevel% equ 0 (
     echo Please start your container/VM manually, copy this file inside it, and
     echo run it there with: bash installer.cmd
     echo.
+    set /p "win_cadabra=Would you like to download and install the standalone Cadabra2 Windows app on this host? (y/n): "
+    if /i "!win_cadabra!"=="y" call :install_windows_cadabra
     pause
-    exit /b 1
+    exit /b 0
 )
 
 :: 3. Pure Windows fallback
 echo.
-echo [!] System Compatibility Error:
-echo The complete optional solver stack is not supported in native Windows CMD.
-echo Please install the Windows Subsystem for Linux (WSL) to proceed.
-echo.
-echo To set up WSL, open PowerShell as Administrator and run:
+echo [!] Notice:
+echo The complete optional solver stack requires Linux or Windows Subsystem for Linux (WSL).
+echo To set up WSL later, open PowerShell as Administrator and run:
 echo    wsl --install
 echo.
-echo Once installed, restart your machine and re-run this script.
-echo.
-echo Cadabra's standalone Windows installer is available at:
-echo    https://github.com/kpeeters/cadabra2/releases/latest
-echo For PhysAI's Python integration, install Cadabra inside the WSL Python environment.
+set /p "win_cadabra=Would you like to download and install the standalone Cadabra2 Windows app now? (y/n): "
+if /i "!win_cadabra!"=="y" (
+    call :install_windows_cadabra
+) else (
+    echo Cadabra's standalone Windows installer is available at:
+    echo    https://github.com/kpeeters/cadabra2/releases
+)
 echo.
 pause
-exit /b 1
+exit /b 0
+
+:install_windows_cadabra
+echo.
+echo [*] Searching GitHub for the latest Cadabra2 Windows installer...
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+    "$ErrorActionPreference = 'Stop';" ^
+    "$arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x86_64' };" ^
+    "$headers = @{ 'User-Agent' = 'PhysAI-Installer' };" ^
+    "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/kpeeters/cadabra2/releases?per_page=10' -Headers $headers;" ^
+    "$asset = $null;" ^
+    "foreach ($rel in $releases) {" ^
+    "    $asset = $rel.assets | Where-Object { $_.name -match ('windows-' + $arch + '\.msi$') } | Select-Object -First 1;" ^
+    "    if ($asset) { break }" ^
+    "}" ^
+    "if (-not $asset) {" ^
+    "    Write-Host '[-] Could not find a matching Windows .msi release on GitHub.' -ForegroundColor Red;" ^
+    "    exit 1;" ^
+    "}" ^
+    "$outFile = Join-Path $env:TEMP $asset.name;" ^
+    "Write-Host ('[*] Downloading ' + $asset.name + ' (' + [math]::Round($asset.size / 1MB, 1) + ' MB)...');" ^
+    "Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $outFile -UseBasicParsing;" ^
+    "Write-Host '[*] Launching Windows Installer (check taskbar if a UAC prompt appears)...';" ^
+    "$proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList ('/i \"' + $outFile + '\"') -Wait -PassThru;" ^
+    "if ($proc.ExitCode -eq 0) {" ^
+    "    Write-Host '[+] Cadabra2 installed successfully! Look for cadabra2-gtk in your installation folder.' -ForegroundColor Green;" ^
+    "} else {" ^
+    "    Write-Host ('[!] Installer exited with code: ' + $proc.ExitCode) -ForegroundColor Yellow;" ^
+    "}"
+goto :eof
 ::CMDLITERAL
 
 #!/usr/bin/env bash
 #
 # PhysAI Optional Solver Stack Installer for Linux / WSL / macOS
-# (the batch block above is only ever seen/run by Windows cmd.exe;
-#  bash treats it as a no-op heredoc and skips straight to here)
 #
 set -euo pipefail
+
+AUTO_YES=false
+FORCE_IN_PLACE=false
+INCLUDE_LEGACY_FENICS=false
+INSTALL_MODE=""
+
+for arg in "$@"; do
+    case "$arg" in
+        -y|--yes) AUTO_YES=true ;;
+        --in-place) FORCE_IN_PLACE=true ;;
+        --with-legacy-fenics) INCLUDE_LEGACY_FENICS=true ;;
+        --sequential) INSTALL_MODE="sequential" ;;
+        --bulk) INSTALL_MODE="bulk" ;;
+        -h|--help)
+            echo "Usage: bash installer.cmd [OPTIONS]"
+            echo "  -y, --yes                 Auto-confirm all prompts"
+            echo "  --in-place                Install into the currently active Conda environment"
+            echo "  --sequential              Force one-by-one package installation (fast, low RAM)"
+            echo "  --bulk                    Force single-transaction Conda solve"
+            echo "  --with-legacy-fenics      Also attempt to install legacy fenics-dolfin"
+            exit 0
+            ;;
+    esac
+done
+
+prompt_yn() {
+    local prompt_msg="$1"
+    local default_ans="${2:-y}"
+    if [ "$AUTO_YES" = true ]; then
+        echo "$prompt_msg [auto: $default_ans]"
+        [[ "$default_ans" == "y" ]]
+        return
+    fi
+    local reply
+    read -r -p "$prompt_msg " reply
+    reply="${reply:-$default_ans}"
+    [[ "$reply" == "y" || "$reply" == "Y" ]]
+}
 
 echo "=================================================="
 echo "   PhysAI Solver Stack Installer for Linux / WSL / macOS   "
 echo "=================================================="
 
-echo -e "\n[1/4] Checking for Conda installation..."
+echo -e "\n[1/4] Checking for Conda / Mamba installation..."
 CONDA_CMD=""
+IS_MAMBA=false
 
-# 1. Check if 'conda' is already available in PATH or as a shell function
-if command -v conda &> /dev/null || [ "$(type -t conda 2>/dev/null || true)" = "function" ]; then
+if command -v mamba &> /dev/null; then
+    CONDA_CMD="mamba"
+    IS_MAMBA=true
+elif command -v conda &> /dev/null || [ "$(type -t conda 2>/dev/null || true)" = "function" ]; then
     CONDA_CMD="conda"
 else
-    # 2. Scan standard installation directories if it's not in PATH
     SEARCH_PATHS=(
+        "$HOME/miniforge3"
+        "$HOME/mambaforge"
         "$HOME/miniconda3"
         "$HOME/anaconda3"
-        "$HOME/mambaforge"
         "$HOME/opt/miniconda3"
         "$HOME/opt/anaconda3"
+        "/opt/conda"
         "/opt/miniconda3"
         "/opt/anaconda3"
         "/usr/local/miniconda3"
         "/usr/local/anaconda3"
     )
-
     for path in "${SEARCH_PATHS[@]}"; do
-        if [ -x "$path/bin/conda" ]; then
+        if [ -x "$path/bin/mamba" ]; then
+            CONDA_CMD="$path/bin/mamba"
+            IS_MAMBA=true
+            break
+        elif [ -x "$path/bin/conda" ]; then
             CONDA_CMD="$path/bin/conda"
             break
         fi
     done
 fi
 
-# 3. If still not found, present the interactive menu
 if [ -z "$CONDA_CMD" ]; then
-    echo "[!] No active Conda environment (Anaconda/Miniconda/Mambaforge) detected."
+    echo "[!] No active Conda/Mamba installation detected."
     echo "--------------------------------------------------"
-    echo "The optional native solver packages require a Conda environment."
+    echo "The optional native solver packages require Conda or Miniforge."
     echo "Please choose an option:"
-    echo "  1) Automatically download and install Miniconda (lightweight, recommended)"
-    echo "  2) Automatically download and install Anaconda (full data-science suite)"
+    echo "  1) Install Miniforge3 (lightweight + fast libmamba solver, recommended)"
+    echo "  2) Install Miniconda3 (standard Anaconda distribution)"
     echo "  3) Abort installation"
     echo "--------------------------------------------------"
 
-    while true; do
-        read -r -p "Enter your choice [1-3]: " user_choice
-        case "$user_choice" in
-            1) INSTALL_TYPE="miniconda"; break ;;
-            2) INSTALL_TYPE="anaconda"; break ;;
-            3) echo "[-] Installation cancelled. The solver stack requires Conda."; exit 1 ;;
-            *) echo "[!] Invalid option. Please enter 1, 2, or 3." ;;
-        esac
-    done
-
-    # Detect Operating System and Architecture
-    OS_TYPE="Linux"
-    ARCH_TYPE="x86_64"
-
-    if [[ "$OSTYPE" == "darwin"* ]]; then
-        OS_TYPE="MacOSX"
-        if [[ "$(uname -m)" == "arm64" ]]; then
-            ARCH_TYPE="arm64"
-        fi
+    if [ "$AUTO_YES" = true ]; then
+        user_choice="1"
     else
-        if [[ "$(uname -m)" == "aarch64" ]]; then
-            ARCH_TYPE="aarch64"
-        fi
+        while true; do
+            read -r -p "Enter your choice [1-3]: " user_choice
+            case "$user_choice" in
+                1|2) break ;;
+                3) echo "[-] Installation cancelled."; exit 1 ;;
+                *) echo "[!] Invalid option. Please enter 1, 2, or 3." ;;
+            esac
+        done
     fi
 
-    # Set up installer filename, correct download URL, and default path
-    if [ "$INSTALL_TYPE" = "miniconda" ]; then
+    OS_TYPE="Linux"
+    ARCH_TYPE="$(uname -m)"
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        OS_TYPE="MacOSX"
+    fi
+
+    if [ "$user_choice" = "1" ]; then
+        INSTALLER_NAME="Miniforge3-${OS_TYPE}-${ARCH_TYPE}.sh"
+        DOWNLOAD_URL="https://github.com/conda-forge/miniforge/releases/latest/download/${INSTALLER_NAME}"
+        DEFAULT_DIR="$HOME/miniforge3"
+    else
         INSTALLER_NAME="Miniconda3-latest-${OS_TYPE}-${ARCH_TYPE}.sh"
         DOWNLOAD_URL="https://repo.anaconda.com/miniconda/${INSTALLER_NAME}"
         DEFAULT_DIR="$HOME/miniconda3"
-    else
-        INSTALLER_NAME="Anaconda3-latest-${OS_TYPE}-${ARCH_TYPE}.sh"
-        DOWNLOAD_URL="https://repo.anaconda.com/archive/${INSTALLER_NAME}"
-        DEFAULT_DIR="$HOME/anaconda3"
     fi
 
-    # Ask user for a custom installation path
-    echo -e "\n[?] Where would you like to install ${INSTALL_TYPE^}?"
-    read -r -p "Enter path [Press Enter for default: ${DEFAULT_DIR}]: " TARGET_DIR
-
-    if [ -z "$TARGET_DIR" ]; then
+    if [ "$AUTO_YES" = true ]; then
         TARGET_DIR="$DEFAULT_DIR"
+    else
+        echo -e "\n[?] Where would you like to install it?"
+        read -r -p "Enter path [Press Enter for default: ${DEFAULT_DIR}]: " TARGET_DIR
+        TARGET_DIR="${TARGET_DIR:-$DEFAULT_DIR}"
     fi
-
-    # Expand a leading ~ manually if the user typed it
     TARGET_DIR="${TARGET_DIR/#\~/$HOME}"
 
     if [ -e "$TARGET_DIR" ]; then
-        echo "[-] Error: target path '$TARGET_DIR' already exists. Choose a different path or remove it first."
+        echo "[-] Error: target path '$TARGET_DIR' already exists. Remove it or choose another path."
         exit 1
     fi
 
@@ -172,76 +240,247 @@ if [ -z "$CONDA_CMD" ]; then
     trap 'rm -rf "$TMP_DIR"' EXIT
     INSTALLER_PATH="$TMP_DIR/$INSTALLER_NAME"
 
-    echo -e "\n[*] Downloading ${INSTALL_TYPE^} for ${OS_TYPE} (${ARCH_TYPE})..."
+    echo -e "\n[*] Downloading ${INSTALLER_NAME}..."
     if command -v curl &> /dev/null; then
-        curl -fL -o "$INSTALLER_PATH" "$DOWNLOAD_URL"
+        curl -fL --retry 3 -o "$INSTALLER_PATH" "$DOWNLOAD_URL"
     elif command -v wget &> /dev/null; then
-        wget -O "$INSTALLER_PATH" "$DOWNLOAD_URL"
+        wget --tries=3 -O "$INSTALLER_PATH" "$DOWNLOAD_URL"
     else
-        echo "[-] Error: neither 'curl' nor 'wget' was found. Please install one and re-run this script."
+        echo "[-] Error: neither 'curl' nor 'wget' was found."
         exit 1
     fi
 
-    echo "[*] Installing ${INSTALL_TYPE^} silently to ${TARGET_DIR}..."
+    echo "[*] Installing silently to ${TARGET_DIR} (takes ~1-2 minutes)..."
     mkdir -p "$(dirname "$TARGET_DIR")"
     bash "$INSTALLER_PATH" -b -p "$TARGET_DIR"
 
-    echo "[*] Initializing Conda shell integration..."
     "$TARGET_DIR/bin/conda" init bash &> /dev/null || true
     "$TARGET_DIR/bin/conda" init zsh &> /dev/null || true
-    CONDA_CMD="$TARGET_DIR/bin/conda"
-    echo "[+] ${INSTALL_TYPE^} installed successfully."
+    if [ -x "$TARGET_DIR/bin/mamba" ]; then
+        CONDA_CMD="$TARGET_DIR/bin/mamba"
+        IS_MAMBA=true
+    else
+        CONDA_CMD="$TARGET_DIR/bin/conda"
+    fi
+    echo "[+] Conda environment manager installed successfully."
 else
-    echo "[+] Conda detected: $CONDA_CMD"
+    echo "[+] Detected: $CONDA_CMD"
 fi
 
-# User confirmation to deploy the optional solver environment
-echo -e "\n[2/4] Preparing the PhysAI solver environment."
-echo "This creates a Conda environment named 'physai-solvers' with Python 3.11."
-echo "Packages: Dedalus, FiPy, classic FEniCS, FEniCSx, Meep, and CuPy."
-read -r -p "Do you want to proceed? (y/n): " proceed
-if [[ "$proceed" != "y" && "$proceed" != "Y" ]]; then
-    echo "[!] Installation canceled by user."
-    exit 0
+# Detect managed single-environment cloud platforms (Lightning AI, Colab, Kaggle, etc.)
+USE_ACTIVE_ENV=false
+TARGET_ENV_NAME="physai-solvers"
+if [[ "$FORCE_IN_PLACE" = true || -n "${LIGHTNING_CLOUD_PROJECT_ID:-}" || -n "${LIGHTNING_CLOUDSPACE_HOST:-}" || -n "${COLAB_RELEASE_TAG:-}" || -n "${KAGGLE_KERNEL_RUN_TYPE:-}" || "${CONDA_DEFAULT_ENV:-}" == "cloudspace" ]]; then
+    USE_ACTIVE_ENV=true
+    TARGET_ENV_NAME="${CONDA_DEFAULT_ENV:-base}"
 fi
 
-# Install the optional solver stack from conda-forge. These compiled stacks
-# share MPI/PETSc dependencies, so let Conda resolve a compatible set.
-echo -e "\n[3/4] Installing the solver packages... this may take a while."
-"$CONDA_CMD" create -n physai-solvers -c conda-forge \
-    python=3.11 pip dedalus fipy fenics-dolfin fenics-dolfinx pymeep cupy -y
+# Detect CPU, RAM, and GPU telemetry for installation strategy recommendation
+CPU_CORES=1
+if command -v nproc &> /dev/null; then
+    CPU_CORES=$(nproc)
+elif [[ "$OSTYPE" == "darwin"* ]]; then
+    CPU_CORES=$(sysctl -n hw.ncpu 2>/dev/null || echo 1)
+fi
+
+RAM_GB=0
+if [ -r /proc/meminfo ]; then
+    MEM_KB=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+    RAM_GB=$(( (MEM_KB + 524288) / 1048576 ))
+elif [[ "$OSTYPE" == "darwin"* ]]; then
+    MEM_BYTES=$(sysctl -n hw.memsize 2>/dev/null || echo 0)
+    RAM_GB=$(( MEM_BYTES / 1073741824 ))
+fi
+
+HAS_GPU=false
+GPU_INFO="None detected (CPU-only)"
+if command -v nvidia-smi &> /dev/null && nvidia-smi &> /dev/null; then
+    HAS_GPU=true
+    GPU_NAME=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -n 1 | xargs)
+    GPU_VRAM=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader | head -n 1 | xargs)
+    GPU_INFO="${GPU_NAME} (${GPU_VRAM})"
+fi
+
+# Compute recommendation based on CPU, RAM, GPU, and environment state
+RECOMMENDED_MODE="sequential"
+REC_REASON=""
+if [ "$USE_ACTIVE_ENV" = true ]; then
+    RECOMMENDED_MODE="sequential"
+    REC_REASON="Pre-populated cloud environment detected ('$TARGET_ENV_NAME'); sequential mode avoids multi-package SAT deadlocks."
+elif [ "$CPU_CORES" -lt 8 ] || [ "$RAM_GB" -lt 16 ]; then
+    RECOMMENDED_MODE="sequential"
+    REC_REASON="${CPU_CORES} CPU cores / ${RAM_GB} GB RAM detected; sequential mode prevents memory spikes and solver stalls."
+else
+    RECOMMENDED_MODE="bulk"
+    REC_REASON="High-spec machine (${CPU_CORES} cores, ${RAM_GB} GB RAM) with clean target env; bulk solve can resolve shared MPI/PETSc pins quickly."
+fi
+
+echo -e "\n[2/4] System Telemetry & Installation Strategy"
+echo "--------------------------------------------------"
+echo "  CPU Cores   : ${CPU_CORES}"
+echo "  System RAM  : ${RAM_GB} GB"
+echo "  GPU         : ${GPU_INFO}"
+if [ "$USE_ACTIVE_ENV" = true ]; then
+    echo "  Target Env  : '${TARGET_ENV_NAME}' (in-place cloud mode)"
+else
+    echo "  Target Env  : 'physai-solvers' (new Python 3.11 environment)"
+fi
+echo "  Solvers     : Dedalus, FiPy, FEniCSx (dolfinx), Meep$([ "$HAS_GPU" = true ] && echo ", CuPy")"
+echo "--------------------------------------------------"
+echo "  Recommended : ${RECOMMENDED_MODE^^} mode"
+echo "  Reason      : ${REC_REASON}"
+echo "--------------------------------------------------"
+
+if [ -z "$INSTALL_MODE" ]; then
+    if [ "$AUTO_YES" = true ]; then
+        INSTALL_MODE="$RECOMMENDED_MODE"
+        echo "[*] Auto-selecting recommended mode: ${INSTALL_MODE}"
+    else
+        echo "Choose installation mode:"
+        echo "  1) Sequential (Recommended for <8 cores or cloud studios; ~3-6 mins, 3-min guardrail per package)"
+        echo "  2) Bulk       (Single transaction; best for >=8 cores & >=16GB RAM, falls back if stalled)"
+        echo "  3) Cancel"
+        while true; do
+            default_num=$([ "$RECOMMENDED_MODE" = "sequential" ] && echo "1" || echo "2")
+            read -r -p "Enter your choice [1-3, default ${default_num}]: " mode_choice
+            mode_choice="${mode_choice:-$default_num}"
+            case "$mode_choice" in
+                1) INSTALL_MODE="sequential"; break ;;
+                2) INSTALL_MODE="bulk"; break ;;
+                3) echo "[!] Installation canceled by user."; exit 0 ;;
+                *) echo "[!] Invalid option. Please enter 1, 2, or 3." ;;
+            esac
+        done
+    fi
+fi
+
+SOLVER_FLAGS=()
+if [ "$IS_MAMBA" = false ]; then
+    if "$CONDA_CMD" install --help 2>&1 | grep -q -- "--solver"; then
+        SOLVER_FLAGS+=(--solver=libmamba)
+    fi
+fi
+
+run_conda_timed() {
+    local secs="$1"
+    local desc="$2"
+    shift 2
+    echo "[*] $desc"
+    if command -v timeout &> /dev/null; then
+        timeout --foreground "$secs" "$CONDA_CMD" "$@" "${SOLVER_FLAGS[@]}" -y
+    else
+        "$CONDA_CMD" "$@" "${SOLVER_FLAGS[@]}" -y
+    fi
+}
+
+echo -e "\n[3/4] Installing solver packages in ${INSTALL_MODE^^} mode..."
+CORE_SOLVERS=(dedalus fipy fenics-dolfinx pymeep)
+FAILED_SOLVERS=()
+
+install_sequentially() {
+    local env_args=()
+    if [ "$USE_ACTIVE_ENV" = false ]; then
+        env_args=(-n "$TARGET_ENV_NAME")
+    else
+        env_args=(--no-update-deps)
+    fi
+
+    for pkg in "${CORE_SOLVERS[@]}"; do
+        if ! run_conda_timed 240 "Installing $pkg (4-min timeout guardrail)..." \
+            install "${env_args[@]}" -c conda-forge "$pkg"; then
+            echo "[!] Warning: '$pkg' timed out or conflicted in '$TARGET_ENV_NAME'. Skipping."
+            FAILED_SOLVERS+=("$pkg")
+        fi
+    done
+}
+
+if [ "$INSTALL_MODE" = "sequential" ]; then
+    if [ "$USE_ACTIVE_ENV" = false ]; then
+        if ! run_conda_timed 180 "Creating base environment '$TARGET_ENV_NAME' (Python 3.11)..." \
+            create -n "$TARGET_ENV_NAME" -c conda-forge python=3.11 pip; then
+            echo "[!] 'conda create' failed. Falling back to active environment '${CONDA_DEFAULT_ENV:-base}'..."
+            USE_ACTIVE_ENV=true
+            TARGET_ENV_NAME="${CONDA_DEFAULT_ENV:-base}"
+        fi
+    fi
+    install_sequentially
+else
+    if [ "$USE_ACTIVE_ENV" = true ]; then
+        if ! run_conda_timed 600 "Running bulk install into '$TARGET_ENV_NAME' (10-min guardrail)..." \
+            install -c conda-forge --no-update-deps "${CORE_SOLVERS[@]}"; then
+            echo "[!] Bulk solve timed out or hit a constraint. Switching to sequential fallback..."
+            install_sequentially
+        fi
+    else
+        if ! run_conda_timed 600 "Creating '$TARGET_ENV_NAME' with bulk solver solve (10-min guardrail)..." \
+            create -n "$TARGET_ENV_NAME" -c conda-forge python=3.11 pip "${CORE_SOLVERS[@]}"; then
+            echo "[!] Bulk creation failed or timed out. Creating base env and switching to sequential..."
+            if run_conda_timed 180 "Creating base environment '$TARGET_ENV_NAME'..." \
+                create -n "$TARGET_ENV_NAME" -c conda-forge python=3.11 pip; then
+                install_sequentially
+            else
+                USE_ACTIVE_ENV=true
+                TARGET_ENV_NAME="${CONDA_DEFAULT_ENV:-base}"
+                install_sequentially
+            fi
+        fi
+    fi
+fi
+
+if [ "$INCLUDE_LEGACY_FENICS" = true ]; then
+    env_flag=()
+    [ "$USE_ACTIVE_ENV" = false ] && env_flag=(-n "$TARGET_ENV_NAME")
+    if ! run_conda_timed 240 "Attempting optional legacy fenics-dolfin install..." \
+        install "${env_flag[@]}" -c conda-forge fenics-dolfin; then
+        echo "[!] Warning: Legacy 'fenics-dolfin' conflicts with FEniCSx/Dedalus. Skipped."
+        FAILED_SOLVERS+=("fenics-dolfin")
+    fi
+fi
+
+if [ "$HAS_GPU" = true ]; then
+    echo "[*] Configuring CuPy for ${GPU_INFO}..."
+    CUDA_VER=$(nvidia-smi | grep -oP 'CUDA Version: \K[0-9]+' || echo "12")
+    CUPY_PKG="cupy-cuda12x"
+    if [ "$CUDA_VER" = "11" ]; then
+        CUPY_PKG="cupy-cuda11x"
+    fi
+    if [ "$USE_ACTIVE_ENV" = true ]; then
+        python -m pip install -q "$CUPY_PKG" || FAILED_SOLVERS+=("cupy")
+    else
+        "$CONDA_CMD" run -n "$TARGET_ENV_NAME" python -m pip install -q "$CUPY_PKG" || FAILED_SOLVERS+=("cupy")
+    fi
+fi
 
 echo -e "\n[4/4] Optional Cadabra2 installation."
 CADABRA_INSTALLED="no"
 if [[ "$OSTYPE" == "darwin"* ]]; then
-    echo "The Cadabra Python wheels are published for Linux, not macOS."
-    echo "The official macOS package installs the standalone application:"
-    echo "    brew tap kpeeters/repo"
-    echo "    brew install cadabra2"
-    echo "This does not install the Cadabra Python module into 'physai-solvers'."
-    read -r -p "Install the standalone Cadabra application with Homebrew? (y/n): " install_native_cadabra
-    if [[ "$install_native_cadabra" == "y" || "$install_native_cadabra" == "Y" ]]; then
+    echo "Cadabra Python wheels are published for Linux, not macOS."
+    echo "The official macOS package installs the standalone application via Homebrew."
+    if prompt_yn "Install the standalone Cadabra application with Homebrew? (y/n):" "n"; then
         if ! command -v brew &> /dev/null; then
-            echo "[-] Homebrew is required. Install it from https://brew.sh/ and re-run the Cadabra install."
-            exit 1
+            echo "[-] Homebrew is required. Install it from https://brew.sh/ and re-run."
+        else
+            brew tap kpeeters/repo && brew install cadabra2
+            CADABRA_INSTALLED="native app"
         fi
-        brew tap kpeeters/repo
-        brew install cadabra2
-        CADABRA_INSTALLED="native app"
     fi
 elif [[ "$OSTYPE" == "linux"* ]]; then
-    read -r -p "Install the Cadabra2 Python module into 'physai-solvers'? (y/n): " install_python_cadabra
-    if [[ "$install_python_cadabra" == "y" || "$install_python_cadabra" == "Y" ]]; then
+    if prompt_yn "Install the Cadabra2 Python module into '$TARGET_ENV_NAME'? (y/n):" "y"; then
         ARCH_TYPE="$(uname -m)"
         if [[ "$ARCH_TYPE" != "x86_64" && "$ARCH_TYPE" != "aarch64" ]]; then
             echo "[-] PyPI Cadabra2 wheels are available for Linux x86_64 and arm64 only."
-            echo "See https://cadabra.science/download.html for native packages or source builds."
-            exit 1
+            echo "See https://cadabra.science/download.html for source builds."
+        else
+            if [ "$USE_ACTIVE_ENV" = true ]; then
+                python -m pip install "cadabra2>=2.5"
+                python -c "import cadabra2; print('[+] Cadabra2 Python module verified successfully!')"
+            else
+                "$CONDA_CMD" run -n "$TARGET_ENV_NAME" python -m pip install "cadabra2>=2.5"
+                "$CONDA_CMD" run -n "$TARGET_ENV_NAME" python -c \
+                    "import cadabra2; print('[+] Cadabra2 Python module verified successfully!')"
+            fi
+            CADABRA_INSTALLED="yes"
         fi
-        "$CONDA_CMD" run -n physai-solvers python -m pip install "cadabra2>=2.5"
-        "$CONDA_CMD" run -n physai-solvers python -c \
-            "import cadabra2; print('Cadabra2 Python module imported successfully')"
-        CADABRA_INSTALLED="yes"
     fi
 else
     echo "Automatic Cadabra installation is not configured for this platform."
@@ -249,28 +488,22 @@ else
 fi
 
 echo -e "\n=================================================="
-echo "[+] The PhysAI solver environment was installed successfully!"
+echo "[+] PhysAI solver environment setup complete!"
 echo "=================================================="
-echo "To start using it, open a new terminal window and run:"
-echo "    conda activate physai-solvers"
-echo "    python -m pip install physai"
-echo "Then run PhysAI from this environment to use the installed solver adapters."
-if [[ "$CADABRA_INSTALLED" == "yes" ]]; then
-    echo "Cadabra2's Python module is installed in 'physai-solvers'."
-elif [[ "$CADABRA_INSTALLED" == "native app" ]]; then
-    echo "Cadabra's standalone macOS application is installed; it is separate from the Conda Python module."
-elif [[ "$OSTYPE" == "linux"* ]]; then
-    ARCH_TYPE="$(uname -m)"
-    if [[ "$ARCH_TYPE" == "x86_64" || "$ARCH_TYPE" == "aarch64" ]]; then
-        echo "Cadabra2 was not installed. On supported Linux, add it later with:"
-        echo "    conda run -n physai-solvers python -m pip install 'cadabra2>=2.5'"
-    else
-        echo "Cadabra2 was not installed. See https://cadabra.science/download.html for Linux packages."
-    fi
-elif [[ "$OSTYPE" == "darwin"* ]]; then
-    echo "Cadabra's standalone macOS application was not installed. Install it later with:"
-    echo "    brew tap kpeeters/repo"
-    echo "    brew install cadabra2"
+if [ ${#FAILED_SOLVERS[@]} -gt 0 ]; then
+    echo "[!] Note: The following optional packages were skipped due to conflicts: ${FAILED_SOLVERS[*]}"
+fi
+
+if [ "$USE_ACTIVE_ENV" = true ]; then
+    echo "Packages were installed into your active environment ('$TARGET_ENV_NAME')."
+    echo "To install PhysAI in editable or standard mode, run:"
+    echo "    python -m pip install -e .   # or: python -m pip install 'physai[torch]'"
 else
-    echo "Cadabra2 was not installed. See https://cadabra.science/download.html for platform-specific packages."
+    echo "To start using it, open a new terminal window and run:"
+    echo "    conda activate $TARGET_ENV_NAME"
+    echo "    python -m pip install 'physai[torch]'"
+fi
+
+if [[ "$CADABRA_INSTALLED" == "yes" ]]; then
+    echo "Cadabra2 is ready in '$TARGET_ENV_NAME'."
 fi

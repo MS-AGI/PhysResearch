@@ -23,9 +23,14 @@ from __future__ import annotations
 import functools
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple, Union
 
-import jax
-import jax.numpy as jnp
-import jax.scipy.fft as jax_fft
+try:
+    import jax
+    import jax.numpy as jnp
+    import jax.scipy.fft as jax_fft
+except ImportError as exc:  # optional dependency
+    raise ImportError(
+        'JAX backend unavailable. Install it with: pip install "physai[jax]"'
+    ) from exc
 import numpy as np
 
 from .base import AbstractBackend, BackendCapabilities, DType, Shape, Tensor
@@ -266,12 +271,24 @@ class JAXBackend(AbstractBackend):
         if enable_x64:
             jax.config.update("jax_enable_x64", True)
         self._dtype  = dtype
-        try:
-            # Try querying the GPU devices directly
-            self.device = "gpu" if len(jax.devices("gpu")) > 0 else "cpu"
-        except (RuntimeError, ValueError):
-            # If JAX throws an error because no GPU platform exists, use CPU
-            self.device = "cpu"
+        if device is not None and str(device).lower() not in ("auto", ""):
+            # Honour an explicit request ("cpu" | "gpu" | "tpu"): previously the
+            # argument was ignored and the GPU was always preferred.
+            want = str(device).lower().split(":")[0]
+            want = "gpu" if want == "cuda" else want
+            try:
+                target = jax.devices(want)[0]
+            except (RuntimeError, ValueError, IndexError) as exc:
+                raise ValueError(f"JAX device {device!r} is not available: {exc}") from exc
+            jax.config.update("jax_default_device", target)
+            self.device = want
+        else:
+            try:
+                # Try querying the GPU devices directly
+                self.device = "gpu" if len(jax.devices("gpu")) > 0 else "cpu"
+            except (RuntimeError, ValueError):
+                # If JAX throws an error because no GPU platform exists, use CPU
+                self.device = "cpu"
 
 
         self._key = jax.random.PRNGKey(seed)

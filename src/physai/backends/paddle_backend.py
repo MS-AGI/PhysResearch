@@ -33,9 +33,14 @@ from __future__ import annotations
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
-import paddle
-import paddle.nn as pnn
-import paddle.nn.functional as F
+try:
+    import paddle
+    import paddle.nn as pnn
+    import paddle.nn.functional as F
+except ImportError as exc:  # optional dependency
+    raise ImportError(
+        'PaddlePaddle backend unavailable. Install it with: pip install "physai[paddle]"'
+    ) from exc
 
 from .base import AbstractBackend, BackendCapabilities, DType, Shape, Tensor
 
@@ -249,7 +254,12 @@ class PaddleBackend(AbstractBackend):
         if device is not None:
             paddle.set_device(device)
         try:
-            self.device = "gpu" if paddle.device.is_compiled_with_cuda() and paddle.device.cuda.device_count() > 0 else "cpu"
+            if device is not None:
+                # Report what paddle was actually told to use (this used to
+                # report "gpu" whenever CUDA existed, even after device="cpu").
+                self.device = "cpu" if str(device).lower().startswith("cpu") else "gpu"
+            else:
+                self.device = "gpu" if paddle.device.is_compiled_with_cuda() and paddle.device.cuda.device_count() > 0 else "cpu"
         except Exception:  # pragma: no cover
             self.device = "cpu"
         paddle.seed(seed)

@@ -1,11 +1,15 @@
 # PhysAI
 
-**A toolkit for differential equations: define them, solve them with neural or classical methods, fit and discover them from data, and cross-check the result.**
+**A research framework for physics and mathematics: define, simulate, solve, fit and discover equations.**
 
 [![PyPI version](https://img.shields.io/pypi/v/physai.svg)](https://pypi.org/project/physai/)
 [![Python Version](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/AGPL_License_3.0-indigo.svg)](https://opensource.org/licenses/agpl-3-0)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.17214724.svg)](https://doi.org/10.5281/zenodo.17214724)
+![PyPI - Total Downloads](https://img.shields.io/pypi/dw/physai?color=blue&label=Weekly%20Downloads)
+[![Socket Badge](https://badge.socket.dev/pypi/package/physai?artifact_id=tar-gz)](https://badge.socket.dev/pypi/package/physai?artifact_id=tar-gz)
+[![▶ Open Site](https://img.shields.io/badge/Site_-View%20the%20site-FFDB3A)](https://ms-agi.github.io/PhysAI/)
+[![▶ Open WorkBench](https://img.shields.io/badge/WorkBench_&_Demo-View%20the%20WorkBench-FFDB3A)](https://physai-workbench.vercel.app)
 
 PhysAI works from the physics: an equation, a domain, and boundary and initial data. Equations come from a registry of 57, from your own Python, or from LaTeX and tensor notation. Solve them with neural methods (PINNs, Fourier Neural Operators, a spectral-element operator, Deep Ritz, Hamiltonian, Lagrangian and symplectic networks) on PyTorch, JAX, TensorFlow or PaddlePaddle, or with classical solvers (Dedalus, embedded-boundary finite differences). Describe the domain with signed-distance geometry or imported meshes, fit unknown coefficients to measurements, discover equations from gridded data, and cross-check one answer against another.
 
@@ -19,9 +23,22 @@ If you use PhysAI, neural operators, or its cross-validation tools in academic w
 
 # Part 1: For physicists
 
+### From Field Equations to Checked Solutions
+
+Write the equation as you would on paper, set the domain and the boundary and initial data, then simulate, solve, fit or discover, and check the answer.
+
+<table>
+  <tr>
+    <td><a href="https://github.com/MS-AGI/PhysAI/blob/main/docs/tutorial1.md"><img src="https://img.shields.io/badge/First_Problem-Heat_Equation-4F46E5?style=for-the-badge" alt="Tutorial: heat equation"></a></td>
+    <td><a href="https://github.com/MS-AGI/PhysAI/blob/main/docs/tutorial2.md"><img src="https://img.shields.io/badge/Your_Equation-Register_It-0F766E?style=for-the-badge" alt="Register your own equation"></a></td>
+    <td><a href="https://github.com/MS-AGI/PhysAI/blob/main/docs/simulator.md"><img src="https://img.shields.io/badge/Simulator-Graph_It-F59E0B?style=for-the-badge" alt="Equation simulator"></a></td>
+    <td><a href="https://github.com/MS-AGI/PhysAI/blob/main/docs/guide_val.md"><img src="https://img.shields.io/badge/Validation-Check_It-BE123C?style=for-the-badge" alt="Validate a solution"></a></td>
+  </tr>
+</table>
+
 *Start here if you think in equations, boundary conditions and Lagrangians rather than in neural-network architectures. Part 2, below, is the same library described for scientific-ML practitioners.*
 
-PhysAI is a toolkit for differential equations. You write down the physics (an equation, a domain, boundary and initial conditions); PhysAI can solve it with neural or classical methods, fit unknown coefficients to measurements, infer an equation from data, and cross-check one answer against another. In the neural (PINN) solvers, the network is a trial function u<sub>θ</sub>(x, t); automatic differentiation computes its derivatives, and training minimises sampled mean-square violations of the equation and constraints. Zero empirical loss means those violations vanish at the points evaluated; it does not by itself establish that the PDE holds throughout the continuous domain. PINN training does not require a spatial mesh or explicit time-stepping.
+PhysAI is a research framework for physics and mathematics, centred on differential equations. You write down the physics (an equation, a domain, boundary and initial conditions); PhysAI can solve it with neural or classical methods, fit unknown coefficients to measurements, infer an equation from data, and cross-check one answer against another. In the neural (PINN) solvers, the network is a trial function u<sub>θ</sub>(x, t); automatic differentiation computes its derivatives, and training minimises sampled mean-square violations of the equation and constraints. Zero empirical loss means those violations vanish at the points evaluated; it does not by itself establish that the PDE holds throughout the continuous domain. PINN training does not require a spatial mesh or explicit time-stepping.
 
 **What it is good for.** Inverse problems (fitting a diffusivity, wave speed or coupling to measurements); irregular geometries defined by signed-distance functions or imported meshes; structure-preserving models of mechanics (Hamiltonian, Lagrangian, symplectic networks); and smooth, differentiable surrogates of a solution. **What it is not.** On a plain forward problem a spectral or finite-element code is often faster and more accurate. PINN accuracy and runtime depend on the problem, sampling, configuration, backend and hardware; run the linked tutorial to measure them for your setup. PhysAI's cross-validation tools make comparisons possible, and you should make them.
 
@@ -31,6 +48,7 @@ Input points are rows `[x₁, …, x_d, t]` (space first, **time last**). A resi
 
 | I want to… | Read |
 | --- | --- |
+| plot an equation or explore special functions interactively | [Simulator and graphing dashboard](docs/simulator.md) |
 | understand what the method does and when to trust it | [Concepts](docs/concepts.md) |
 | solve a first problem, checked against its exact answer | [Tutorial 1: the heat equation](docs/tutorial1.md) |
 | solve my own equation | [Tutorial 2: register your own PDE](docs/tutorial2.md) |
@@ -49,11 +67,24 @@ The full set starts at [docs/index.md](docs/index.md).
 
 # Part 2: For scientific-ML practitioners
 
+### Unified Operator Synthesis & Cross-Validation
+
+An open-source, multi-backend framework built on Physics-Informed Neural Networks (PINNs), Fourier Neural Operators (FNOs) and Unified Spectral Element architectures.
+
+<table>
+  <tr>
+    <td><a href="https://github.com/MS-AGI/PhysAI#installation"><img src="https://img.shields.io/badge/Installation-Guide-4F46E5?style=for-the-badge" alt="Installation guide"></a></td>
+    <td><a href="https://github.com/MS-AGI/PhysAI#quick-start"><img src="https://img.shields.io/badge/Quick_Start-Examples-0F766E?style=for-the-badge" alt="Quick start examples"></a></td>
+    <td><a href="https://ms-agi.github.io/PhysAI/"><img src="https://img.shields.io/badge/Live-Site-F59E0B?style=for-the-badge" alt="Live site"></a></td>
+    <td><a href="https://physai-workbench.vercel.app"><img src="https://img.shields.io/badge/Live-Workbench-BE123C?style=for-the-badge" alt="Live Workbench"></a></td>
+  </tr>
+</table>
+
 *The library described in framework terms: backends, model families, optimisation and the test suite.*
 
 ## Overview
 
-**PhysAI** is a research toolkit for ordinary and partial differential equations, built around the physics rather than around any single method or framework. It defines equations (a registry of 57, plus LaTeX and tensor-notation input), solves them with neural methods (**PINNs**, **FNOs**, **USENO**, Deep Ritz, Hamiltonian/Lagrangian/symplectic networks) or classical solvers (Dedalus, embedded-boundary finite differences, optional native adapters), fits coefficients and discovers equations from data, and cross-checks the results. The neural methods share a backend abstraction spanning **PyTorch, JAX, TensorFlow, and PaddlePaddle**, so the same governing equation, domain, and boundary/initial conditions can be trained through one interface regardless of which framework a lab, cluster, or paper already standardizes on.
+**PhysAI** is a research framework for physics and mathematics, centred on differential equations, built around the physics rather than around any single method or framework. It defines equations (a registry of 57, plus LaTeX and tensor-notation input), solves them with neural methods (**PINNs**, **FNOs**, **USENO**, Deep Ritz, Hamiltonian/Lagrangian/symplectic networks) or classical solvers (Dedalus, embedded-boundary finite differences, optional native adapters), fits coefficients and discovers equations from data, and cross-checks the results. The neural methods share a backend abstraction spanning **PyTorch, JAX, TensorFlow, and PaddlePaddle**, so the same governing equation, domain, and boundary/initial conditions can be trained through one interface regardless of which framework a lab, cluster, or paper already standardizes on.
 
 The library is organized around the physics problem, not the network architecture: a [**registry of 57 governing equations**](#governing-equations), alongside an [**inbuilt LaTeX to Residual pipeline**](#register-a-pde-from-latex-and-solve-it-with-autosolve) and **traditional custom PDEs write option** — elliptic and parabolic PDEs, the compressible and incompressible Navier–Stokes and Euler systems, the linear and nonlinear Schrödinger equation, reaction–diffusion and pattern-formation systems, stochastic/kinetic (Fokker–Planck) equations, and relativistic and quantum-field residuals spanning the Dirac equation, the Einstein field equations, and quantum-gas statistics — an **SDF/CSG-based arbitrary-geometry system** for domains beyond a box or ball, a heuristic **AutoOptimizer** that reads the order, nonlinearity, and stiffness of a chosen equation to size the network and pick a training schedule, and [**inbuilt independent numerical cross-validation**](#numerical-cross-validation) through **AutoSolve(automatically handles most PDEs solving)** or **inbuilt Dedalus**, embedded-boundary finite differences, or optional **native solver** adapters(**Meep, Fipy, Cupy, Fenics**)
 
@@ -62,6 +93,7 @@ The library is organized around the physics problem, not the network architectur
 * **57 governing equations**, spanning elliptic/static problems, diffusion–reaction systems, hyperbolic/wave equations, nonlinear transport, fluid dynamics, quantum and dispersive systems, kinetic/probabilistic equations, excitable media, and relativistic/quantum-field theory (general relativity, the Dirac equation, quantum-gas statistics, phonon transport) — see [Governing Equations](#governing-equations) below, and [Planned Equations](#planned-equations) for what's coming next.
 * **Seven model families**: a Fourier-feature PINN (`physai.models.pinn`), a Fourier Neural Operator (`physai.models.fno`, following Li et al., 2020), a Chebyshev-basis Unified Spectral Element Neural Operator (`physai.models.spectral_element` / `spectralpinn`), a Hamiltonian Neural Network (scalar energy with its canonical vector field), a Lagrangian Neural Network (learned scalar Lagrangian with Euler–Lagrange acceleration), a Symplectic Neural Network (structure-preserving fixed-step flow map), and Deep Ritz networks for minimizing variational energy functionals. Field LNN supports structured fields through a user-supplied first-order Lagrangian density and Euler–Lagrange residual. HNN/SympNet can model spatially discretized or modal field phase space using canonical field/momentum packing helpers. Deep Ritz supports scalar or structured vector, spinor, and tensor fields over any coordinate dimension. HNN/LNN supervised dynamics use the shared `Trainer`; field-LNN residuals use its collocation path; SympNet trajectory fitting uses `SympNetTrainer`; Deep Ritz uses `DeepRitzTrainer`.
 * **`AutoOptimizer`**: reads equation order, nonlinearity, and stiffness to emit a frozen `RuntimeConfig` — learning rate, optimizer choice (Adam, with an optional L-BFGS fine-tuning phase), collocation-point density, residual/boundary loss weighting, warm-up/curriculum schedule, network width and depth, and float32 vs. float64 precision.
+* **Hardware-aware planning** (opt-in): `AutoOptimizer(backend, hardware="auto")` fits collocation points, batch size and network size to the device's free memory, adapts float64/TF32 to what the device supports, and sets container-aware CPU threads; `get_backend(name, device="auto")` picks the best device, and `physai.calibrate_hardware()` can measure fp64 throughput. See [Hardware-aware training](docs/hardware.md).
 * **Arbitrary geometry via signed distance functions**: primitives (box, ball, cylinder, half-space, ellipsoid, torus, capsule, 2-D polygon), CSG combinators (`union`, `intersection`, `difference`, `smooth_union`, `invert`), user-defined SDFs as plain Python callables, and mesh import (`.stl`/`.obj`/`.ply`/`.off`) — with a `BoundaryConditionSet` attaching Dirichlet, Neumann, Robin, or periodic conditions to arbitrary regions of the boundary (`face_region`, `everywhere`, or a custom predicate).
 * **Numerical cross-validation**, not only closed forms: `Trainer.cross_validate(...)` compares model outputs with independent Dedalus, embedded-boundary finite-difference, or optional native solver results. See [Numerical Cross-Validation](#numerical-cross-validation).
 * **Inverse coefficient fitting**: `TrainableCoefficient` jointly estimates one or more scalar parameters with the solution PINN from observations. The Workbench exposes this task for built-in PDEs, custom registered PDEs, and supported LaTeX equations; selected residual parameters must be read during evaluation. See [Inverse problems](docs/guide_inv.md).
@@ -75,10 +107,10 @@ The library is organized around the physics problem, not the network architectur
 ## Installation
 
 ```bash
-pip install physai
+pip install "physai[torch]"       # PyTorch backend (the default)
 ```
 
-Backend and feature extras are opt-in, so a base install stays light (torch + numpy + matplotlib only):
+Backend and feature extras are opt-in, so a base install (`pip install physai`) stays light (numpy + scipy + matplotlib only). Install at least one backend; PyTorch is used when no backend is specified:
 
 ```bash
 pip install "physai[jax]"          # JAX backend (jax, flax, optax)
@@ -97,7 +129,7 @@ cd PhysAI
 pip install -e ".[jax,tensorflow,dashboard]"
 ```
 
-Python ≥ 3.9. Optional native solvers use compiled dependencies such as MPI and PETSc, so the solver stack is installed with Conda rather than as a `pyproject.toml` extra. `physai.install_solver_dependencies()` or `python -m physai.solver_setup` runs the bundled installer, which creates a separate `physai-solvers` Conda environment. Activate that environment, install PhysAI there with `python -m pip install physai`, and run scripts from it to use those solver adapters.
+Python ≥ 3.9. Optional native solvers use compiled dependencies such as MPI and PETSc, so the solver stack is installed with Conda rather than as a `pyproject.toml` extra. `physai.install_solver_dependencies()` or `python -m physai.solver_setup` runs the bundled installer, which creates a separate `physai-solvers` Conda environment. Activate that environment, install PhysAI there with `python -m pip install "physai[torch]"`, and run scripts from it to use those solver adapters.
 
 > **JAX users:** install via the `jax` extra (or `requirements.txt`) rather than an unpinned `pip install jax flax` — see [Backend Notes](#backend-notes) for why the pin matters.
 
@@ -150,7 +182,7 @@ python examples/maxwell_animation.py
 
 ### 2. Solve the wave equation and cross-validate
 
-This example trains the first-order state `(u, v)` for the wave equation and compares both fields with an independent Dedalus solve. It requires the Conda solver environment: run `python -m physai.solver_setup`, activate `physai-solvers`, install PhysAI there with `python -m pip install physai`, then run the command below. See [examples/wave_cross_validation.py](examples/wave_cross_validation.py).
+This example trains the first-order state `(u, v)` for the wave equation and compares both fields with an independent Dedalus solve. It requires the Conda solver environment: run `python -m physai.solver_setup`, activate `physai-solvers`, install PhysAI there with `python -m pip install "physai[torch]"`, then run the command below. See [examples/wave_cross_validation.py](examples/wave_cross_validation.py).
 
 ~~~bash
 python examples/wave_cross_validation.py
@@ -536,13 +568,13 @@ If you use **PhysAI** in your research, academic publication, or official work, 
 Please cite the software as follows:
 
 **APA:**
-> Singh, M. ([https://orcid.org/0009-0009-3913-6929](https://orcid.org/0009-0009-3913-6929)) (2026). *PhysAI: A Multi-Backend Physics-Informed Neural Network Framework for Solving, Cross-Validating, and Visualizing Ordinary and Partial Differential Equations* (Version 5.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.17214724
+> Singh, M. ([https://orcid.org/0009-0009-3913-6929](https://orcid.org/0009-0009-3913-6929)) (2026). *PhysAI: A Research Framework for Physics and Mathematics* (Version 5.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.17214724
 
 **BibTeX:**
 ```bibtex
 @software{singh_physai_2026,
   author       = {Mankrit Singh},
-  title        = {PhysAI: A Multi-Backend Physics-Informed Neural Network Framework for Solving, Cross-Validating, and Visualizing Ordinary and Partial Differential Equations},
+  title        = {PhysAI: A Research Framework for Physics and Mathematics},
   month        = nov,
   year         = 2026,
   publisher    = {Zenodo},
@@ -560,7 +592,7 @@ Please cite the software as follows:
 
 This is a new feature introduced from physai-5.5.1 onwards.
 An interactive instant code generator(obviously not AI-generated) for [PhysAI](https://ms-agi.github.io/PhysAI). Pick a geometry (or upload a mesh),
-an equation and a method; the app generates an official PhysAI script. Its task menu also supports inverse fitting of scalar coefficients for built-in, registered custom and supported LaTeX PDEs, plus sparse PDE discovery from uniformly sampled field grids. Running scripts from Workbench in a connected Python/Jupyter runtime is one option while the other is to run `pip install physai` and then run the copied-from-platform script yourself.
+an equation and a method; the app generates an official PhysAI script. Its task menu also supports inverse fitting of scalar coefficients for built-in, registered custom and supported LaTeX PDEs, plus sparse PDE discovery from uniformly sampled field grids. Running scripts from Workbench in a connected Python/Jupyter runtime is one option while the other is to run `pip install "physai[torch]"` and then run the copied-from-platform script yourself.
 
 Workbench runs entirely in the browser and never sends your script or data to
 any server it doesn't already trust: it talks straight to a Jupyter server on

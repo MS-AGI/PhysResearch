@@ -8,6 +8,7 @@ Usage
     from physai.backends import get_backend, list_backends
 
     backend = get_backend("torch", device="cuda")
+    backend = get_backend("torch", device="auto")   # best device detected
     backend = get_backend("jax",   enable_x64=True)
     backend = get_backend("tensorflow", memory_growth=True)
 """
@@ -58,6 +59,11 @@ def get_backend(name: str, *, cache: bool = True, **kwargs: Any) -> AbstractBack
             f"Unknown backend '{name}'. "
             f"Available: {list(_BACKEND_REGISTRY)}."
         )
+
+    if isinstance(kwargs.get("device"), str) and kwargs["device"].lower() == "auto":
+        # Resolve to the best device this machine offers for this framework.
+        from physai.hardware import detect_hardware
+        kwargs["device"] = detect_hardware(key).recommended_device(key)
 
     cache_key = f"{key}:{sorted(kwargs.items())}"
     if cache and cache_key in _INSTANCES:

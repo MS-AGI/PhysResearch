@@ -1,6 +1,6 @@
 # PhysAI documentation
 
-PhysAI is a toolkit for differential equations. You write down the physics (an
+PhysAI is a research framework for physics and mathematics, centred on differential equations. You write down the physics (an
 equation, a domain, boundary and initial conditions); PhysAI can solve it with
 neural or classical methods, fit unknown coefficients to measurements, infer an
 equation from data, and cross-check one answer against another.
@@ -15,6 +15,7 @@ appears (see also the [glossary](glossary.md)).
 | Task | What PhysAI offers | Read |
 | --- | --- | --- |
 | Define the equation | 57 built-in equations; your own in Python, LaTeX or tensor notation | [Tutorial 2](tutorial2.md), [Equation reference](reference.md) |
+| Simulate and graph formulas | LaTeX/plain-text curves, surfaces, roots, ODEs, maps, and SciPy special functions; includes an interactive Workbench dashboard | [Simulator and graphing](simulator.md) |
 | Describe the domain | Signed-distance primitives, CSG, imported meshes, mixed boundary conditions | [Boundaries and geometry](guide_b_and_g.md) |
 | Solve it | Neural: PINN, Fourier Neural Operator, spectral-element operator, Deep Ritz. Classical: Dedalus, embedded-boundary finite differences, native adapters | [Tutorial 1](tutorial1.md) |
 | Preserve structure | Hamiltonian, Lagrangian and symplectic models | [Hamiltonian and Lagrangian models](guide_h_and_l.md) |
@@ -28,9 +29,11 @@ appears (see also the [glossary](glossary.md)).
 | If you want to… | Read |
 | --- | --- |
 | Understand what the method actually does, and when to trust it | [Concepts: a physicist's view of PINNs](concepts.md) |
+| Plot an equation or explore special functions interactively | [Simulator and graphing dashboard](simulator.md) |
 | Browse and run the checked-in examples | [Runnable examples](examples.md) |
 | Infer a governing PDE from gridded measurements | [Data-to-PDE discovery](discovery.md) |
 | Compare training workloads and supported backends | [Performance benchmarks](benchmarks.md) |
+| Fit training to your GPU/CPU memory and precision support | [Hardware-aware training](hardware.md) |
 | Solve your first problem end-to-end (heat equation, checked against the exact answer) | [Tutorial 1: the heat equation](tutorial1.md) |
 | Solve *your own* equation, not one from the built-in list | [Tutorial 2: register your own PDE](tutorial2.md) |
 | Put boundary conditions on a non-rectangular domain | [Boundary conditions and geometry](guide_b_and_g.md) |
@@ -61,7 +64,7 @@ domain.
 ## Install
 
 ```bash
-pip install physai
+pip install "physai[torch]"       # PyTorch backend (the default)
 ```
 
 Optional extras: `physai[dashboard]` (live terminal dashboard),
@@ -81,5 +84,5 @@ FEniCS, Meep) are installed separately with Conda; see
   side, so a perfect solution gives zero. `PoissonResidual` is `−Δu − f`.
 * **Units.** PhysAI is unit-agnostic. Work in non-dimensional variables of
   order one; see [Concepts](concepts.md#nondimensionalise-first).
-* **Backends.** `get_backend("torch")` is the best-tested path. JAX,
+* **Backends.** `get_backend("torch")` is the the most used path. **JAX**,
   TensorFlow and Paddle implement the same interface.

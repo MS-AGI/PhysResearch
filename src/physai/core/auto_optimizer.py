@@ -26,6 +26,16 @@ Heuristics implemented
 * FNO vs PINN selection    (spectral content heuristic from domain size)
 * Precision recommendation (float64 for stiff, float32 otherwise)
 * Architecture sizing      (hidden width / depth from PDE complexity)
+
+Hardware awareness (opt-in: ``AutoOptimizer(backend, hardware=...)``)
+---------------------------------------------------------------------
+* Memory-fit sizing        (collocation points / FNO batch / width / depth are
+                            reduced until the estimated training footprint fits
+                            the device's free memory)
+* Precision                (float64 recommendation is downgraded where the device
+                            has no fp64; TF32 enabled only where it is safe)
+* CPU threads              (container/cgroup-aware effective core count)
+* Device advice            (notes when a faster device is present but unused)
 """
 from __future__ import annotations
 
@@ -39,6 +49,7 @@ from typing import TYPE_CHECKING
 
 from physai.backends.base import AbstractBackend
 from physai.geometry import Geometry
+from physai.hardware import DeviceInfo, HardwareProfile, detect_hardware
 
 if TYPE_CHECKING:  # only for type annotations; the backends are optional at runtime
     import jax
@@ -447,6 +458,18 @@ class TrainingConfig:
     loss_reweight_every: int           = 100
     grad_norm_target:   Optional[str]  = "pde"
     grad_norm_ema:      float          = 0.0
+    # Hardware-aware fields. All default to "unmanaged" so hand-built configs
+    # and ``AutoOptimizer(backend)`` without a profile behave exactly as before.
+    device:                 Optional[str]  = None   # device the plan was made for
+    allow_tf32:             Optional[bool] = None   # None = leave backend default
+    num_threads:            Optional[int]  = None   # None = leave framework default
+    estimated_memory_bytes: Optional[int]  = None   # planner's training-footprint estimate
+    memory_budget_bytes:    Optional[int]  = None   # budget it was fitted to
+    hardware_notes:         Tuple[str, ...] = ()    # human-readable decisions / warnings
+    # True: Trainer evaluates the PDE loss on rotating ``batch_size`` windows of
+    # the collocation set instead of all points (eager backends only). Set by the
+    # hardware planner when full-batch training would not fit in memory.
+    minibatch_collocation:  bool           = False
 
 
 @dataclass(frozen=True)
@@ -958,6 +981,203 @@ def _select_dtype(meta: PDEMeta, kappa: float, backend_name: str) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Hardware-aware planning
+# ---------------------------------------------------------------------------
+#
+# Everything below only runs when AutoOptimizer was given a hardware profile.
+# The memory model is a *planning* estimate, deliberately conservative; it is
+# validated against measured peak memory in tests/test_hardware_aware.py and is
+# further guarded by ``memory_fraction`` (default 0.6 of free memory).
+
+#: Effective derivative depth that autodiff must differentiate *through* for
+#: the non-PDE architectures (HNN: grad of H; LNN: Hessian solve; Deep Ritz:
+#: grad of energy; field-LNN: Euler-Lagrange of a density).
+_ARCH_GRAPH_ORDER: Dict[str, int] = {
+    "hnn": 2, "lnn": 3, "deep_ritz": 2, "field_lnn": 3, "spectral_element": 1,
+}
+
+#: Smallest collocation count / width / depth the memory fitter will go to.
+_FIT_MIN_POINTS = 512
+_FIT_MIN_WIDTH = 32
+_FIT_MIN_DEPTH = 3
+
+_DTYPE_BYTES = {"float32": 4, "float64": 8}
+
+
+def _mlp_param_count(layer_sizes: Sequence[int]) -> int:
+    return sum(i * o + o for i, o in zip(layer_sizes[:-1], layer_sizes[1:]))
+
+
+def _estimate_training_bytes(
+    model: ModelConfig,
+    meta: PDEMeta,
+    n_input: int,
+    n_points: int,
+    dtype: str,
+    lbfgs: bool,
+    batch_size: int,
+) -> int:
+    """
+    Planning estimate of peak training memory (bytes).
+
+    MLP-style archs: ``fixed + per_point * n_points``, where activations for
+    every hidden layer are kept for backward, and each PDE derivative order
+    multiplies the autodiff graph (reverse-over-reverse, ~3x per order).  FNO: the same with
+    the *batch* as the multiplier (the FNO path is minibatched; MLP paths are
+    full-batch).  The L-BFGS history (50 vectors x 2) is counted when used.
+    """
+    bpe = _DTYPE_BYTES.get(dtype, 4)
+    if model.arch == "fno":
+        modes = model.fno_modes or (16,)
+        grid = math.prod(2 * m for m in modes)          # resolution >= 2 x modes
+        per_sample = bpe * model.fno_width * model.fno_n_layers * 8 * grid
+        spectral = (model.fno_n_layers * model.fno_width ** 2 * math.prod(modes)
+                    * 2 * 2 ** max(len(modes) - 1, 0))
+        params = spectral + model.fno_n_layers * model.fno_width ** 2 \
+            + 2 * model.fno_width * model.fno_projection_channels
+        fixed = params * bpe * (4 + (100 if lbfgs else 0))
+        return int(fixed + per_sample * max(1, batch_size))
+
+    hidden = sum(model.layer_sizes[1:-1])
+    order = _ARCH_GRAPH_ORDER.get(model.arch, meta.order)
+    # Empirical fit to measured torch peak memory (Poisson/heat/biharmonic,
+    # widths 128-256): the autodiff graph grows ~3x per derivative order, and
+    # mildly with input dimension.  See tests/test_hardware_aware.py.
+    graph = (3.0 ** order) * (1.0 + 0.15 * (max(n_input, 1) - 1))
+    per_point = bpe * (hidden * 2 * graph + 4 * n_input)
+    params = _mlp_param_count(model.layer_sizes)
+    fixed = params * bpe * (4 + (100 if lbfgs else 0))
+    return int(fixed + per_point * n_points)
+
+
+def _resized_model(model: ModelConfig, width: int, depth: int) -> ModelConfig:
+    """Return ``model`` with a new hidden width/depth (same arch rules as the builder)."""
+    ls = (model.layer_sizes[0],) + (width,) * depth + (model.layer_sizes[-1],)
+    if model.arch == "fno":
+        return replace(
+            model, layer_sizes=ls, fno_width=width,
+            fno_n_layers=max(3, depth - 1), fno_projection_channels=width * 2,
+            use_residual=depth >= 5,
+        )
+    return replace(model, layer_sizes=ls, use_residual=depth >= 5)
+
+
+def _fit_memory(
+    model: ModelConfig,
+    meta: PDEMeta,
+    n_input: int,
+    n_coll: int,
+    batch_size: int,
+    dtype: str,
+    lbfgs: bool,
+    budget: int,
+    n_is_user_set: bool,
+    minibatch_ok: bool = False,
+) -> Tuple[ModelConfig, int, int, int, bool, List[str]]:
+    """
+    Shrink the plan until its estimated footprint fits ``budget``.
+
+    Order of concessions (cheapest to accuracy first):
+      1. batch/points: with ``minibatch_ok`` (eager backends) the per-step
+         *batch* shrinks and every collocation point is kept; otherwise
+         (JAX, which compiles full-batch steps) the collocation count shrinks
+         unless the user fixed it.  FNO always shrinks its batch;
+      2. narrower hidden width (halving, floor 32),
+      3. shallower network (floor 3 hidden layers).
+    Returns ``(model, n_coll, batch_size, estimated_bytes, minibatch, notes)``.
+    ``minibatch`` is True only when full-batch training does not fit and the
+    plan relies on batch windows; the caller then sets
+    ``TrainingConfig.minibatch_collocation``.
+    """
+    notes: List[str] = []
+    is_fno = model.arch == "fno"
+    mini = False
+
+    def est(m: ModelConfig, n: int, b: int) -> int:
+        # MLP archs: memory scales with the points in one step (the batch when
+        # minibatched, else all points).  FNO: with the batch.
+        return _estimate_training_bytes(m, meta, n_input, b if mini else n, dtype, lbfgs, b)
+
+    cur = est(model, n_coll, batch_size)
+    if cur <= budget:       # full batch fits: change nothing
+        return model, n_coll, batch_size, cur, False, notes
+    mini = minibatch_ok and not is_fno and batch_size < n_coll
+
+    m, n, b = model, n_coll, batch_size
+    # 1. points / batch ------------------------------------------------------
+    if is_fno or mini:
+        floor = 1 if is_fno else _FIT_MIN_POINTS
+        while b > floor and est(m, n, b) > budget:
+            b = max(floor, b // 2)
+        if is_fno and b != batch_size:
+            notes.append(f"FNO batch_size {batch_size} -> {b} to fit memory")
+        elif mini:
+            notes.append(
+                f"full-batch training (~{cur / 1024 ** 3:.2f} GiB) does not fit; collocation "
+                f"points are minibatched in windows of {b} (all {n} points are kept)")
+    elif not n_is_user_set:
+        per = max(est(m, n + 1000, b) - est(m, n, b), 1) / 1000.0
+        fixed = est(m, n, b) - per * n
+        n_fit = int((budget - fixed) / per) if per > 0 else n
+        n_new = max(_FIT_MIN_POINTS, min(n, (n_fit // 64) * 64))
+        if n_new < n:
+            notes.append(f"n_collocation {n} -> {n_new} to fit memory")
+            n = n_new
+    # 2./3. network size -----------------------------------------------------
+    width = m.fno_width if is_fno else (m.layer_sizes[1] if len(m.layer_sizes) > 2 else 0)
+    depth = len(m.layer_sizes) - 2
+    w0, d0 = width, depth
+    while est(m, n, b) > budget and width > _FIT_MIN_WIDTH:
+        width = max(_FIT_MIN_WIDTH, width // 2)
+        m = _resized_model(m, width, depth)
+    while est(m, n, b) > budget and depth > _FIT_MIN_DEPTH:
+        depth -= 1
+        m = _resized_model(m, width, depth)
+    if (width, depth) != (w0, d0):
+        notes.append(f"network width x depth {w0}x{d0} -> {width}x{depth} to fit memory")
+
+    final = est(m, n, b)
+    if final > budget:
+        notes.append(
+            f"WARNING: even the smallest plan (~{final / 1024 ** 3:.2f} GiB) exceeds the "
+            f"memory budget ({budget / 1024 ** 3:.2f} GiB); training may run out of memory."
+        )
+    return m, n, b, final, mini, notes
+
+
+def _plan_precision(
+    dtype: str, dev: DeviceInfo, kappa: float, target_loss: float,
+) -> Tuple[str, Optional[bool], List[str]]:
+    """Adjust the float32/float64 choice and TF32 use to what ``dev`` can do."""
+    notes: List[str] = []
+    allow_tf32: Optional[bool] = None
+    if dtype == "float64":
+        if not dev.supports_fp64:
+            notes.append(
+                f"float64 is recommended for this problem but {dev.id} ({dev.name or dev.kind}) "
+                "has no usable float64; using float32. Expect reduced accuracy on stiff "
+                "regimes, or run on a CPU backend."
+            )
+            dtype = "float32"
+        elif dev.fp64_ratio is not None and dev.fp64_ratio < 1 / 16 and dev.is_accelerator:
+            notes.append(
+                f"float64 kept (problem is stiff) but {dev.id} runs fp64 at about "
+                f"1/{round(1 / dev.fp64_ratio)} of fp32 rate; expect slow steps. "
+                "Compare against the CPU, or relax the precision yourself if the "
+                "residual does not need it."
+            )
+    if dtype == "float32" and dev.supports_tf32:
+        # TF32 matmuls carry a ~1e-3 relative error: fine for smooth/loose targets,
+        # not for stiff problems or tight residual targets.
+        allow_tf32 = kappa <= 0.5 and target_loss >= 1e-6
+        notes.append(
+            "TF32 tensor-core matmuls " + ("enabled" if allow_tf32 else
+            "disabled (stiff problem or tight target_loss)")
+        )
+    return dtype, allow_tf32, notes
+
+
+# ---------------------------------------------------------------------------
 # AutoOptimizer
 # ---------------------------------------------------------------------------
 
@@ -969,15 +1189,44 @@ class AutoOptimizer:
     ----------
     backend : AbstractBackend instance (used to query capabilities)
     verbose : if True, print heuristic reasoning to stdout
+    hardware : optional hardware awareness.
+
+        * ``None`` (default): hardware is ignored; behaviour is identical to
+          earlier versions.
+        * ``"auto"``: detect the machine for ``backend`` (see
+          :func:`physai.hardware.detect_hardware`).
+        * a :class:`physai.hardware.HardwareProfile`: use it as given (e.g.
+          from :func:`physai.hardware.calibrate_hardware`, or hand-built to
+          plan for a target machine).
+
+        With hardware, the plan is made for the device the *backend actually
+        runs on* (``backend.default_device()``): training size is fitted to
+        its free memory, precision is checked against what it supports, and
+        notes are recorded in ``RuntimeConfig.training.hardware_notes``.
+    memory_fraction : share of free device memory the plan may use (default
+        0.6; the rest covers framework context, fragmentation and estimator
+        error).
     """
 
     def __init__(
         self,
         backend: AbstractBackend,
         verbose: bool = True,
+        hardware: Union[None, str, HardwareProfile] = None,
+        memory_fraction: float = 0.6,
     ) -> None:
+        if not 0.05 <= memory_fraction <= 1.0:
+            raise ValueError("memory_fraction must be in [0.05, 1.0].")
+        if isinstance(hardware, str):
+            if hardware.lower() != "auto":
+                raise ValueError("hardware must be None, 'auto' or a HardwareProfile.")
+            hardware = detect_hardware(backend.name)
+        elif hardware is not None and not isinstance(hardware, HardwareProfile):
+            raise TypeError("hardware must be None, 'auto' or a HardwareProfile.")
         self.backend = backend
         self.verbose = verbose
+        self.hardware: Optional[HardwareProfile] = hardware
+        self.memory_fraction = memory_fraction
 
     def analyse(self, spec: ProblemSpec) -> RuntimeConfig:
         """
@@ -1053,11 +1302,19 @@ class AutoOptimizer:
 
         loss_strategy = _select_loss_strategy(spec, arch, spec.backend_name)
 
+        batch_size = min(n_coll, 4096)
+        hw_fields: Dict[str, Any] = {}
+        if self.hardware is not None:
+            (dtype, m_cfg, n_coll, n_bc, batch_size, hw_fields) = self._plan_for_hardware(
+                spec, meta, kappa, d, dtype, m_cfg, n_coll, n_bc, batch_size,
+                use_lbfgs_phase,
+            )
+
         t_cfg = TrainingConfig(
             optimizer_name   = opt_name,
             learning_rate    = lr,
             weight_decay     = wd,
-            batch_size       = min(n_coll, 4096),
+            batch_size       = batch_size,
             n_collocation    = n_coll,
             n_bc_points      = n_bc,
             loss_weights     = weights,
@@ -1075,6 +1332,7 @@ class AutoOptimizer:
             # Anchor on the PDE residual; Wang et al. smooth with EMA 0.9.
             grad_norm_target = "pde",
             grad_norm_ema    = 0.9 if loss_strategy == "grad_norm" else 0.0,
+            **hw_fields,
         )
 
         cfg = RuntimeConfig(
@@ -1152,11 +1410,20 @@ class AutoOptimizer:
             return backend.mean(backend.square(r), axis=-1) \
                 if len(r.shape) > 1 else backend.square(r)
 
+        def _scored(pts: "Tensor") -> "Tensor":
+            # Memory-planned (minibatched) runs must not evaluate every point
+            # in one pass; residuals are per-point, so chunking is exact.
+            bs = config.training.batch_size
+            if not config.training.minibatch_collocation or pts.shape[0] <= bs:
+                return _residual_mag(pts)
+            return backend.concatenate(
+                [_residual_mag(pts[i:i + bs]) for i in range(0, pts.shape[0], bs)], axis=0)
+
         with _no_grad_context(backend):
-            cand_mag = _residual_mag(candidates)
+            cand_mag = _scored(candidates)
             # Score the existing collocation points too, so the lowest-
             # residual points are genuinely dropped, as documented.
-            curr_mag = _residual_mag(current_points)
+            curr_mag = _scored(current_points)
 
         cand_np  = backend.to_numpy(candidates)
         curr_np  = backend.to_numpy(current_points)
@@ -1204,6 +1471,83 @@ class AutoOptimizer:
         return base
 
     # ------------------------------------------------------------------
+    # Hardware planning
+    # ------------------------------------------------------------------
+
+    def _plan_for_hardware(
+        self,
+        spec: ProblemSpec,
+        meta: PDEMeta,
+        kappa: float,
+        n_input: int,
+        dtype: str,
+        m_cfg: ModelConfig,
+        n_coll: int,
+        n_bc: int,
+        batch_size: int,
+        use_lbfgs: bool,
+    ) -> Tuple[str, ModelConfig, int, int, int, Dict[str, Any]]:
+        """Apply device-specific constraints to a hardware-blind plan."""
+        hw = self.hardware
+        assert hw is not None
+        notes: List[str] = []
+        dev = hw.device_for(self.backend.default_device())
+
+        # Device advice: the backend is already bound to a device, so the
+        # optimizer can only plan for it, but it can say when a better one exists.
+        best = hw.best_device()
+        if dev.kind == "cpu" and best.is_accelerator:
+            notes.append(
+                f"backend runs on CPU but {best.id} ({best.name}) is available; create the "
+                f"backend with get_backend('{hw.backend}', device='auto') to use it."
+            )
+
+        # Precision first: it changes bytes per element.
+        dtype, allow_tf32, p_notes = _plan_precision(dtype, dev, kappa, spec.target_loss)
+        notes += p_notes
+
+        # Memory fit.
+        budget = hw.memory_budget(dev, self.memory_fraction)
+        estimate: Optional[int] = None
+        minibatch = False
+        if budget is None:
+            notes.append(f"memory of {dev.id} is unknown; training size was not fitted to it.")
+            estimate = _estimate_training_bytes(
+                m_cfg, meta, n_input, n_coll, dtype, use_lbfgs, batch_size)
+        else:
+            n_user = spec.n_collocation is not None
+            # Eager backends can minibatch collocation points (Trainer honours
+            # TrainingConfig.minibatch_collocation); JAX compiles a fixed
+            # full-batch step, so there the point count itself must shrink.
+            minibatch_ok = self.backend.name in ("torch", "tensorflow", "paddle")
+            m_cfg, n_new, batch_size, estimate, minibatch, fit_notes = _fit_memory(
+                m_cfg, meta, n_input, n_coll, batch_size, dtype, use_lbfgs,
+                budget, n_user, minibatch_ok,
+            )
+            notes += fit_notes
+            if n_new != n_coll:
+                n_coll = n_new
+                if spec.n_bc_points is None:
+                    n_bc = _select_bc_points(spec.domain, None, n_coll)
+            if m_cfg.arch != "fno" and not minibatch:
+                batch_size = min(n_coll, 4096)
+
+        if dtype == "float64":
+            notes.append(
+                "float64 plan: call physai.apply_precision(backend, 'float64') before building "
+                "the model and points (JAX also needs x64), or tensors stay float32.")
+        threads = hw.cpu_cores if dev.kind == "cpu" else None
+        return dtype, m_cfg, n_coll, n_bc, batch_size, dict(
+            device=dev.id,
+            allow_tf32=allow_tf32,
+            num_threads=threads,
+            estimated_memory_bytes=estimate,
+            memory_budget_bytes=budget,
+            hardware_notes=tuple(notes),
+            minibatch_collocation=minibatch,
+        )
+
+    # ------------------------------------------------------------------
     # Private
     # ------------------------------------------------------------------
 
@@ -1230,8 +1574,29 @@ class AutoOptimizer:
             f"  L-BFGS phase             : {t.use_lbfgs_phase}\n"
             f"  Precision                : {t.dtype}\n"
             f"  JIT                      : {t.use_jit}\n"
+            f"{self._hardware_summary(t)}"
             f"{'='*60}\n"
         )
+
+    @staticmethod
+    def _hardware_summary(t: "TrainingConfig") -> str:
+        if t.device is None:
+            return ""
+        gib = 1024 ** 3
+        est = ("?" if t.estimated_memory_bytes is None
+               else f"{t.estimated_memory_bytes / gib:.2f} GiB")
+        bud = ("unknown" if t.memory_budget_bytes is None
+               else f"{t.memory_budget_bytes / gib:.2f} GiB")
+        out = (
+            f"  Hardware                 : device={t.device}  threads={t.num_threads}"
+            f"  tf32={t.allow_tf32}\n"
+            f"  Memory (est. / budget)   : {est} / {bud}\n"
+            f"  Collocation minibatching : {t.minibatch_collocation}"
+            f"{f'  (batch={t.batch_size})' if t.minibatch_collocation else ''}\n"
+        )
+        for n in t.hardware_notes:
+            out += f"    - {n}\n"
+        return out
 
 
 # ---------------------------------------------------------------------------

@@ -107,7 +107,7 @@ a bundled Conda installer, never automatically:
 ```bash
 python -m physai.solver_setup          # creates the "physai-solvers" conda env
 conda activate physai-solvers
-python -m pip install physai
+python -m pip install "physai[torch]"
 ```
 
 Set `PHYSAI_NO_SOLVER_NOTICE=1` to silence the import-time reminder.

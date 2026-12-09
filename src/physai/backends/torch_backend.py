@@ -19,9 +19,14 @@ from __future__ import annotations
 import functools
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
-import torch
-import torch.nn as nn
-import torch.fft as torch_fft
+try:
+    import torch
+    import torch.nn as nn
+    import torch.fft as torch_fft
+except ImportError as exc:  # optional dependency
+    raise ImportError(
+        'PyTorch backend unavailable. Install it with: pip install "physai[torch]"'
+    ) from exc
 
 from .base import AbstractBackend, BackendCapabilities, DType, Shape, Tensor
 

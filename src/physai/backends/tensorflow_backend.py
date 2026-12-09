@@ -44,7 +44,7 @@ def _require_tf() -> None:  # pragma: no cover
     if not _TF_AVAILABLE:
         raise ImportError(
             "TensorFlow is not installed. "
-            "Install it with: pip install tensorflow"
+            'Install it with: pip install "physai[tensorflow]"'
         )
 
 

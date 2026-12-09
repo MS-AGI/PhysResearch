@@ -31,7 +31,6 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
-import torch
 
 from physai.backends.base import AbstractBackend, Tensor
 from physai.core.auto_optimizer import (
@@ -56,6 +55,7 @@ from physai.core.inverse import (
 )
 from physai.core.pde_residual import build_residual, MixedResidual, PDEResidual
 from physai.geometry import BoundaryConditionSet, Geometry
+from physai.hardware import apply_runtime_settings
 
 
 def _checkpoint_base_path(path: Union[str, Path]) -> str:
@@ -470,7 +470,7 @@ class Trainer:
         dashboard_model_path: Optional[str] = None,
         dashboard_report_file: Optional[str] = "physai_training_report.pdf",
         diff_mode: str = "reverse",
-        compile: bool = False,
+        compile: Optional[bool] = None,
         compile_kwargs: Optional[Dict[str, Any]] = None,
     ) -> None:
         """
@@ -493,7 +493,9 @@ class Trainer:
             Taylor mode is a second-order derivative operation, not a
             general first-order strategy. Default "reverse" matches prior
             behavior exactly.
-        compile : if True, compile the per-step loss computation
+        compile : if True, compile the per-step loss computation. Default
+            ``None`` means True on the JAX backend and False on every other
+            backend; pass ``compile=False`` to force eager execution on JAX.
             (``self._composite`` — the actual PDE/BC/IC/data loss
             assembly, called once per training step) via
             ``backend.jit()`` instead of running it eager every step.
@@ -510,13 +512,23 @@ class Trainer:
             margin, since both frameworks' eager mode already just
             dispatches into the same C++ kernels this would use).
 
-            For ``jax``/``paddle`` this flag is accepted but ignored
-            with a one-time warning: JAX already traces every call
-            under the hood (so an explicit wrap here would mostly
-            just fix re-tracing overhead, not add new fusion the way
-            TorchInductor/XLA do), and adding real "compile" support
-            for those two was out of scope for this change — not
-            silently faked as equivalent.
+            For ``jax`` the whole training step (loss + gradient + clip
+            + optax update) is wrapped in ``jax.jit``. Without it JAX
+            dispatches every op eagerly and re-traces the loss each
+            step, which is far slower. The compiled step is cached and
+            automatically re-traced whenever something the loss closes
+            over changes: collocation points (RAR), boundary / initial /
+            data points, the optimizer, the residual object, or the set
+            of loss terms. Loss-term weights are passed in as arguments,
+            so ``grad_norm`` reweighting does not recompile. Mutating
+            other Python state the loss reads (for example a plain float
+            on a residual) between steps is not detected; set
+            ``trainer._jax_step_cache = None`` after doing so. If the
+            first compiled call fails, training falls back to eager
+            with a warning.
+
+            For ``paddle`` this flag is accepted but ignored with a
+            one-time warning — not silently faked as equivalent.
 
             Compilation only happens lazily on the first training
             step (so ``compile=True`` costs nothing until ``train()``
@@ -524,7 +536,8 @@ class Trainer:
         compile_kwargs : extra keyword arguments forwarded to
             ``backend.jit()`` when ``compile=True``. For torch this
             reaches ``torch.compile(func, **compile_kwargs)`` (e.g.
-            ``{"mode": "max-autotune"}``). For tensorflow this reaches
+            ``{"mode": "max-autotune"}``). For jax it reaches
+            ``jax.jit(step, **compile_kwargs)``. For tensorflow this reaches
             ``tf.function(func, **compile_kwargs)`` — pass
             ``{"jit_compile": True}`` explicitly to actually enable
             XLA (the default plain ``tf.function`` wrap alone gives a
@@ -608,6 +621,7 @@ class Trainer:
 
         self.backend    = backend
         self.config     = config
+        apply_runtime_settings(backend, config.training)  # no-op unless hardware-planned
         self.model      = model
         self.residual   = residual
         self.diff_mode  = diff_mode
@@ -616,13 +630,30 @@ class Trainer:
         if trainable_coefficients:
             self._setup_inverse(trainable_coefficients)
 
-        self._compile        = compile
+        # Default (None): compile on JAX, where eager execution is far slower;
+        # stay eager on torch / tensorflow / paddle. An explicit True/False wins.
+        self._compile        = (backend.name == "jax") if compile is None else bool(compile)
+        # TrainingConfig.use_jit is a permission flag for the *default*: False
+        # keeps the default eager (an explicit compile=True still wins).
+        if compile is None and not getattr(config.training, "use_jit", True):
+            self._compile = False
         self._compile_kwargs = compile_kwargs or {}
         self._composite_compiled: Optional[Callable] = None
         self._compile_unsupported_warned = False
 
         # Collocation points (mutable — updated by RAR)
         self._coll   = collocation_points
+        # Memory-planned runs evaluate the PDE loss on rotating batch windows.
+        self._minibatch = bool(getattr(config.training, "minibatch_collocation", False))
+        if self._minibatch and self._compile:
+            warnings.warn(
+                "TrainingConfig.minibatch_collocation is ignored under compile=True "
+                "(compiled steps are full-batch). The memory plan assumed minibatching: "
+                "pass compile=False, or lower n_collocation to fit.",
+                UserWarning, stacklevel=2,
+            )
+            self._minibatch = False
+        self._warn_precision_mismatch()
         self._bc_pts = bc_points
         self._bc_val = bc_values
 
@@ -968,6 +999,7 @@ class Trainer:
         self = cls.__new__(cls)  # bypass __init__: its point-cloud args don't apply
         self.backend   = backend
         self.config    = config
+        apply_runtime_settings(backend, config.training)  # no-op unless hardware-planned
         self.model     = model
         self.residual  = None
         self.diff_mode = "reverse"
@@ -1093,7 +1125,43 @@ class Trainer:
         if cs is None or self._inverse_checked or self._coll is None:
             return
         self._inverse_checked = True
-        self.residual.check_sensitivity(self.model.model_fn, self._coll)
+        self.residual.check_sensitivity(self.model.model_fn, self._collocation_batch())
+
+    def _collocation_batch(self) -> Tensor:
+        """
+        Collocation points for the current step.  All points unless
+        ``minibatch_collocation`` is on, in which case a ``batch_size`` window
+        that advances with the step (wrapping around), so every point is used
+        once per ``n / batch_size`` steps.  During the L-BFGS phase the step
+        counter is frozen, so the window is fixed, which L-BFGS requires.
+        Windows are contiguous: keep collocation points in random order.
+        """
+        pts = self._coll
+        if not getattr(self, "_minibatch", False) or pts is None:
+            return pts
+        n = int(pts.shape[0])
+        bs = min(max(1, self.config.training.batch_size), n)
+        if bs >= n:
+            return pts
+        start = (self._step * bs) % n
+        end = start + bs
+        if end <= n:
+            return pts[start:end]
+        return self.backend.concatenate([pts[start:], pts[:end - n]], axis=0)
+
+    def _warn_precision_mismatch(self) -> None:
+        """TrainingConfig.dtype is advice: it cannot retype tensors that already exist."""
+        want = getattr(self.config.training, "dtype", "float32")
+        pts = self._coll
+        if want != "float64" or pts is None or not hasattr(pts, "dtype"):
+            return
+        if "64" not in str(pts.dtype):
+            warnings.warn(
+                "TrainingConfig.dtype is 'float64' but the collocation points are "
+                f"{pts.dtype}. Call physai.apply_precision(backend, 'float64') before "
+                "building the model and points (JAX also needs x64), or accept float32.",
+                UserWarning, stacklevel=2,
+            )
 
     def _resolve_loss_strategy(self, tc: Any) -> str:
         """
@@ -1105,18 +1173,23 @@ class Trainer:
         strategy = getattr(tc, "loss_strategy", "fixed")
         if strategy == "fixed":
             return "fixed"
+        if self.backend.name == "jax":
+            # grad_norm is applied eagerly, outside the traced step (see
+            # ``_update_jax_loss_weights``); the compiled step takes the weights
+            # as arguments, so it is safe with or without compile.
+            if strategy != "grad_norm":
+                warnings.warn(
+                    f"loss_strategy='{strategy}' cannot run inside JAX's traced "
+                    f"loss; using static loss weights. 'grad_norm' is supported.",
+                    UserWarning,
+                    stacklevel=3,
+                )
+                return "fixed"
+            return strategy
         if self._compile:
             warnings.warn(
                 f"loss_strategy='{strategy}' is not supported with "
                 f"Trainer(compile=True); using static loss weights.",
-                UserWarning,
-                stacklevel=3,
-            )
-            return "fixed"
-        if self.backend.name == "jax" and strategy != "grad_norm":
-            warnings.warn(
-                f"loss_strategy='{strategy}' cannot run inside JAX's traced "
-                f"loss; using static loss weights. 'grad_norm' is supported.",
                 UserWarning,
                 stacklevel=3,
             )
@@ -1221,9 +1294,10 @@ class Trainer:
         compatibility for that case.
         """
         b = self.backend
+        pts = self._collocation_batch()
         if isinstance(self.residual, PDEResidual) or hasattr(self.residual, "loss"):
-            return self.residual.loss(self.model.model_fn, self._coll)
-        res = self.residual(self.model.model_fn, self._coll)
+            return self.residual.loss(self.model.model_fn, pts)
+        res = self.residual(self.model.model_fn, pts)
         return b.mean(b.square(res))
 
     def _bc_loss(self) -> Tensor:
@@ -1620,6 +1694,11 @@ class Trainer:
         # "grad_norm"); must happen outside the traced loss_fn below.
         self._update_jax_loss_weights(params)
 
+        if self._compile:
+            compiled = self._step_jax_compiled(params)
+            if compiled is not None:
+                return compiled
+
         def loss_fn(p: Any) -> Any:
             # Bind params onto the model itself — forward() reads
             # model._init_params, so this MUST go through set_jax_params().
@@ -1649,6 +1728,114 @@ class Trainer:
 
         total_val = float(np.asarray(total))
         bd_val    = {k: float(np.asarray(v)) for k, v in breakdown.items()}
+        return total_val, bd_val
+
+    # ------------------------------------------------------------------
+    # Compiled (jax.jit) training step — JAX path, opt-in via compile=True
+    # ------------------------------------------------------------------
+
+    # Trainer attributes the loss closes over. ``jax.jit`` bakes these in as
+    # constants at trace time, so the cached step is only reused while every
+    # one of them is the *same object* (compared with ``is``, never ``id()``,
+    # because ids are recycled after garbage collection).
+    _JAX_JIT_STATE_ATTRS = (
+        "_coll", "_bc_pts", "_bc_val", "_bc_targets", "_ic_pts", "_ic_val",
+        "_d_pts", "_d_val", "_grid_x", "_grid_y", "_optimizer", "residual",
+    )
+
+    def _jax_compile_key(self) -> Tuple[Any, ...]:
+        # Term *weights* are deliberately not part of the key: they are passed
+        # to the compiled step as arguments, so grad-norm reweighting never
+        # triggers a recompile. The term names are, because adding or removing
+        # a term changes the traced computation.
+        terms = self._composite._terms if self._composite is not None else []
+        names = tuple(t.name for t in terms)
+        objs = tuple(getattr(self, a, None) for a in self._JAX_JIT_STATE_ATTRS)
+        return names, objs, self.config.training.grad_clip_norm
+
+    @staticmethod
+    def _jax_compile_key_matches(a: Tuple[Any, ...], b: Tuple[Any, ...]) -> bool:
+        return (
+            a[0] == b[0]
+            and a[2] == b[2]
+            and len(a[1]) == len(b[1])
+            and all(x is y for x, y in zip(a[1], b[1]))
+        )
+
+    def _get_jax_compiled_step(self) -> Callable:
+        """Return the cached ``jax.jit`` step, re-tracing it if the state the
+        loss closes over has changed since it was traced."""
+        import jax
+        import optax
+
+        key = self._jax_compile_key()
+        cached = getattr(self, "_jax_step_cache", None)
+        if cached is not None and self._jax_compile_key_matches(cached[0], key):
+            return cached[1]
+
+        b = self.backend
+        clip = self.config.training.grad_clip_norm
+        terms = list(self._composite._terms)
+
+        def step(params: Any, opt_state: Any, weights: Any) -> Any:
+            def loss_fn(p: Any) -> Any:
+                self._jax_bind(p)
+                # record_history=False: values are tracers here; history is
+                # recorded afterwards from the concrete post-step breakdown.
+                _total, values = self._composite(record_history=False)
+                # Weighted sum built here from the *argument* weights (Python
+                # floats become weak-typed scalars, so dtype promotion matches
+                # the eager path exactly).
+                total = sum(w * values[t.name] for w, t in zip(weights, terms))
+                return total, values
+
+            (total, breakdown), grads = jax.value_and_grad(
+                loss_fn, has_aux=True
+            )(params)
+            if clip is not None:
+                grads = _clip_grad_dict(b, grads, clip)
+            updates, new_state = self._optimizer.update(grads, opt_state, params)
+            return optax.apply_updates(params, updates), new_state, total, breakdown
+
+        fn = jax.jit(step, **self._compile_kwargs)
+        self._jax_step_cache = (key, fn)
+        return fn
+
+    def _step_jax_compiled(self, params: Any) -> Optional[Tuple[float, Dict[str, float]]]:
+        """One jitted JAX step. Returns ``None`` (after warning once) if the
+        very first compiled call fails, so the caller falls back to eager."""
+        weights = tuple(float(t.weight) for t in self._composite._terms)
+        try:
+            step_fn = self._get_jax_compiled_step()
+            new_params, new_state, total, breakdown = step_fn(
+                params, self._jax_opt_state, weights
+            )
+        except Exception as exc:  # noqa: BLE001
+            if getattr(self, "_jax_compiled_succeeded_once", False):
+                # Compilation worked before, so this is far more likely a real
+                # bug in the loss/model than an environment limitation.
+                raise
+            warnings.warn(
+                f"Trainer(compile=True): the first jax.jit call failed "
+                f"({type(exc).__name__}: {exc}). Falling back to eager "
+                f"execution for the rest of training. Set compile=False to "
+                f"skip this attempt next time.",
+                UserWarning,
+                stacklevel=3,
+            )
+            self._compile = False
+            self._jax_step_cache = None
+            # A failed trace can leave tracers bound on the model.
+            self._jax_bind(params)
+            return None
+
+        self._jax_compiled_succeeded_once = True
+        self._composite.record_history_from_values(breakdown)
+        self._jax_params = new_params
+        self._jax_opt_state = new_state
+        self._jax_bind(new_params)
+        total_val = float(np.asarray(total))
+        bd_val = {k: float(np.asarray(v)) for k, v in breakdown.items()}
         return total_val, bd_val
 
     # ------------------------------------------------------------------

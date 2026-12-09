@@ -156,6 +156,26 @@ def is_noninteractive_environment() -> bool:
     return False
 
 
+def is_verbose() -> bool:
+    """True when the user opted into notices with PHYSAI_VERBOSE=1."""
+    return bool(_env_bool("PHYSAI_VERBOSE"))
+
+
+def should_notify() -> bool:
+    """
+    Whether informational notices may be shown: verbose mode, an interactive
+    terminal, or a notebook kernel. Prompting is stricter and still requires
+    ``not is_noninteractive_environment()``.
+    """
+    if is_verbose():
+        return True
+    if not is_noninteractive_environment():
+        return True
+    if _env_bool(_NO_PROMPT_ENV) or any(os.environ.get(m) for m in _AUTOMATION_ENV_MARKERS):
+        return False
+    return "ipykernel" in sys.modules
+
+
 # ---------------------------------------------------------------------------
 # Optional solver dependency detection
 # ---------------------------------------------------------------------------
@@ -216,6 +236,9 @@ def notify_solver_status(*, quiet: bool = False) -> None:
 
         cfg = _load_config()
         if cfg.get("solver_notice_enabled", cfg.get("dedalus_notice_enabled")) is False:
+            return
+
+        if not should_notify():
             return
 
         if is_noninteractive_environment():

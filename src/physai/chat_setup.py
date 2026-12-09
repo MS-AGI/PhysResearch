@@ -285,9 +285,10 @@ def ensure_chat_consent(
 
     # 3. Non-interactive context: don't block, default to off, tell the
     #    user how to opt in explicitly.
-    non_interactive = _env_bool(_NO_PROMPT_ENV) or not sys.stdin.isatty()
-    if non_interactive:
-        if not quiet:
+    from .solver_setup import is_noninteractive_environment, should_notify
+
+    if is_noninteractive_environment():
+        if not quiet and should_notify():
             print(
                 "[PhysAI] Chat assistant not enabled (no interactive prompt "
                 f"available). To enable it, set {_ENV_OVERRIDE}=yes, or call "
