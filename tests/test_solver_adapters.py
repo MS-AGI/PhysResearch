@@ -26,6 +26,28 @@ def backend(request):
     return get_backend(request.param)
 
 
+def _run_optional_solver_subprocess(name, code, *, timeout=180, skip_marker=None):
+    """Run native optional solver smoke tests outside pytest's process."""
+    child_env = os.environ.copy()
+    src_dir = str(Path(__file__).resolve().parents[1] / "src")
+    child_env["PYTHONPATH"] = os.pathsep.join(
+        part for part in (src_dir, child_env.get("PYTHONPATH", "")) if part
+    )
+    for key in tuple(child_env):
+        if key.startswith(("PMI_", "PMIX_", "OMPI_")):
+            child_env.pop(key)
+    try:
+        result = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True,
+            timeout=timeout, env=child_env,
+        )
+    except subprocess.TimeoutExpired as exc:
+        pytest.fail(f"{name} adapter smoke test timed out after {timeout}s: {exc}")
+    if result.returncode == 0 and skip_marker and skip_marker in result.stdout:
+        pytest.skip(result.stdout.strip())
+    assert result.returncode == 0, result.stderr[-4000:] or result.stdout[-4000:]
+
+
 def test_registered_solver_dispatch_and_equation_alias():
     name = "pytest_solver_dispatch"
     equation = "pytest equation dispatch"
@@ -189,54 +211,61 @@ def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
         )
         assert np.isfinite(nonlinear_solution.x.array).all()
     """)
-    child_env = os.environ.copy()
-    src_dir = str(Path(__file__).resolve().parents[1] / "src")
-    child_env["PYTHONPATH"] = os.pathsep.join(
-        part for part in (src_dir, child_env.get("PYTHONPATH", "")) if part
-    )
-    for key in tuple(child_env):
-        if key.startswith(("PMI_", "PMIX_", "OMPI_")):
-            child_env.pop(key)
-    try:
-        result = subprocess.run(
-            [sys.executable, "-c", code], capture_output=True, text=True,
-            timeout=300, env=child_env,
-        )
-    except subprocess.TimeoutExpired as exc:
-        pytest.fail(f"FEniCSx adapter smoke test timed out after 300s: {exc}")
-    assert result.returncode == 0, result.stderr[-4000:] or result.stdout[-4000:]
+    _run_optional_solver_subprocess("FEniCSx", code, timeout=300)
 
 
 def test_meep_adapter_builds_and_runs_a_real_simulation():
-    meep = pytest.importorskip("meep")
-    result = Solver.solve(
-        method="meep",
-        simulation_builder=lambda mp: mp.Simulation(
-            cell_size=mp.Vector3(1, 1, 0), resolution=10,
-        ),
-        run_kwargs={"until": 0},
-    )
-    assert isinstance(result, meep.Simulation)
+    if importlib.util.find_spec("meep") is None:
+        pytest.skip("meep is not installed")
+    code = textwrap.dedent("""
+        import meep as mp
+        from physai.solvers.solver import Solver
+
+        result = Solver.solve(
+            method="meep",
+            simulation_builder=lambda meep: meep.Simulation(
+                cell_size=meep.Vector3(1, 1, 0), resolution=10,
+            ),
+            run_kwargs={"until": 0},
+        )
+        assert isinstance(result, mp.Simulation)
+    """)
+    _run_optional_solver_subprocess("Meep", code)
 
 
 def test_cupy_geometry_solver_uses_an_available_cuda_device():
-    cupy = pytest.importorskip("cupy")
-    try:
-        if cupy.cuda.runtime.getDeviceCount() < 1:
-            pytest.skip("CuPy is installed but no CUDA device is available")
-    except cupy.cuda.runtime.CUDARuntimeError as exc:
-        pytest.skip(f"CuPy cannot access a CUDA device: {exc}")
-    points, mask, values = Solver.solve(
-        geometry=box([(0.0, 1.0)]),
-        pde="poisson",
-        grid_points=8,
-        bc_value=lambda x: np.zeros(len(x)),
-        source=lambda x: np.ones(len(x)),
-        array_module="cupy",
+    if importlib.util.find_spec("cupy") is None:
+        pytest.skip("cupy is not installed")
+    skip_marker = "PHYSAI_SKIP_CUPY_TEST:"
+    code = textwrap.dedent(f"""
+        import numpy as np
+        import cupy as cp
+        from physai.geometry import box
+        from physai.solvers.solver import Solver
+
+        try:
+            if cp.cuda.runtime.getDeviceCount() < 1:
+                print("{skip_marker} no CUDA device is available")
+                raise SystemExit(0)
+        except cp.cuda.runtime.CUDARuntimeError as exc:
+            print("{skip_marker} CUDA is unavailable: " + str(exc))
+            raise SystemExit(0)
+
+        points, mask, values = Solver.solve(
+            geometry=box([(0.0, 1.0)]),
+            pde="poisson",
+            grid_points=8,
+            bc_value=lambda x: np.zeros(len(x)),
+            source=lambda x: np.ones(len(x)),
+            array_module="cupy",
+        )
+        assert points.shape == (8, 1)
+        assert mask.any()
+        assert np.isfinite(values[mask]).all()
+    """)
+    _run_optional_solver_subprocess(
+        "CuPy", code, timeout=180, skip_marker=skip_marker,
     )
-    assert points.shape == (8, 1)
-    assert mask.any()
-    assert np.isfinite(values[mask]).all()
 
 
 def test_embedded_geometry_solver_uses_geometry_path_without_optional_stack():
