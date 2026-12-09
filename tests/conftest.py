@@ -11,6 +11,115 @@ layout.
 import os
 import sys
 
+
+_GIB = 1024 ** 3
+_TEST_WORKER_MEMORY = 4 * _GIB
+_TEST_MEMORY_RESERVE = 2 * _GIB
+
+
+def _available_memory_bytes():
+    """Return the memory available to this process, accounting for cgroups."""
+    available = None
+    for limit_path, current_path in (
+        ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory.current"),
+        (
+            "/sys/fs/cgroup/memory/memory.limit_in_bytes",
+            "/sys/fs/cgroup/memory/memory.usage_in_bytes",
+        ),
+    ):
+        try:
+            with open(limit_path, encoding="ascii") as limit_file:
+                limit_text = limit_file.read().strip()
+            with open(current_path, encoding="ascii") as current_file:
+                current = int(current_file.read().strip())
+            if limit_text != "max":
+                limit = int(limit_text)
+                # cgroup v1 uses a very large sentinel when no limit is set.
+                if limit < 1 << 60:
+                    available = max(0, limit - current)
+                    break
+        except (OSError, ValueError):
+            continue
+
+    try:
+        import psutil
+        host_available = psutil.virtual_memory().available
+    except (ImportError, OSError, AttributeError):
+        host_available = None
+        if hasattr(os, "sysconf"):
+            try:
+                host_available = (
+                    os.sysconf("SC_AVPHYS_PAGES")
+                    * os.sysconf("SC_PAGE_SIZE")
+                )
+            except (OSError, ValueError):
+                pass
+        if host_available is None and sys.platform == "win32":
+            try:
+                import ctypes
+
+                class _MemoryStatus(ctypes.Structure):
+                    _fields_ = [
+                        ("dwLength", ctypes.c_ulong),
+                        ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong),
+                        ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong),
+                        ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong),
+                        ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                    ]
+
+                status = _MemoryStatus()
+                status.dwLength = ctypes.sizeof(status)
+                if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                    host_available = status.ullAvailPhys
+            except (AttributeError, OSError):
+                pass
+
+    if available is None:
+        return host_available
+    if host_available is None:
+        return available
+    return min(available, host_available)
+
+
+def _safe_worker_count():
+    """Cap xdist workers by both the CPU quota and available memory."""
+    cpu_count = getattr(os, "process_cpu_count", os.cpu_count)() or 1
+    if hasattr(os, "sched_getaffinity"):
+        try:
+            cpu_count = min(cpu_count, len(os.sched_getaffinity(0)))
+        except OSError:
+            pass
+
+    available = _available_memory_bytes()
+    if available is None:
+        # If memory cannot be measured, avoid xdist's CPU-only ``auto`` count.
+        return 1
+    memory_workers = max(
+        1, (available - _TEST_MEMORY_RESERVE) // _TEST_WORKER_MEMORY,
+    )
+    return max(1, min(cpu_count, memory_workers))
+
+
+def pytest_configure(config):
+    """Choose a resource-aware xdist count for framework-heavy tests."""
+    if not hasattr(config.option, "numprocesses"):
+        return  # pytest-xdist is optional
+
+    requested = config.option.numprocesses
+    if requested == 0:
+        return  # the caller explicitly requested sequential execution
+
+    safe_count = _safe_worker_count()
+    if requested is None or requested in ("auto", "logical"):
+        config.option.numprocesses = safe_count if safe_count > 1 else 0
+    else:
+        config.option.numprocesses = min(int(requested), safe_count)
+
+
 # ---------------------------------------------------------------------------
 # Windows console encoding safety net.
 #

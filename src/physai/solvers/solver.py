@@ -42,6 +42,7 @@ shape can be normalized with ``Solver.cross_validate(result_adapter=...)``.
 """
 from __future__ import annotations
 
+import importlib
 import logging
 import re
 import threading
@@ -58,23 +59,23 @@ from physai.geometry import Geometry
 # `from physai.solvers.solver import Solver` doesn't crash on machines
 # without dedalus installed — the ImportError is only raised when someone
 # actually tries to build/run a box solve.
-try:
-    import dedalus.public as d3  # type: ignore
-    _DEDALUS_AVAILABLE = True
-except ImportError:  # pragma: no cover
-    d3 = None
-    _DEDALUS_AVAILABLE = False
+d3 = None
 
 
-def _require_dedalus() -> None:
-    if not _DEDALUS_AVAILABLE:
-        raise ImportError(
-            "The 'dedalus' package is required for Solver.solve_box / the "
-            "box-domain Solver(...) constructor. Install it through Conda, "
-            "then use that environment to run PhysAI. The bundled solver "
-            "setup is `python -m physai.solver_setup` or "
-            "`physai.install_solver_dependencies()`"
-        )
+def _require_dedalus():
+    global d3
+    if d3 is None:
+        try:
+            d3 = importlib.import_module("dedalus.public")
+        except ImportError as exc:  # pragma: no cover - optional dependency
+            raise ImportError(
+                "The 'dedalus' package is required for Solver.solve_box / the "
+                "box-domain Solver(...) constructor. Install it through Conda, "
+                "then use that environment to run PhysAI. The bundled solver "
+                "setup is `python -m physai.solver_setup` or "
+                "`physai.install_solver_dependencies()`"
+            ) from exc
+    return d3
 
 
 def _require_cupy():
@@ -300,7 +301,7 @@ class Solver:
         (applied to every axis) or as a per-axis list whose length fixes
         the number of spatial dimensions.
         """
-        _require_dedalus()
+        d3 = _require_dedalus()
         logging.basicConfig(level=logging.WARNING)
         self.dtype = np.complex128 if is_complex else np.float64
         self.variables = variables
@@ -366,7 +367,7 @@ class Solver:
         problem named x0/x1, ``dx_x0``/``dx_x1`` differentiation
         operators); ``ics`` maps variable name -> callable(*grid_arrays).
         """
-        _require_dedalus()
+        d3 = _require_dedalus()
         logging.basicConfig(level=logging.WARNING)
         if not np.isfinite(dt) or dt <= 0:
             raise ValueError("dt must be finite and positive.")

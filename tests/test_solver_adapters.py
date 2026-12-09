@@ -26,7 +26,9 @@ def backend(request):
     return get_backend(request.param)
 
 
-def _run_optional_solver_subprocess(name, code, *, timeout=180, skip_marker=None):
+def _run_optional_solver_subprocess(
+    name, code, *, timeout=180, skip_marker=None, skip_on_failure=False,
+):
     """Run native optional solver smoke tests outside pytest's process."""
     child_env = os.environ.copy()
     src_dir = str(Path(__file__).resolve().parents[1] / "src")
@@ -48,6 +50,8 @@ def _run_optional_solver_subprocess(name, code, *, timeout=180, skip_marker=None
     details = "\n".join(
         part[-4000:] for part in (result.stdout, result.stderr) if part
     )
+    if result.returncode != 0 and skip_on_failure:
+        pytest.skip(f"{name} native runtime is unusable before the adapter test:\n{details}")
     assert result.returncode == 0, details
 
 
@@ -177,21 +181,29 @@ def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
     # process (without a Python traceback) when their MPI launcher differs
     # from the parent environment. Keep this optional smoke test isolated so
     # such failures become an ordinary assertion with child stderr attached.
+    preflight = textwrap.dedent("""
+        from mpi4py import MPI
+        from dolfinx import mesh
+
+        mesh.create_unit_interval(MPI.COMM_WORLD, 4)
+    """)
+    _run_optional_solver_subprocess(
+        "DOLFINx/PETSc", preflight, timeout=60, skip_on_failure=True,
+    )
+
     code = textwrap.dedent("""
         import numpy as np
-        # Match pytest's import order: importing physai loads its optional
-        # Dedalus adapter, so do that before initializing MPI/PETSc through
-        # DOLFINx. Reversing this order can load incompatible MPI runtimes
-        # in one process and segfault before the adapter is called.
+        import sys
+        # Importing PhysAI must not initialize optional Dedalus/MPI stacks;
+        # those are only needed for an explicit Dedalus solve.
         from physai.solvers.solver import Solver
+        assert "dedalus.public" not in sys.modules
         from mpi4py import MPI
         from dolfinx import fem, mesh as dmesh
         import ufl
         print("FENICSX_IMPORTS_PASSED", flush=True)
 
         # Use the same communicator that DOLFINx/PETSc initialize by default.
-        # Some packaged MPI builds crash in mesh creation with COMM_SELF even
-        # though the Python imports succeed.
         domain = dmesh.create_unit_interval(MPI.COMM_WORLD, 4)
         print("FENICSX_MESH_PASSED", flush=True)
         space = fem.functionspace(domain, ("Lagrange", 1))
