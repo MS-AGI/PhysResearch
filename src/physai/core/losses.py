@@ -938,7 +938,7 @@ class WeightedLossComposite:
             grads = torch.autograd.grad(
                 val, self._shared_params, retain_graph=True, allow_unused=True,
             )
-            sq_sum = torch.zeros(())
+            sq_sum = b.zeros(())
             for g in grads:
                 if g is not None:
                     sq_sum = sq_sum + torch.sum(g * g)

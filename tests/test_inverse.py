@@ -305,7 +305,9 @@ class TestTrainerValidation:
     def test_hnn_and_lnn_not_applicable(self):
         pytest.importorskip("torch", reason="PyTorch-specific architecture check")
         backend = get_backend("torch")
-        domain = DomainSpec(spatial_dims=1, bounds=[(0.0, 1.0)])
+        # HNN/LNN consume phase-space coordinates (q,p), so the
+        # configuration must describe an even-dimensional state.
+        domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
         for arch in ("hnn", "lnn"):
             spec = ProblemSpec(pde_name="hamiltonian" if arch == "hnn" else "lagrangian",
                                domain=domain, model_arch=arch, backend_name="torch",

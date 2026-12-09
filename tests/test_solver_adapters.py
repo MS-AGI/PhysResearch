@@ -81,6 +81,10 @@ def test_normalize_dedalus_axis_tuple_and_masked_geometry_result():
 def test_fipy_adapter_solves_a_real_diffusion_problem():
     pytest.importorskip("fipy")
     from fipy import DiffusionTerm
+    scipy_solvers = pytest.importorskip(
+        "fipy.solvers.scipy", reason="FiPy's optional SciPy solver is unavailable",
+    )
+    LinearLUSolver = scipy_solvers.LinearLUSolver
 
     result = Solver.solve(
         method="fipy",
@@ -90,6 +94,9 @@ def test_fipy_adapter_solves_a_real_diffusion_problem():
         initial_values={"u": 0.0},
         boundary_conditions={"u": {"left": 0.0, "right": 1.0}},
         equation_builder=lambda fipy, mesh, fields: DiffusionTerm(var=fields["u"]) == 0,
+        # Avoid FiPy's environment-selected PETSc default; this small test
+        # should use FiPy's bundled SciPy direct solver when available.
+        solver=LinearLUSolver(),
     )
     assert result["coordinates"].shape == (12, 1)
     assert result["values"]["u"].shape == (12,)

@@ -1,6 +1,7 @@
 """Hardware-aware AutoOptimizer: profile model, memory fitting, precision, device selection."""
 import dataclasses
 import json
+import os
 import subprocess
 import sys
 import textwrap
@@ -304,7 +305,17 @@ def test_memory_estimator_tracks_measured_peak(torch_backend_framework):
         open("/proc/self/clear_refs", "w").write("5")
     except OSError:
         pytest.skip("needs resettable /proc VmHWM (Linux)")
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
+    # The measurement needs a standalone child process. MPI/PMI launchers
+    # inject client variables that can make that child try to join a parent
+    # job even though it was launched as an ordinary Python subprocess.
+    subprocess_env = os.environ.copy()
+    for key in tuple(subprocess_env):
+        if key.startswith(("PMI_", "PMIX_", "OMPI_")):
+            subprocess_env.pop(key)
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True,
+        timeout=300, env=subprocess_env,
+    )
     assert out.returncode == 0, out.stderr[-500:]
     r = json.loads(out.stdout.strip().splitlines()[-1])
     assert 0.6 <= r["est"] / r["measured"] <= 2.5, r

@@ -59,13 +59,17 @@ class TestComplexWeight:
 
 class TestComplexHelpers:
     def test_split_join_roundtrip(self):
-        z = backend.tensor(torch.randn(4, 5, dtype=torch.cfloat))
+        z = backend.tensor(
+            torch.randn(4, 5, dtype=torch.cfloat), dtype=torch.cfloat,
+        )
         re, im = _split_complex(backend, z)
         z2 = _join_complex(backend, re, im)
         torch.testing.assert_close(z, z2)
 
     def test_split_matches_real_imag_attributes(self):
-        z = backend.tensor([1.0 + 2.0j, 3.0 - 1.0j])
+        z = backend.tensor(
+            [1.0 + 2.0j, 3.0 - 1.0j], dtype=torch.cfloat,
+        )
         re, im = _split_complex(backend, z)
         np.testing.assert_allclose(backend.to_numpy(re), [1.0, 3.0])
         np.testing.assert_allclose(backend.to_numpy(im), [2.0, -1.0])

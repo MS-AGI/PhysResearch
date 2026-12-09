@@ -284,7 +284,9 @@ def _make_trainable_scalar(backend: AbstractBackend, value: float, dtype: str, n
     bname = backend.name
     if bname == "torch":
         import torch
-        return torch.nn.Parameter(torch.tensor(value, dtype=getattr(torch, dtype)))
+        return torch.nn.Parameter(
+            backend.tensor(value, dtype=getattr(torch, dtype))
+        )
     if bname == "tensorflow":
         import tensorflow as tf
         return tf.Variable(np.asarray(value, dtype=dtype), trainable=True, name=f"physai_coef_{name}")

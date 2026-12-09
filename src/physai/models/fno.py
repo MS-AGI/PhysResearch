@@ -66,16 +66,18 @@ class ComplexWeight:
 
         if backend.name == "torch":
             import torch
-            self.re = torch.nn.Parameter(torch.tensor(re))
-            self.im = torch.nn.Parameter(torch.tensor(im))
+            # Respect the device selected by TorchBackend (including its
+            # hardware-aware default) instead of creating CPU parameters.
+            self.re = torch.nn.Parameter(backend.tensor(re))
+            self.im = torch.nn.Parameter(backend.tensor(im))
         elif backend.name == "jax":
             import jax.numpy as jnp
             self.re = jnp.array(re)
             self.im = jnp.array(im)
         elif backend.name == "tensorflow":
             import tensorflow as tf
-            self.re = tf.Variable(tf.constant(re), trainable=True)
-            self.im = tf.Variable(tf.constant(im), trainable=True)
+            self.re = tf.Variable(backend.tensor(re), trainable=True)
+            self.im = tf.Variable(backend.tensor(im), trainable=True)
         else:
             if backend.name == "paddle":
                 import paddle
