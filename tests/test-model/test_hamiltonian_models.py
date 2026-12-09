@@ -18,7 +18,7 @@ backend = TorchBackend()
 @pytest.mark.parametrize("kind", ["G", "LA"])
 def test_sympnet_map_is_symplectic_and_exactly_invertible(kind):
     model = SympNet(backend, dim=2, kind=kind, n_layers=4, seed=7)
-    states = torch.randn(5, 4)
+    states = backend.tensor(torch.randn(5, 4))
 
     residual = model.symplectic_residual(np.array([0.2, -0.4, 0.1, 0.3]))
     recovered = model.inverse(model(model(states)))
@@ -31,11 +31,11 @@ def test_sympnet_map_is_symplectic_and_exactly_invertible(kind):
 def test_hnn_canonical_signs_match_harmonic_oscillator():
     model = HNN(backend, (2, 8, 1))
     model.forward = lambda z: 0.5 * torch.sum(z.square(), dim=-1, keepdim=True)
-    states = torch.tensor([[1.0, 2.0], [-0.5, 0.25]])
+    states = backend.tensor([[1.0, 2.0], [-0.5, 0.25]])
 
     field = model.model_fn(states)
 
-    torch.testing.assert_close(field, torch.tensor([[2.0, -1.0], [0.25, 0.5]]))
+    torch.testing.assert_close(field, backend.tensor([[2.0, -1.0], [0.25, 0.5]]))
 
 
 def test_hnn_builds_and_trains_through_the_shared_trainer():
@@ -81,17 +81,17 @@ def test_lnn_euler_lagrange_acceleration_for_harmonic_oscillator(timed, expected
         model.forward = lambda state: (
             0.5 * state[:, 1:2].square() + state[:, 2:3] * state[:, 1:2]
         )
-        states = torch.tensor([[0.2, 0.5, 0.3], [-0.7, -0.2, 1.2]])
+        states = backend.tensor([[0.2, 0.5, 0.3], [-0.7, -0.2, 1.2]])
     else:
         # L = 1/2 v^2 - 1/2 q^2 produces q_ddot = -q.
         model.forward = lambda state: 0.5 * (
             state[:, 1:2].square() - state[:, 0:1].square()
         )
-        states = torch.tensor([[0.7, 0.5], [-0.7, -0.2]])
+        states = backend.tensor([[0.7, 0.5], [-0.7, -0.2]])
 
     acceleration = model.model_fn(states)
 
-    torch.testing.assert_close(acceleration[0, 0], torch.tensor(expected))
+    torch.testing.assert_close(acceleration[0, 0], backend.tensor(expected))
     assert acceleration.shape == (2, 1)
 
 
@@ -227,7 +227,7 @@ def test_sympnet_trainer_runs_optimization_epochs(tmp_path):
 
 def test_sympnet_rollout_and_checkpoint_round_trip(tmp_path):
     model = SympNet(backend, dim=2, kind="LA", n_layers=3, seed=11)
-    states = torch.randn(3, 4)
+    states = backend.tensor(torch.randn(3, 4))
     trajectory = model.rollout(states, 4)
 
     assert trajectory.shape == (5, 3, 4)
@@ -242,7 +242,7 @@ def test_sympnet_rollout_and_checkpoint_round_trip(tmp_path):
 
 
 def test_semidiscrete_field_phase_space_helpers_round_trip():
-    field = torch.arange(24, dtype=torch.float32).reshape(3, 2, 4)
+    field = backend.tensor(torch.arange(24, dtype=torch.float32).reshape(3, 2, 4))
     momentum = -field
 
     packed = pack_field_phase_space(backend, field, momentum)

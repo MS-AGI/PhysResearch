@@ -168,15 +168,25 @@ def _requested_backend_names() -> list:
 def _discover_backends() -> dict:
     found = {}
     import importlib
+    import importlib.util
+
+    framework_modules = {
+        "torch": "torch",
+        "jax": "jax",
+        "tensorflow": "tensorflow",
+        "paddle": "paddle",
+    }
 
     for name in _requested_backend_names():
+        # Skip only genuinely absent optional frameworks. If an installed
+        # backend fails to import or initialize, let collection fail instead
+        # of silently removing it from this suite's backend coverage.
+        if importlib.util.find_spec(framework_modules[name]) is None:
+            continue
         module_path, class_name = _BACKEND_CLASS_IMPORTS[name]
-        try:
-            module = importlib.import_module(module_path)
-            cls = getattr(module, class_name)
-            found[name] = cls()
-        except ImportError:
-            pass  # framework not installed -- silently absent
+        module = importlib.import_module(module_path)
+        cls = getattr(module, class_name)
+        found[name] = cls()
 
     return found
 

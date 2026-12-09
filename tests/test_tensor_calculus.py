@@ -4,6 +4,8 @@ These tests intentionally exercise the symbolic-to-numeric boundary with
 small manufactured fields. Cadabra remains an optional field-theory dependency.
 """
 
+import importlib.util
+
 import numpy as np
 import pytest
 
@@ -39,13 +41,20 @@ def _make_backend(name):
 
 
 def _available_backends():
-    available = []
-    for name in ("torch", "jax", "tensorflow", "paddle"):
-        try:
-            _make_backend(name)
-        except ImportError:
-            continue
-        available.append(name)
+    framework_modules = {
+        "torch": "torch",
+        "jax": "jax",
+        "tensorflow": "tensorflow",
+        "paddle": "paddle",
+    }
+    available = [
+        name for name, module in framework_modules.items()
+        if importlib.util.find_spec(module) is not None
+    ]
+    # An installed backend that cannot initialize is a real collection
+    # failure, not an absent optional dependency to hide from test coverage.
+    for name in available:
+        _make_backend(name)
     return available
 
 

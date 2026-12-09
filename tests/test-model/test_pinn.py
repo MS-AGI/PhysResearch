@@ -24,7 +24,7 @@ from physai.models.pinn import (
     OutputScaler,
 )
 
-backend = TorchBackend(device="cpu")
+backend = TorchBackend()
 
 
 def _points(n: int, cols: int, seed: int = 0) -> torch.Tensor:
@@ -71,8 +71,8 @@ class TestFourierEmbedding:
         emb = FourierEmbedding(backend, n_input=1, n_frequencies=4)
         x = backend.tensor([[0.0]])  # sin(0)=0, cos(0)=1
         out = emb(x)
-        np.testing.assert_allclose(out[0, :4].numpy(), np.zeros(4), atol=1e-6)
-        np.testing.assert_allclose(out[0, 4:].numpy(), np.ones(4), atol=1e-6)
+        np.testing.assert_allclose(backend.to_numpy(out[0, :4]), np.zeros(4), atol=1e-6)
+        np.testing.assert_allclose(backend.to_numpy(out[0, 4:]), np.ones(4), atol=1e-6)
 
 
 # ---------------------------------------------------------------------------
@@ -89,7 +89,7 @@ class TestDirichletConstraint:
         raw = backend.tensor([[10.0], [10.0], [10.0]])
         out = constraint.apply(x, raw)
         # D*raw + g = [0*10+2, 1*10+2, 2*10+2]
-        np.testing.assert_allclose(out.numpy().ravel(), [2.0, 12.0, 22.0])
+        np.testing.assert_allclose(backend.to_numpy(out).ravel(), [2.0, 12.0, 22.0])
 
     def test_zero_at_boundary_recovers_boundary_value(self):
         """Where distance_fn(x)=0, the raw network output must be fully
@@ -101,7 +101,7 @@ class TestDirichletConstraint:
         x = backend.tensor([[3.0], [-2.0]])
         raw = backend.tensor([[999.0], [-999.0]])
         out = constraint.apply(x, raw)
-        np.testing.assert_allclose(out.numpy().ravel(), [9.0, 4.0])
+        np.testing.assert_allclose(backend.to_numpy(out).ravel(), [9.0, 4.0])
 
 
 # ---------------------------------------------------------------------------
@@ -115,12 +115,12 @@ class TestOutputScaler:
         scaled = scaler.apply(out)
         expected = np.array([[2.0 * 1.0 + 1.0, 0.5 * 4.0 - 1.0],
                               [2.0 * 2.0 + 1.0, 0.5 * 8.0 - 1.0]])
-        np.testing.assert_allclose(scaled.numpy(), expected)
+        np.testing.assert_allclose(backend.to_numpy(scaled), expected)
 
     def test_default_shifts_are_zero(self):
         scaler = OutputScaler(backend, scales=[3.0])
         out = backend.tensor([[2.0]])
-        np.testing.assert_allclose(scaler.apply(out).numpy(), [[6.0]])
+        np.testing.assert_allclose(backend.to_numpy(scaler.apply(out)), [[6.0]])
 
 
 # ---------------------------------------------------------------------------
@@ -175,7 +175,7 @@ class TestPINNConstruction:
         out = pinn.forward(x)
         # distance is identically zero everywhere, so output must be
         # exactly the boundary value regardless of the raw network output.
-        np.testing.assert_allclose(out.detach().numpy().ravel(), [5.0] * 6)
+        np.testing.assert_allclose(backend.to_numpy(out).ravel(), [5.0] * 6)
 
     def test_output_scaler_applied_in_forward(self):
         scaler = OutputScaler(backend, scales=[0.0], shifts=[7.0])
@@ -183,7 +183,7 @@ class TestPINNConstruction:
         x = _points(6, 2)
         out = pinn.forward(x)
         # scale=0 zeroes out whatever the network produced, leaving only the shift.
-        np.testing.assert_allclose(out.detach().numpy().ravel(), [7.0] * 6)
+        np.testing.assert_allclose(backend.to_numpy(out).ravel(), [7.0] * 6)
 
     def test_dtype_override(self):
         pinn = PINN(backend, layer_sizes=(2, 8, 1), activation="tanh", dtype=torch.float64)
@@ -242,7 +242,7 @@ class TestPINNSave:
             with np.load(path) as loaded:
                 assert set(loaded.files) == set(named.keys())
                 for k, v in named.items():
-                    np.testing.assert_allclose(loaded[k], v.detach().numpy())
+                    np.testing.assert_allclose(loaded[k], backend.to_numpy(v))
 
 
 # ---------------------------------------------------------------------------
@@ -286,4 +286,4 @@ class TestBuildPinnFactory:
         out = pinn.model_fn(x)
         # constraint forces raw output to exactly 1.0, then the scaler maps
         # 1.0 -> 1.0*1.0 + 2.0 = 3.0
-        np.testing.assert_allclose(out.detach().numpy().ravel(), [3.0] * 4)
+        np.testing.assert_allclose(backend.to_numpy(out).ravel(), [3.0] * 4)

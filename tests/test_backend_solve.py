@@ -1,5 +1,7 @@
 """Backend contract tests for batched differentiable linear solves."""
 
+import importlib.util
+
 import numpy as np
 import pytest
 
@@ -20,13 +22,22 @@ def _make_backend(name):
     raise ValueError(name)
 
 
-AVAILABLE = []
-for _name in ("torch", "jax", "tensorflow", "paddle"):
-    try:
-        _make_backend(_name)
-    except ImportError:
-        continue
-    AVAILABLE.append(_name)
+_FRAMEWORK_MODULES = {
+    "torch": "torch",
+    "jax": "jax",
+    "tensorflow": "tensorflow",
+    "paddle": "paddle",
+}
+AVAILABLE = [
+    name for name, module in _FRAMEWORK_MODULES.items()
+    if importlib.util.find_spec(module) is not None
+]
+
+# Initialize every installed backend during collection. If a framework is
+# installed but its PhysAI backend is broken, surface that error instead of
+# silently excluding it from coverage.
+for _name in AVAILABLE:
+    _make_backend(_name)
 
 if not AVAILABLE:
     pytest.skip("No PhysAI numeric backend is installed.", allow_module_level=True)

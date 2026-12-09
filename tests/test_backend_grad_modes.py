@@ -1,3 +1,6 @@
+import importlib
+import importlib.util
+
 import numpy as np
 import pytest
 
@@ -12,11 +15,16 @@ _BACKENDS = [
 
 
 def _make_backend(module_name, backend_name):
-    module = pytest.importorskip(f"physai.backends.{module_name}")
-    try:
-        return getattr(module, backend_name)()
-    except ImportError as exc:
-        pytest.skip(f"{backend_name} is unavailable: {exc}")
+    framework = {
+        "torch_backend": "torch",
+        "jax_backend": "jax",
+        "tensorflow_backend": "tensorflow",
+        "paddle_backend": "paddle",
+    }[module_name]
+    if importlib.util.find_spec(framework) is None:
+        pytest.skip(f"{framework} framework is not installed")
+    module = importlib.import_module(f"physai.backends.{module_name}")
+    return getattr(module, backend_name)()
 
 
 @pytest.mark.parametrize(

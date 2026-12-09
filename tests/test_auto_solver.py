@@ -1,5 +1,7 @@
 """Focused tests for the meshless classical RBF solver."""
 
+import importlib.util
+
 import numpy as np
 import pytest
 
@@ -21,10 +23,9 @@ from physai.solvers.auto_solver import (
     ids=("torch", "jax", "tensorflow", "paddle"),
 )
 def backend(request):
-    try:
-        return get_backend(request.param)
-    except ImportError as exc:
-        pytest.skip(f"{request.param} backend is unavailable: {exc}")
+    if importlib.util.find_spec(request.param) is None:
+        pytest.skip(f"{request.param} framework is not installed")
+    return get_backend(request.param)
 
 
 def test_optimizer_selects_budget_and_validates_inputs():

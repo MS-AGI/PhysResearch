@@ -1191,11 +1191,11 @@ def test_einstein_field_minkowski_vacuum_solution():
 
     def model(x):
         n = x.shape[0]
-        g_tt = -torch.ones(n)
-        g_xx = torch.ones(n)
-        g_yy = torch.ones(n)
-        g_zz = torch.ones(n)
-        zero = torch.zeros(n)
+        g_tt = -backend.ones((n,))
+        g_xx = backend.ones((n,))
+        g_yy = backend.ones((n,))
+        g_zz = backend.ones((n,))
+        zero = backend.zeros((n,))
         # order: tt, tx, ty, tz, xx, xy, xz, yy, yz, zz
         return backend.stack([g_tt, zero, zero, zero, g_xx, zero, zero, g_yy, zero, g_zz], axis=-1)
 

@@ -310,10 +310,7 @@ class TestTrainerValidation:
             spec = ProblemSpec(pde_name="hamiltonian" if arch == "hnn" else "lagrangian",
                                domain=domain, model_arch=arch, backend_name="torch",
                                max_epochs=1, use_lbfgs_phase=False)
-            try:
-                config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
-            except Exception:  # config construction for supervised archs is out of scope here
-                pytest.skip(f"could not build a {arch} config in this environment")
+            config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
             with pytest.raises(NotImplementedError):
                 Trainer(backend, config, model=object(), trainable_coefficients=[TrainableCoefficient("a", 1.0)])
 
@@ -323,10 +320,7 @@ class TestTrainerValidation:
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
         spec = ProblemSpec(pde_name="poisson", domain=domain, model_arch="deep_ritz",
                            backend_name="torch", max_epochs=1, use_lbfgs_phase=False)
-        try:
-            config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
-        except Exception:
-            pytest.skip("could not build a deep_ritz config in this environment")
+        config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         with pytest.raises(ValueError, match="DeepRitzTrainer"):
             Trainer(backend, config, model=object(), trainable_coefficients=[TrainableCoefficient("a", 1.0)])
 

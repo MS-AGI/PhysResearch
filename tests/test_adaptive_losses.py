@@ -11,6 +11,8 @@ Run with: pytest tests/test_adaptive_losses.py -v
 from __future__ import annotations
 
 import dataclasses
+import importlib
+import importlib.util
 
 import numpy as np
 import pytest
@@ -35,11 +37,10 @@ def _backend(name):
         (module, cls) for backend_name, module, cls in _BACKENDS
         if backend_name == name
     )
-    module = pytest.importorskip(f"physai.backends.{module_name}")
-    try:
-        return getattr(module, class_name)()
-    except ImportError as exc:
-        pytest.skip(f"{name} backend is unavailable: {exc}")
+    if importlib.util.find_spec(name) is None:
+        pytest.skip(f"{name} framework is not installed")
+    module = importlib.import_module(f"physai.backends.{module_name}")
+    return getattr(module, class_name)()
 
 
 @pytest.fixture(params=_BACKENDS, ids=[item[0] for item in _BACKENDS])

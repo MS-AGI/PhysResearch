@@ -18,8 +18,8 @@ backend = TorchBackend()
 def test_poisson_energy_density_has_the_weak_form_signs():
     model = DeepRitz(backend, (1, 8, 1))
     model.forward = lambda x: x.square()
-    points = torch.tensor([[0.25], [0.75]], dtype=torch.float32)
-    source = lambda x: -2.0 * torch.ones((x.shape[0],), dtype=x.dtype)
+    points = backend.tensor([[0.25], [0.75]], dtype=torch.float32)
+    source = lambda x: -2.0 * backend.ones((x.shape[0],), dtype=x.dtype)
 
     density = poisson_energy_density(backend, source)(model.model_fn, points)
 
@@ -31,7 +31,7 @@ def test_deep_ritz_trainer_minimizes_energy_and_records_history(tmp_path):
     x = np.linspace(0.0, 1.0, 32, dtype=np.float32)[:, None]
     boundary_x = np.array([[0.0], [1.0]], dtype=np.float32)
     boundary_y = np.zeros((2, 1), dtype=np.float32)
-    source = lambda pts: torch.ones((pts.shape[0],), dtype=pts.dtype)
+    source = lambda pts: backend.ones((pts.shape[0],), dtype=pts.dtype)
     trainer = DeepRitzTrainer(
         model,
         poisson_energy_density(backend, source),
@@ -71,7 +71,7 @@ def test_auto_optimizer_accepts_explicit_scalar_deep_ritz_configuration():
     model = build_deep_ritz(backend, spatial_dim=2, hidden_sizes=(8,))
 
     assert config.model.arch == "deep_ritz"
-    assert model.model_fn(torch.zeros((3, 2))).shape == (3, 1)
+    assert model.model_fn(backend.zeros((3, 2))).shape == (3, 1)
     with pytest.raises(ValueError, match="DeepRitzTrainer"):
         Trainer(backend, config, model)
 
@@ -83,11 +83,11 @@ def test_tensor_field_shape_and_componentwise_jacobian():
     model.forward = lambda x: torch.stack((
         x[:, 0], x[:, 1], x[:, 0] * x[:, 1], x[:, 0].square(),
     ), dim=-1).reshape(-1, 2, 2)
-    points = torch.tensor([[0.25, -0.5], [0.75, 0.2]])
+    points = backend.tensor([[0.25, -0.5], [0.75, 0.2]])
 
     values = model.model_fn(points)
     jacobian = field_jacobian(model, points)
-    expected = torch.tensor([
+    expected = backend.tensor([
         [[[1.0, 0.0], [0.0, 1.0]], [[-0.5, 0.25], [0.5, 0.0]]],
         [[[1.0, 0.0], [0.0, 1.0]], [[0.2, 0.75], [1.5, 0.0]]],
     ])
@@ -111,7 +111,7 @@ def test_auto_optimizer_sizes_structured_deep_ritz_outputs():
     )
 
     assert config.model.layer_sizes[-1] == 4
-    assert model.model_fn(torch.zeros((3, 2))).shape == (3, 2, 2)
+    assert model.model_fn(backend.zeros((3, 2))).shape == (3, 2, 2)
 
     spinor_config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(ProblemSpec(
         pde_name="dirac",
@@ -126,7 +126,7 @@ def test_spinor_field_supports_arbitrary_coordinate_dimension_and_custom_energy(
     model = build_deep_ritz(
         backend, spatial_dim=5, hidden_sizes=(8,), field_shape=(2, 2),
     )
-    points = torch.rand((6, 5))
+    points = backend.tensor(np.random.default_rng(0).random((6, 5), dtype=np.float32))
 
     def spinor_energy(model_fn, coordinates):
         jac = field_jacobian(model, coordinates)
@@ -148,7 +148,7 @@ def test_builtin_poisson_density_rejects_structured_fields():
     density = poisson_energy_density(backend)
 
     with pytest.raises(ValueError, match="one scalar field"):
-        density(model.model_fn, torch.rand((3, 2)))
+        density(model.model_fn, backend.tensor(np.random.default_rng(1).random((3, 2), dtype=np.float32)))
 
 
 def test_field_lagrangian_residual_computes_componentwise_euler_lagrange_equations():
@@ -162,12 +162,12 @@ def test_field_lagrangian_residual_computes_componentwise_euler_lagrange_equatio
         backend,
         lambda field, gradient, coordinates: 0.5 * gradient.square().sum(dim=(1, 2)),
     )
-    coordinates = torch.tensor([[0.2, -0.5], [0.7, 0.3]])
+    coordinates = backend.tensor([[0.2, -0.5], [0.7, 0.3]])
 
     values = residual(model.model_fn, coordinates)
 
     assert values.shape == (2, 2)
-    torch.testing.assert_close(values, -2.0 * torch.ones((2, 2)))
+    torch.testing.assert_close(values, -2.0 * backend.ones((2, 2)))
 
 
 def test_field_lnn_trains_with_residual_based_trainer():

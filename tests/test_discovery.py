@@ -445,7 +445,7 @@ def torch_context():
 def _pts(lo, hi, n=24, seed=0):
     rng = np.random.default_rng(seed)
     cols = [rng.uniform(l, h, n) for l, h in zip(lo, hi)]
-    return torch.tensor(np.column_stack(cols), dtype=torch.float64)
+    return backend.tensor(np.column_stack(cols).astype(np.float64), dtype=torch.float64)
 
 
 def _torch_model(np_fn):
@@ -506,7 +506,7 @@ def test_residual_checks_point_columns(torch_context):
     u, c = heat_data()
     res = discover_pde(u, c, periodic=True, method="weak").to_residual(backend)
     with pytest.raises(ValueError, match="columns"):
-        res(lambda P: P[..., 0], torch.zeros(4, 3, dtype=torch.float64))
+        res(lambda P: P[..., 0], backend.zeros((4, 3), dtype=torch.float64))
 
 
 def test_residual_coefficients_are_live_attributes_for_trainable_refinement(torch_context):

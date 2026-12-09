@@ -55,6 +55,10 @@ def _t(arr) -> torch.Tensor:
     return backend.tensor(np.asarray(arr, dtype=np.float32))
 
 
+def _param(value) -> torch.nn.Parameter:
+    return torch.nn.Parameter(backend.tensor(value))
+
+
 # ---------------------------------------------------------------------------
 # Primitive residual norms
 # ---------------------------------------------------------------------------
@@ -512,8 +516,8 @@ class TestWeightedLossCompositeGradNorm:
         assert float(total) == pytest.approx(1.0)  # unchanged weight=1.0 fallback
 
     def test_balances_weight_toward_target_gradient_norm(self):
-        p1 = torch.nn.Parameter(torch.tensor(2.0))
-        p2 = torch.nn.Parameter(torch.tensor(3.0))
+        p1 = _param(2.0)
+        p2 = _param(3.0)
 
         c = WeightedLossComposite(backend, strategy="grad_norm", reweight_every=1)
         c.set_shared_params([p1, p2])
@@ -534,7 +538,7 @@ class TestWeightedLossCompositeGradNorm:
     def test_grad_norm_requires_no_stale_graph_error_across_terms(self):
         # Both terms share `p`, so grad_norm must use retain_graph=True
         # internally or the second term's backward call would crash.
-        p = torch.nn.Parameter(torch.tensor(1.5))
+        p = _param(1.5)
         c = WeightedLossComposite(backend, strategy="grad_norm", reweight_every=1)
         c.set_shared_params([p])
         c.add("a", lambda: p ** 2)

@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 torch = pytest.importorskip("torch", reason="PyTorch is required for spectral PINN tests")
 
+from physai.backends.torch_backend import TorchBackend
 from physai.models.spectral_element import (
     TensorCPMath,
     DynamicLossBalancer,
@@ -26,6 +27,8 @@ from physai.core.auto_optimizer import (
     RuntimeConfig, ProblemSpec, DomainSpec, ModelConfig, TrainingConfig,
     SchedulerConfig, PDEMeta,
 )
+
+backend = TorchBackend()
 
 
 # ---------------------------------------------------------------------------
@@ -263,19 +266,19 @@ def _make_module(n_elements=2, dims=1, n_modes=4, rank=2):
     ops = build_separable_linear_operator(
         n_elements, dims, n_modes, dim_coeffs=[{2: 1.0}] * dims,
     )
-    return USENOCPModule(n_elements, dims, n_modes, rank, ops)
+    return USENOCPModule(n_elements, dims, n_modes, rank, ops, backend=backend)
 
 
 class TestUSENOCPModule:
     def test_boundary_vectors_match_chebyshev_endpoints(self):
         module = _make_module(n_modes=5)
         i = np.arange(5)
-        np.testing.assert_allclose(module.left_boundary_vector.numpy(), (-1.0) ** i)
-        np.testing.assert_allclose(module.right_boundary_vector.numpy(), np.ones(5))
+        np.testing.assert_allclose(backend.to_numpy(module.left_boundary_vector), (-1.0) ** i)
+        np.testing.assert_allclose(backend.to_numpy(module.right_boundary_vector), np.ones(5))
 
     def test_get_cp_factors_shape(self):
         module = _make_module(n_elements=3, dims=2, n_modes=4, rank=2)
-        t = torch.rand(5, 1)
+        t = module.backend.tensor(torch.rand(5, 1))
         factors = module.get_cp_factors(t)
         assert len(factors) == 3  # n_elements
         assert len(factors[0]) == 2  # dims
@@ -285,23 +288,23 @@ class TestUSENOCPModule:
         """f(x)=1 (Chebyshev coeff vector [1,0,0,...]) times itself must
         equal 1 everywhere -> the same coefficient vector back out."""
         module = _make_module(n_modes=4)
-        const_coeffs = torch.tensor([[1.0, 0.0, 0.0, 0.0]])  # (Batch=1, N_modes)
+        const_coeffs = module.backend.tensor([[1.0, 0.0, 0.0, 0.0]])  # (Batch=1, N_modes)
         result = module.pseudospectral_1d_product(const_coeffs, const_coeffs)
-        np.testing.assert_allclose(result.numpy(), const_coeffs.numpy(), atol=1e-4)
+        np.testing.assert_allclose(backend.to_numpy(result), backend.to_numpy(const_coeffs), atol=1e-4)
 
     def test_pseudospectral_product_with_custom_nonlinear_fn(self):
         """Passing nonlinear_fn=lambda a,b: a+b instead of the default
         product must change the result (sum of two constants, not product)."""
         module = _make_module(n_modes=4)
-        a = torch.tensor([[2.0, 0.0, 0.0, 0.0]])
-        b = torch.tensor([[3.0, 0.0, 0.0, 0.0]])
+        a = module.backend.tensor([[2.0, 0.0, 0.0, 0.0]])
+        b = module.backend.tensor([[3.0, 0.0, 0.0, 0.0]])
         result = module.pseudospectral_1d_product(a, b, nonlinear_fn=lambda x, y: x + y)
         # constant 2 + constant 3 = constant 5 -> coeff vector [5,0,0,0]
-        np.testing.assert_allclose(result.numpy(), [[5.0, 0.0, 0.0, 0.0]], atol=1e-4)
+        np.testing.assert_allclose(backend.to_numpy(result), [[5.0, 0.0, 0.0, 0.0]], atol=1e-4)
 
     def test_compute_residuals_and_boundaries_shapes(self):
         module = _make_module(n_elements=3, dims=1, n_modes=4, rank=2)
-        t = torch.rand(2, 1)
+        t = module.backend.tensor(torch.rand(2, 1))
         residuals, boundaries = module.compute_residuals_and_boundaries(t, nonlinear_fn=None)
         assert len(residuals) == 3
         assert len(boundaries) == 3
@@ -312,7 +315,7 @@ class TestUSENOCPModule:
 
     def test_boundary_keys_present(self):
         module = _make_module(n_elements=2, dims=1, n_modes=4, rank=1)
-        t = torch.rand(1, 1)
+        t = module.backend.tensor(torch.rand(1, 1))
         _, boundaries = module.compute_residuals_and_boundaries(t, nonlinear_fn=None)
         for b in boundaries:
             assert set(b.keys()) == {"left", "right", "left_deriv", "right_deriv"}
@@ -333,15 +336,15 @@ class TestUSENOCPModule:
 
     def test_evaluate_reconstructs_constant_field_across_elements(self):
         module = _make_module(n_elements=2, dims=1, n_modes=4, rank=1)
-        times = torch.tensor([[0.0], [0.5], [1.0]])
-        coords = torch.tensor([[-1.0], [0.0], [1.0]])
+        times = module.backend.tensor([[0.0], [0.5], [1.0]])
+        coords = module.backend.tensor([[-1.0], [0.0], [1.0]])
         constant_factors = [
-            [torch.tensor([[[1.0, 0.0, 0.0, 0.0]]] * 3)],
-            [torch.tensor([[[1.0, 0.0, 0.0, 0.0]]] * 3)],
+            [module.backend.tensor([[[1.0, 0.0, 0.0, 0.0]]] * 3)],
+            [module.backend.tensor([[[1.0, 0.0, 0.0, 0.0]]] * 3)],
         ]
         module.get_cp_factors = lambda _t: constant_factors
         result = module.evaluate(times, coords, [(-1.0, 1.0)])
-        torch.testing.assert_close(result, torch.ones((3, 1)))
+        torch.testing.assert_close(result, module.backend.ones((3, 1)))
 
     def test_model_parameters_keep_torch_module_iterator_contract(self):
         module = _make_module()
@@ -357,7 +360,7 @@ class TestUSENOPINNTrainer:
     def test_train_step_returns_expected_keys_and_finite_losses(self):
         module = _make_module(n_elements=2, dims=1, n_modes=4, rank=2)
         trainer = USENOPINNTrainer(module, lr=1e-3)
-        t = torch.rand(3, 1)
+        t = module.backend.tensor(torch.rand(3, 1))
         metrics = trainer.train_step(t, nonlinear_fn=None)
 
         expected_keys = {
@@ -372,7 +375,7 @@ class TestUSENOPINNTrainer:
         module = _make_module(n_elements=2, dims=1, n_modes=4, rank=2)
         trainer = USENOPINNTrainer(module, lr=1e-2)
         before = [p.clone() for p in module.parameters()]
-        t = torch.rand(4, 1)
+        t = module.backend.tensor(torch.rand(4, 1))
         trainer.train_step(t, nonlinear_fn=None)
         after = list(module.parameters())
         assert any(not torch.allclose(b, a) for b, a in zip(before, after))
@@ -381,8 +384,9 @@ class TestUSENOPINNTrainer:
         module = _make_module()
         trainer = USENOPINNTrainer(module)
         assert trainer.device == next(module.parameters()).device
-        assert trainer.amp_device_type == "cpu"
-        assert trainer.scaler.is_enabled() is False
+        expected_amp_device = "cuda" if trainer.device.type == "cuda" else "cpu"
+        assert trainer.amp_device_type == expected_amp_device
+        assert trainer.scaler.is_enabled() is (expected_amp_device == "cuda")
 
 
 # ---------------------------------------------------------------------------
@@ -426,7 +430,7 @@ class TestBuildSpectralElementTrainer:
 
     def test_successful_build_returns_module_and_trainer(self):
         config = _make_config(n_elements=2, n_modes=4, rank=2, spatial_dims=1)
-        model, trainer = build_spectral_element_trainer(config, dim_coeffs=[{2: 1.0}])
+        model, trainer = build_spectral_element_trainer(config, dim_coeffs=[{2: 1.0}], backend=backend)
         assert isinstance(model, USENOCPModule)
         assert isinstance(trainer, USENOPINNTrainer)
         assert model.n_elements == 2
@@ -436,7 +440,7 @@ class TestBuildSpectralElementTrainer:
 
     def test_end_to_end_train_step_runs(self):
         config = _make_config(n_elements=2, n_modes=4, rank=2, spatial_dims=1)
-        model, trainer = build_spectral_element_trainer(config, dim_coeffs=[{2: 1.0}])
-        t = torch.rand(3, 1)
+        model, trainer = build_spectral_element_trainer(config, dim_coeffs=[{2: 1.0}], backend=backend)
+        t = backend.tensor(torch.rand(3, 1))
         metrics = trainer.train_step(t, nonlinear_fn=None)
         assert np.isfinite(metrics["loss_total"])

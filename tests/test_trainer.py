@@ -254,14 +254,14 @@ class TestCallbacks:
 
 class TestGradClipHelpers:
     def test_clip_gradients_reduces_large_norm(self):
-        p = torch.nn.Parameter(torch.zeros(4))
-        p.grad = torch.tensor([10.0, 10.0, 10.0, 10.0])
+        p = torch.nn.Parameter(backend.zeros((4,)))
+        p.grad = backend.tensor([10.0, 10.0, 10.0, 10.0])
         _clip_gradients(backend, [p], max_norm=1.0)
         assert torch.linalg.norm(p.grad).item() == pytest.approx(1.0, rel=1e-4)
 
     def test_clip_gradients_leaves_small_norm_untouched(self):
-        p = torch.nn.Parameter(torch.zeros(4))
-        p.grad = torch.tensor([0.01, 0.01, 0.0, 0.0])
+        p = torch.nn.Parameter(backend.zeros((4,)))
+        p.grad = backend.tensor([0.01, 0.01, 0.0, 0.0])
         original = p.grad.clone()
         _clip_gradients(backend, [p], max_norm=1.0)
         torch.testing.assert_close(p.grad, original)
@@ -1077,13 +1077,13 @@ class TestTrainerSpectralElement:
         config = dataclasses.replace(
             config, model=dataclasses.replace(config.model, arch="pinn"),
         )
-        t_points = torch.rand(3, 1)
+        t_points = backend.tensor(torch.rand(3, 1))
         with pytest.raises(ValueError, match="spectral_element"):
             Trainer.for_spectral_element(config, [{2: 1.0}], t_points, nonlinear_fn=None)
 
     def test_for_spectral_element_builds_valid_trainer(self):
         config = _make_spectral_element_config()
-        t_points = torch.rand(3, 1)
+        t_points = backend.tensor(torch.rand(3, 1))
         trainer = Trainer.for_spectral_element(config, [{2: 1.0}], t_points, nonlinear_fn=None)
         assert isinstance(trainer.model, USENOCPModule)
         assert trainer.residual is None
@@ -1092,17 +1092,17 @@ class TestTrainerSpectralElement:
 
     def test_spectral_element_predict_uses_space_time_coordinates(self):
         config = _make_spectral_element_config()
-        t_points = torch.rand(3, 1)
+        t_points = backend.tensor(torch.rand(3, 1))
         trainer = Trainer.for_spectral_element(
             config, [{2: 1.0}], t_points, nonlinear_fn=None,
         )
-        prediction = trainer.predict(torch.tensor([[-1.0, 0.0], [0.0, 0.5], [1.0, 1.0]]))
+        prediction = trainer.predict(backend.tensor([[-1.0, 0.0], [0.0, 0.5], [1.0, 1.0]]))
         assert prediction.shape == (3, 1)
         assert torch.isfinite(prediction).all()
 
     def test_train_dispatches_to_spectral_element_loop_and_saves_checkpoint(self, tmp_path):
         config = _make_spectral_element_config(max_epochs=3)
-        t_points = torch.rand(3, 1)
+        t_points = backend.tensor(torch.rand(3, 1))
         trainer = Trainer.for_spectral_element(config, [{2: 1.0}], t_points, nonlinear_fn=None)
         checkpoint = tmp_path / "spectral_model.npz"
         history = trainer.train(save_path=checkpoint)
@@ -1126,7 +1126,7 @@ class TestTrainerSpectralElement:
                 events.append("end")
 
         config = _make_spectral_element_config(max_epochs=2)
-        t_points = torch.rand(2, 1)
+        t_points = backend.tensor(torch.rand(2, 1))
         trainer = Trainer.for_spectral_element(
             config, [{2: 1.0}], t_points, nonlinear_fn=None,
             callbacks=[_RecordingCallback()],
@@ -1139,14 +1139,14 @@ class TestTrainerSpectralElement:
         config = dataclasses.replace(
             config, problem=dataclasses.replace(config.problem, target_loss=float("inf")),
         )
-        t_points = torch.rand(2, 1)
+        t_points = backend.tensor(torch.rand(2, 1))
         trainer = Trainer.for_spectral_element(config, [{2: 1.0}], t_points, nonlinear_fn=None)
         history = trainer.train()
         assert len(history.steps) == 1  # stops after the very first step
 
     def test_spectral_element_stop_flag_halts_training(self):
         config = _make_spectral_element_config(max_epochs=10_000)
-        t_points = torch.rand(2, 1)
+        t_points = backend.tensor(torch.rand(2, 1))
         trainer = Trainer.for_spectral_element(config, [{2: 1.0}], t_points, nonlinear_fn=None)
 
         class _StopAfterOne(Callback):

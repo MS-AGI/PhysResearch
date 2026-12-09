@@ -33,6 +33,7 @@ silently mishandled.
 
 Run with: pytest tests/test_latex_to_residual.py -v
 """
+import importlib.util
 import math
 
 import numpy as np
@@ -67,13 +68,20 @@ def _make_backend(name: str):
 
 
 def _available_backends():
-    names = []
-    for name in ("torch", "jax", "tensorflow", "paddle"):
-        try:
-            _make_backend(name)
-            names.append(name)
-        except ImportError:
-            pass
+    framework_modules = {
+        "torch": "torch",
+        "jax": "jax",
+        "tensorflow": "tensorflow",
+        "paddle": "paddle",
+    }
+    names = [
+        name for name, module in framework_modules.items()
+        if importlib.util.find_spec(module) is not None
+    ]
+    # Do not suppress initialization errors from an installed framework;
+    # silently omitting it would leave backend coverage incomplete.
+    for name in names:
+        _make_backend(name)
     return names
 
 

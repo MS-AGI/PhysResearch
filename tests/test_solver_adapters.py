@@ -1,5 +1,7 @@
 """Tests for solver dispatch, normalization, comparison, and real optional adapters."""
 
+import importlib.util
+
 import numpy as np
 import pytest
 
@@ -14,10 +16,9 @@ from physai.solvers.solver import Solver, register_equation_solver, register_sol
     ids=("torch", "jax", "tensorflow", "paddle"),
 )
 def backend(request):
-    try:
-        return get_backend(request.param)
-    except ImportError as exc:
-        pytest.skip(f"{request.param} backend is unavailable: {exc}")
+    if importlib.util.find_spec(request.param) is None:
+        pytest.skip(f"{request.param} framework is not installed")
+    return get_backend(request.param)
 
 
 def test_registered_solver_dispatch_and_equation_alias():

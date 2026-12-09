@@ -1,3 +1,6 @@
+import importlib
+import importlib.util
+
 import numpy as np
 import pytest
 
@@ -5,11 +8,16 @@ from physai.core.pde_residual import _laplacian
 
 
 def _make_backend(module_name, backend_name):
-    module = pytest.importorskip(f"physai.backends.{module_name}")
-    try:
-        return getattr(module, backend_name)()
-    except ImportError as exc:
-        pytest.skip(f"{backend_name} is unavailable: {exc}")
+    framework = {
+        "torch_backend": "torch",
+        "jax_backend": "jax",
+        "tensorflow_backend": "tensorflow",
+        "paddle_backend": "paddle",
+    }[module_name]
+    if importlib.util.find_spec(framework) is None:
+        pytest.skip(f"{framework} framework is not installed")
+    module = importlib.import_module(f"physai.backends.{module_name}")
+    return getattr(module, backend_name)()
 
 
 @pytest.mark.parametrize(
@@ -46,7 +54,7 @@ def test_torch_laplacian_preserves_parameter_gradients():
     from physai.backends.torch_backend import TorchBackend
 
     backend = TorchBackend()
-    scale = torch.nn.Parameter(torch.tensor(2.0))
+    scale = torch.nn.Parameter(backend.tensor(2.0))
     points = backend.tensor([[1.0, 0.5], [2.0, -1.0]])
     laplacian = _laplacian(
         backend,
@@ -56,4 +64,4 @@ def test_torch_laplacian_preserves_parameter_gradients():
 
     laplacian.sum().backward()
 
-    assert torch.allclose(scale.grad, torch.tensor(8.0))
+    assert torch.allclose(scale.grad, backend.tensor(8.0))
