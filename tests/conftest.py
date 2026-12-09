@@ -13,8 +13,21 @@ import sys
 
 
 _GIB = 1024 ** 3
-_TEST_WORKER_MEMORY = 4 * _GIB
+# Each worker can import several large dependency packages while running the
+# deprecated API source scan, and Python keeps those modules resident.
+_TEST_WORKER_MEMORY = 8 * _GIB
 _TEST_MEMORY_RESERVE = 2 * _GIB
+
+
+def _available_cpu_count():
+    """Return CPUs available to this process, respecting affinity/quota."""
+    cpu_count = getattr(os, "process_cpu_count", os.cpu_count)() or 1
+    if hasattr(os, "sched_getaffinity"):
+        try:
+            cpu_count = min(cpu_count, len(os.sched_getaffinity(0)))
+        except OSError:
+            pass
+    return max(1, cpu_count)
 
 
 def _available_memory_bytes():
@@ -87,13 +100,7 @@ def _available_memory_bytes():
 
 def _safe_worker_count():
     """Cap xdist workers by both the CPU quota and available memory."""
-    cpu_count = getattr(os, "process_cpu_count", os.cpu_count)() or 1
-    if hasattr(os, "sched_getaffinity"):
-        try:
-            cpu_count = min(cpu_count, len(os.sched_getaffinity(0)))
-        except OSError:
-            pass
-
+    cpu_count = _available_cpu_count()
     available = _available_memory_bytes()
     if available is None:
         # If memory cannot be measured, avoid xdist's CPU-only ``auto`` count.
@@ -104,20 +111,47 @@ def _safe_worker_count():
     return max(1, min(cpu_count, memory_workers))
 
 
+def _set_thread_budget(workers):
+    """Avoid each worker starting a CPU-sized BLAS/OpenMP thread pool."""
+    threads_per_worker = max(
+        1, min(4, _available_cpu_count() // max(1, workers)),
+    )
+    for name in (
+        "OMP_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+        "TF_NUM_INTRAOP_THREADS",
+        "TF_NUM_INTEROP_THREADS",
+    ):
+        try:
+            requested = int(os.environ.get(name, threads_per_worker))
+        except ValueError:
+            requested = threads_per_worker
+        if requested <= 0:
+            requested = threads_per_worker
+        os.environ[name] = str(min(requested, threads_per_worker))
+
+
 def pytest_configure(config):
     """Choose a resource-aware xdist count for framework-heavy tests."""
     if not hasattr(config.option, "numprocesses"):
+        _set_thread_budget(workers=1)
         return  # pytest-xdist is optional
 
     requested = config.option.numprocesses
     if requested == 0:
+        _set_thread_budget(workers=1)
         return  # the caller explicitly requested sequential execution
 
     safe_count = _safe_worker_count()
     if requested is None or requested in ("auto", "logical"):
-        config.option.numprocesses = safe_count if safe_count > 1 else 0
+        workers = safe_count
+        config.option.numprocesses = workers if workers > 1 else 0
     else:
-        config.option.numprocesses = min(int(requested), safe_count)
+        workers = min(int(requested), safe_count)
+        config.option.numprocesses = workers
+    _set_thread_budget(workers)
 
 
 # ---------------------------------------------------------------------------
