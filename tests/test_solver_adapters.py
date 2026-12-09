@@ -189,7 +189,10 @@ def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
         import ufl
         print("FENICSX_IMPORTS_PASSED", flush=True)
 
-        domain = dmesh.create_unit_interval(MPI.COMM_SELF, 4)
+        # Use the same communicator that DOLFINx/PETSc initialize by default.
+        # Some packaged MPI builds crash in mesh creation with COMM_SELF even
+        # though the Python imports succeed.
+        domain = dmesh.create_unit_interval(MPI.COMM_WORLD, 4)
         print("FENICSX_MESH_PASSED", flush=True)
         space = fem.functionspace(domain, ("Lagrange", 1))
         print("FENICSX_FUNCTIONSPACE_PASSED", flush=True)
