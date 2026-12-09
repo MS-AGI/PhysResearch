@@ -480,7 +480,7 @@ class Solver:
         for var_name, ic_lambda in ics.items():
             local_env[var_name]['g'] = ic_lambda(*grids)
 
-        while solver.ok:
+        while solver.proceed:
             solver.step(dt)
 
         output_profiles = {var: local_env[var]['g'].copy() for var in variables}

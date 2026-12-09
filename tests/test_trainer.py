@@ -36,7 +36,7 @@ import warnings
 
 import numpy as np
 import pytest
-import torch
+torch = pytest.importorskip("torch", reason="PyTorch is required for trainer tests")
 
 from physai.backends.torch_backend import TorchBackend
 from physai.core.auto_optimizer import (
@@ -94,7 +94,7 @@ def _build_poisson_trainer(
         use_lbfgs_phase = use_lbfgs_phase,
         target_loss     = -1.0,  # never trip early-stop-on-convergence
     )
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
     assert config.model.activation == "tanh"  # sanity: Poisson is linear/non-stiff/low-order
 
     model = PINN(
@@ -292,7 +292,7 @@ class TestTrainerConstruction:
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
         spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
                             n_collocation=16, n_bc_points=8, max_epochs=1)
-        config = AutoOptimizer(backend, verbose=False).analyse(spec)
+        config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes,
                      activation=config.model.activation)
         residual = build_residual("poisson", backend)
@@ -315,7 +315,7 @@ class TestTrainerConstruction:
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
         spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
                             n_collocation=8, n_bc_points=4, max_epochs=1)
-        config = AutoOptimizer(backend, verbose=False).analyse(spec)
+        config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes,
                      activation=config.model.activation)
         residual = build_residual("poisson", backend)
@@ -565,7 +565,7 @@ class TestTrainerDiffMode:
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
         spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
                             n_collocation=8, n_bc_points=4, max_epochs=1)
-        config = AutoOptimizer(backend, verbose=False).analyse(spec)
+        config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes,
                      activation=config.model.activation)
         residual = build_residual("poisson", backend)
@@ -589,7 +589,7 @@ class TestTrainerDiffMode:
             n_bc_points=4,
             max_epochs=1,
         )
-        config = AutoOptimizer(backend, verbose=False).analyse(spec)
+        config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(
             backend,
             layer_sizes=config.model.layer_sizes,
@@ -946,7 +946,7 @@ class TestTrainerLiveDashboard:
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
         spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
                             n_collocation=8, n_bc_points=4, max_epochs=1, target_loss=-1.0)
-        config = AutoOptimizer(backend, verbose=False).analyse(spec)
+        config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes,
                      activation=config.model.activation)
         residual = build_residual("poisson", backend)
@@ -965,7 +965,7 @@ class TestTrainerLiveDashboard:
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
         spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
                             n_collocation=8, n_bc_points=4, max_epochs=1, target_loss=-1.0)
-        config = AutoOptimizer(backend, verbose=False).analyse(spec)
+        config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes,
                      activation=config.model.activation)
         residual = build_residual("poisson", backend)
@@ -984,7 +984,7 @@ class TestTrainerLiveDashboard:
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
         spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
                             n_collocation=8, n_bc_points=4, max_epochs=3, target_loss=-1.0)
-        config = AutoOptimizer(backend, verbose=False).analyse(spec)
+        config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes,
                      activation=config.model.activation)
         residual = build_residual("poisson", backend)

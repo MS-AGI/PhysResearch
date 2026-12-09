@@ -242,10 +242,12 @@ def test_runtime_settings_noop_when_unmanaged():
 
 # ---------------------------------------------- real-framework integration ----
 
-torch = pytest.importorskip("torch", reason="torch-specific checks")
+@pytest.fixture
+def torch_backend_framework():
+    return pytest.importorskip("torch", reason="PyTorch-specific check")
 
 
-def test_torch_detect_calibrate_and_apply():
+def test_torch_detect_calibrate_and_apply(torch_backend_framework):
     p = hw.detect_hardware("torch")
     assert p.cpu.total_memory and p.cpu_cores >= 1
     c = hw.calibrate_hardware(p, seconds=0.05)
@@ -253,28 +255,28 @@ def test_torch_detect_calibrate_and_apply():
     assert 0.05 < c.cpu.fp64_ratio < 2.0
     from physai.backends import get_backend
     b = get_backend("torch")
-    old = torch.get_num_threads()
+    old = torch_backend_framework.get_num_threads()
     try:
         assert "threads=1" in hw.apply_runtime_settings(b, NS(allow_tf32=None, num_threads=1))
-        assert torch.get_num_threads() == 1
+        assert torch_backend_framework.get_num_threads() == 1
     finally:
-        torch.set_num_threads(old)
+        torch_backend_framework.set_num_threads(old)
 
 
-def test_get_backend_device_auto():
+def test_get_backend_device_auto(torch_backend_framework):
     from physai.backends import get_backend
     b = get_backend("torch", device="auto", cache=False)
     assert b.default_device().split(":")[0] in ("cpu", "cuda", "mps")
 
 
-def test_auto_hardware_end_to_end():
+def test_auto_hardware_end_to_end(torch_backend_framework):
     from physai.backends import get_backend
     b = get_backend("torch", device="auto", cache=False)
     cfg = physai.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec())
     assert cfg.training.device is not None and cfg.training.estimated_memory_bytes > 0
 
 
-def test_memory_estimator_tracks_measured_peak():
+def test_memory_estimator_tracks_measured_peak(torch_backend_framework):
     """Estimator must stay within a small factor of real torch peak memory (CPU RSS)."""
     code = textwrap.dedent("""
         import json, re, numpy as np
@@ -353,7 +355,7 @@ def _tiny_trainer(**cfg_kw):
     from physai.trainer import Trainer
     b = get_backend("torch")
     spec = _spec(max_epochs=6, use_lbfgs_phase=False, target_loss=-1.0, n_collocation=1000)
-    cfg = physai.AutoOptimizer(b, verbose=False).analyse(spec)
+    cfg = physai.AutoOptimizer(b, verbose=False, hardware="auto").analyse(spec)
     cfg = dataclasses.replace(cfg, training=dataclasses.replace(cfg.training, **cfg_kw))
     model = PINN(b, layer_sizes=(3, 16, 16, 1), activation="tanh", use_residual=False)
     pts = b.tensor(np.random.default_rng(0).uniform(size=(1000, 3)).astype(np.float32))
@@ -361,7 +363,7 @@ def _tiny_trainer(**cfg_kw):
                    log_every=1000), b
 
 
-def test_trainer_windows_cover_all_points_and_wrap():
+def test_trainer_windows_cover_all_points_and_wrap(torch_backend_framework):
     tr, _ = _tiny_trainer(minibatch_collocation=True, batch_size=300, rar_enabled=False)
     seen = []
     for step in range(4):
@@ -369,13 +371,12 @@ def test_trainer_windows_cover_all_points_and_wrap():
         w = tr._collocation_batch()
         assert w.shape[0] == 300
         seen.append(w)
-    import torch
-    assert torch.equal(seen[0], tr._coll[0:300])
-    assert torch.equal(seen[3][:100], tr._coll[900:1000])      # wraps around
-    assert torch.equal(seen[3][100:], tr._coll[:200])
+    assert torch_backend_framework.equal(seen[0], tr._coll[0:300])
+    assert torch_backend_framework.equal(seen[3][:100], tr._coll[900:1000])      # wraps around
+    assert torch_backend_framework.equal(seen[3][100:], tr._coll[:200])
 
 
-def test_trainer_minibatch_trains_and_full_batch_is_default():
+def test_trainer_minibatch_trains_and_full_batch_is_default(torch_backend_framework):
     tr, _ = _tiny_trainer(minibatch_collocation=True, batch_size=300, rar_enabled=False)
     tr.train()
     full, _ = _tiny_trainer(rar_enabled=False)
@@ -383,7 +384,7 @@ def test_trainer_minibatch_trains_and_full_batch_is_default():
     full.train()
 
 
-def test_minibatch_ignored_with_warning_under_compile():
+def test_minibatch_ignored_with_warning_under_compile(torch_backend_framework):
     import numpy as np
     with pytest.warns(UserWarning, match="ignored under compile"):
         from physai.backends import get_backend
@@ -391,7 +392,7 @@ def test_minibatch_ignored_with_warning_under_compile():
         from physai.core.pde_residual import build_residual
         from physai.trainer import Trainer
         b = get_backend("torch")
-        cfg = physai.AutoOptimizer(b, verbose=False).analyse(_spec(n_collocation=1000))
+        cfg = physai.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec(n_collocation=1000))
         cfg = dataclasses.replace(cfg, training=dataclasses.replace(
             cfg.training, minibatch_collocation=True, batch_size=200))
         m = PINN(b, layer_sizes=(3, 8, 1), activation="tanh", use_residual=False)
@@ -400,24 +401,24 @@ def test_minibatch_ignored_with_warning_under_compile():
     assert tr._minibatch is False
 
 
-def test_rar_chunking_matches_unchunked():
-    import numpy as np, torch
+def test_rar_chunking_matches_unchunked(torch_backend_framework):
+    import numpy as np
     from physai.backends import get_backend
     from physai.models.pinn import PINN
     from physai.core.pde_residual import build_residual
     b = get_backend("torch")
-    cfg = physai.AutoOptimizer(b, verbose=False).analyse(_spec(n_collocation=1000))
+    cfg = physai.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec(n_collocation=1000))
     m = PINN(b, layer_sizes=(3, 8, 1), activation="tanh", use_residual=False)
     res = build_residual("poisson", b)
     pts = b.tensor(np.random.default_rng(1).uniform(size=(1000, 3)).astype(np.float32))
     chunked = dataclasses.replace(cfg, training=dataclasses.replace(
         cfg.training, minibatch_collocation=True, batch_size=128))
-    opt = physai.AutoOptimizer(b, verbose=False)
-    torch.manual_seed(0); np.random.seed(0)
+    opt = physai.AutoOptimizer(b, verbose=False, hardware="auto")
+    torch_backend_framework.manual_seed(0); np.random.seed(0)
     a = opt.rar_resample(config=cfg, model_fn=m.model_fn, current_points=pts, backend=b, residual=res)
-    torch.manual_seed(0); np.random.seed(0)
+    torch_backend_framework.manual_seed(0); np.random.seed(0)
     c = opt.rar_resample(config=chunked, model_fn=m.model_fn, current_points=pts, backend=b, residual=res)
-    assert torch.allclose(a, c)
+    assert torch_backend_framework.allclose(a, c)
 
 
 def test_use_jit_false_keeps_default_eager_on_jax():
@@ -429,7 +430,7 @@ def test_use_jit_false_keeps_default_eager_on_jax():
     from physai.core.pde_residual import build_residual
     from physai.trainer import Trainer
     b = get_backend("jax", cache=False)
-    cfg = physai.AutoOptimizer(b, verbose=False).analyse(_spec(n_collocation=500))
+    cfg = physai.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec(n_collocation=500))
     model = PINN(b, layer_sizes=(3, 8, 1), activation="tanh", use_residual=False)
     pts = b.tensor(np.zeros((500, 3), dtype=np.float32))
     res = build_residual("poisson", b)
@@ -440,14 +441,14 @@ def test_use_jit_false_keeps_default_eager_on_jax():
     assert on._compile is True and off._compile is False and forced._compile is True
 
 
-def test_dtype_mismatch_warns_and_apply_precision_fixes_it():
+def test_dtype_mismatch_warns_and_apply_precision_fixes_it(torch_backend_framework):
     import numpy as np
     from physai.backends import get_backend
     from physai.models.pinn import PINN
     from physai.core.pde_residual import build_residual
     from physai.trainer import Trainer
     b = get_backend("torch", cache=False)
-    cfg = physai.AutoOptimizer(b, verbose=False).analyse(_spec(n_collocation=100))
+    cfg = physai.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec(n_collocation=100))
     cfg64 = dataclasses.replace(cfg, training=dataclasses.replace(cfg.training, dtype="float64"))
     pts32 = b.tensor(np.zeros((100, 3), dtype=np.float32))
     m = PINN(b, layer_sizes=(3, 8, 1), activation="tanh", use_residual=False)

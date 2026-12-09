@@ -9,6 +9,17 @@ from physai.solvers import solver
 from physai.solvers.solver import Solver, register_equation_solver, register_solver
 
 
+@pytest.fixture(
+    params=("torch", "jax", "tensorflow", "paddle"),
+    ids=("torch", "jax", "tensorflow", "paddle"),
+)
+def backend(request):
+    try:
+        return get_backend(request.param)
+    except ImportError as exc:
+        pytest.skip(f"{request.param} backend is unavailable: {exc}")
+
+
 def test_registered_solver_dispatch_and_equation_alias():
     name = "pytest_solver_dispatch"
     equation = "pytest equation dispatch"
@@ -43,8 +54,7 @@ def test_dispatch_validates_unknown_and_geometry_methods():
         Solver.solve(method="not-a-method")
 
 
-def test_cross_validation_compares_real_backend_predictions():
-    backend = get_backend("torch")
+def test_cross_validation_compares_real_backend_predictions(backend):
     points = np.array([[0.0], [1.0], [2.0]])
     result = Solver.cross_validate(
         lambda x: x[:, :1] * 2.0,

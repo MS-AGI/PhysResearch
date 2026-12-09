@@ -431,12 +431,15 @@ def test_result_serialisation_roundtrip_and_text():
 # PhysAI integration: residual, registry (torch backend, float64 autodiff)
 # ---------------------------------------------------------------------------
 
-torch = pytest.importorskip("torch")
-
-from physai.backends.torch_backend import TorchBackend  # noqa: E402
 from physai.core.pde_residual import PDE_REGISTRY, build_residual, unregister_pde  # noqa: E402
 
-backend = TorchBackend()
+
+@pytest.fixture
+def torch_context():
+    global torch, backend
+    torch = pytest.importorskip("torch", reason="PyTorch is required for discovery integration tests")
+    from physai.backends.torch_backend import TorchBackend
+    backend = TorchBackend()
 
 
 def _pts(lo, hi, n=24, seed=0):
@@ -450,7 +453,7 @@ def _torch_model(np_fn):
     return np_fn
 
 
-def test_residual_vanishes_on_exact_heat_solution():
+def test_residual_vanishes_on_exact_heat_solution(torch_context):
     u, c = heat_data()
     r = discover_pde(u, c, periodic=True, method="weak")
     res = r.to_residual(backend)
@@ -463,7 +466,7 @@ def test_residual_vanishes_on_exact_heat_solution():
     assert torch.max(torch.abs(out)) < 5e-4
 
 
-def test_residual_vanishes_on_exact_wave_solution_time_order_two():
+def test_residual_vanishes_on_exact_wave_solution_time_order_two(torch_context):
     u, c = wave_data()
     r = discover_pde(u, c, periodic=True, method="weak", time_order=2)
     res = r.to_residual(backend)
@@ -476,7 +479,7 @@ def test_residual_vanishes_on_exact_wave_solution_time_order_two():
     assert torch.max(torch.abs(out)) < 1e-3
 
 
-def test_residual_for_coupled_system_stacks_fields():
+def test_residual_for_coupled_system_stacks_fields(torch_context):
     data, c = coupled_data()
     r = discover_pde(data, c, periodic=True, method="weak", max_derivative=1, max_power=1)
     res = r.to_residual(backend)
@@ -492,21 +495,21 @@ def test_residual_for_coupled_system_stacks_fields():
     assert torch.max(torch.abs(out)) < 1e-3
 
 
-def test_residual_is_large_for_a_wrong_field():
+def test_residual_is_large_for_a_wrong_field(torch_context):
     u, c = heat_data()
     res = discover_pde(u, c, periodic=True, method="weak").to_residual(backend)
     wrong = lambda P: (torch.sin(3 * P[..., 0]) * torch.cos(P[..., 1]))[..., None]  # noqa: E731
     assert torch.max(torch.abs(res(wrong, _pts([1, 0.3], [5, 1.7])))) > 0.1
 
 
-def test_residual_checks_point_columns():
+def test_residual_checks_point_columns(torch_context):
     u, c = heat_data()
     res = discover_pde(u, c, periodic=True, method="weak").to_residual(backend)
     with pytest.raises(ValueError, match="columns"):
         res(lambda P: P[..., 0], torch.zeros(4, 3, dtype=torch.float64))
 
 
-def test_residual_coefficients_are_live_attributes_for_trainable_refinement():
+def test_residual_coefficients_are_live_attributes_for_trainable_refinement(torch_context):
     u, c = heat_data()
     r = discover_pde(u, c, periodic=True, method="weak")
     res = r.to_residual(backend)
@@ -520,7 +523,7 @@ def test_residual_coefficients_are_live_attributes_for_trainable_refinement():
     assert torch.max(torch.abs(res(model, pts))) > 100 * before
 
 
-def test_register_makes_discovered_pde_available_by_name():
+def test_register_makes_discovered_pde_available_by_name(torch_context):
     u, c = burgers_data()
     r = discover_pde(_noisy(u, 0.10), c, periodic=True, method="weak")
     name = "discovered_burgers_test"
@@ -533,7 +536,7 @@ def test_register_makes_discovered_pde_available_by_name():
         unregister_pde(name, missing_ok=True)
 
 
-def test_discovered_residual_works_with_inverse_trainable_coefficient():
+def test_discovered_residual_works_with_inverse_trainable_coefficient(torch_context):
     from physai.core.inverse import CoefficientSet, InverseResidual, TrainableCoefficient
 
     u, c = heat_data()

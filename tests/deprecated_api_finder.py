@@ -9,8 +9,10 @@ import re
 import sysconfig
 from pathlib import Path
 
-import torch  # Load the required backend before optional frameworks during inspection.
-
+try:
+    import torch  # Load PyTorch first when present, before optional frameworks.
+except ImportError:
+    torch = None
 
 SOURCE_ROOT = Path(__file__).resolve().parents[1] / "src" / "physai"
 _MISSING = object()

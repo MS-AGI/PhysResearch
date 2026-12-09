@@ -55,33 +55,5 @@ _SRC_DIR = os.path.join(_REPO_ROOT, "src")
 if os.path.isdir(_SRC_DIR) and _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 
-# ---------------------------------------------------------------------------
-# Force CPU-only for torch/jax/tensorflow, set as early as physically
-# possible in the pytest process.
-#
-# This must live in conftest.py, not just at the top of a single test
-# module: pytest always loads conftest.py before collecting *any* test
-# module in this directory, but test module collection order is not
-# guaranteed to put any particular module first. If another test file
-# (test_pde_residual.py, tests/test-trainer-backend/jax_train_test.py,
-# etc.) gets collected first and imports torch/jax without forcing CPU,
-# that import initializes the CUDA driver with the GPU visible -- and
-# setting CUDA_VISIBLE_DEVICES afterward, from test_pde_everything.py's
-# own module top, does nothing: once a process has initialized CUDA
-# against a set of visible devices, env vars can't retroactively hide
-# them from it. Every worker process the hard-geometry ProcessPoolExecutor
-# then spawns inherits that same GPU-visible environment, and all of them
-# fight over the same VRAM -- which is exactly what a long uniform run of
-# `torch.AcceleratorError: CUDA error: out of memory` across unrelated
-# PDEs looks like: not per-equation instability, just every worker
-# process trying to claim GPU memory from the same card at once.
-#
-# `os.environ.setdefault` (not a hard overwrite) so a deliberate choice
-# made before invoking pytest is respected rather than silently
-# overridden.
-# ---------------------------------------------------------------------------
-
-os.environ.setdefault("CUDA_VISIBLE_DEVICES", "-1")           # torch, and most CUDA-based libs
-os.environ.setdefault("JAX_PLATFORM_NAME", "cpu")            # jax
-os.environ.setdefault("TF_FORCE_GPU_ALLOW_GROWTH", "true")   # extra safety net for tensorflow
-os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")            # quiet tensorflow's own startup logging
+# Keep TensorFlow's startup logs readable without changing its device policy.
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")

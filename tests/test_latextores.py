@@ -37,7 +37,6 @@ import math
 
 import numpy as np
 import pytest
-import torch
 
 from physai.core.latex_pde import build_latex_residual, register_latex_pde
 from physai.core.pde_residual import build_residual, unregister_pde
@@ -113,7 +112,7 @@ def _reciprocal(backend, x): return backend.exp(-backend.log(x))
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _points(backend, n: int, cols: int, seed: int = 0) -> torch.Tensor:
+def _points(backend, n: int, cols: int, seed: int = 0):
     """Random interior points, kept away from 0 so terms like 1/(1+t) or
     log(x) (used by a couple of manufactured solutions below) stay finite."""
     rng = np.random.default_rng(seed)

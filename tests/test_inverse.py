@@ -22,8 +22,6 @@ import math
 import numpy as np
 import pytest
 
-pytest.importorskip("torch")
-
 from physai.backends import get_backend
 from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
 from physai.core.inverse import (
@@ -71,7 +69,7 @@ def _heat_trainer(backend, *, coefficients, max_epochs=5, n_data=64, n_coll=96,
         n_collocation=n_coll, n_bc_points=16, max_epochs=max_epochs,
         use_lbfgs_phase=lbfgs, target_loss=-1.0, loss_strategy=loss_strategy,
     )
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
     if grad_clip is not None:
         config = dataclasses.replace(
             config, training=dataclasses.replace(config.training, grad_clip_norm=grad_clip),
@@ -296,7 +294,7 @@ class TestTrainerValidation:
         spec = ProblemSpec(pde_name="heat", domain=domain, model_arch="pinn",
                            backend_name=backend.name, n_collocation=16, n_bc_points=8,
                            max_epochs=2, use_lbfgs_phase=False, target_loss=-1.0)
-        config = AutoOptimizer(backend, verbose=False).analyse(spec)
+        config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes, activation=config.model.activation)
         coll = backend.tensor(np.random.default_rng(0).uniform(0, 1, (16, 2)).astype(np.float32))
         with pytest.raises(ValueError, match="observations"):
@@ -305,6 +303,7 @@ class TestTrainerValidation:
                     trainable_coefficients=[TrainableCoefficient("alpha", 0.1)])
 
     def test_hnn_and_lnn_not_applicable(self):
+        pytest.importorskip("torch", reason="PyTorch-specific architecture check")
         backend = get_backend("torch")
         domain = DomainSpec(spatial_dims=1, bounds=[(0.0, 1.0)])
         for arch in ("hnn", "lnn"):
@@ -312,19 +311,20 @@ class TestTrainerValidation:
                                domain=domain, model_arch=arch, backend_name="torch",
                                max_epochs=1, use_lbfgs_phase=False)
             try:
-                config = AutoOptimizer(backend, verbose=False).analyse(spec)
+                config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
             except Exception:  # config construction for supervised archs is out of scope here
                 pytest.skip(f"could not build a {arch} config in this environment")
             with pytest.raises(NotImplementedError):
                 Trainer(backend, config, model=object(), trainable_coefficients=[TrainableCoefficient("a", 1.0)])
 
     def test_deep_ritz_arch_redirects(self):
+        pytest.importorskip("torch", reason="PyTorch-specific architecture check")
         backend = get_backend("torch")
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
         spec = ProblemSpec(pde_name="poisson", domain=domain, model_arch="deep_ritz",
                            backend_name="torch", max_epochs=1, use_lbfgs_phase=False)
         try:
-            config = AutoOptimizer(backend, verbose=False).analyse(spec)
+            config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         except Exception:
             pytest.skip("could not build a deep_ritz config in this environment")
         with pytest.raises(ValueError, match="DeepRitzTrainer"):

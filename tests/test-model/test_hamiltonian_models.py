@@ -1,7 +1,7 @@
 """Physics and pipeline checks for HNN and SympNet models."""
 import numpy as np
 import pytest
-import torch
+torch = pytest.importorskip("torch", reason="PyTorch is required for Hamiltonian model tests")
 
 from physai.backends.torch_backend import TorchBackend
 from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
@@ -48,7 +48,7 @@ def test_hnn_builds_and_trains_through_the_shared_trainer():
         max_epochs=2,
         use_lbfgs_phase=False,
     )
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
     model = build_hnn(backend, layer_sizes=(2, 8, 1))
     states_np = np.array([
         [-1.0, 0.5], [-0.5, -0.25], [0.0, 0.0], [0.25, 0.75], [1.0, -0.5],
@@ -101,7 +101,7 @@ def test_lnn_builds_and_trains_through_the_shared_trainer():
         pde_name="lagrangian", domain=domain, model_arch="lnn",
         backend_name="torch", max_epochs=1, use_lbfgs_phase=False,
     )
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
     model = build_lnn(backend, layer_sizes=config.model.layer_sizes)
     states = backend.tensor(np.array([
         [-0.5, 0.2], [-0.2, -0.4], [0.3, 0.7], [0.8, -0.1],
@@ -128,7 +128,7 @@ def test_mechanics_auto_optimizer_requires_matching_explicit_architecture(pde_na
     spec = ProblemSpec(pde_name=pde_name, domain=domain, model_arch=model_arch)
 
     with pytest.raises(ValueError, match="explicitly"):
-        AutoOptimizer(backend, verbose=False).analyse(spec)
+        AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
 
 
 def test_hnn_jax_training_initializes_from_supervised_states():
@@ -141,7 +141,7 @@ def test_hnn_jax_training_initializes_from_supervised_states():
         pde_name="hamiltonian", domain=domain, model_arch="hnn",
         backend_name="jax", max_epochs=1, use_lbfgs_phase=False,
     )
-    config = AutoOptimizer(jax_backend, verbose=False).analyse(spec)
+    config = AutoOptimizer(jax_backend, verbose=False, hardware="auto").analyse(spec)
     model = build_hnn(jax_backend, dim=1, hidden_sizes=(4,))
     states_np = np.array([[-0.8, 0.1], [-0.2, 0.7], [0.3, -0.4], [0.9, 0.2]], dtype=np.float32)
     values_np = np.stack([states_np[:, 1], -states_np[:, 0]], axis=-1)
@@ -161,7 +161,7 @@ def test_hnn_jax_training_initializes_from_supervised_states():
 
 def test_hnn_trainer_rejects_malformed_phase_space_data():
     domain = DomainSpec(spatial_dims=2, bounds=[(-1.0, 1.0), (-1.0, 1.0)])
-    config = AutoOptimizer(backend, verbose=False).analyse(ProblemSpec(
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(ProblemSpec(
         pde_name="hamiltonian", domain=domain, model_arch="hnn", max_epochs=1,
     ))
     model = build_hnn(backend, dim=1, hidden_sizes=(4,))
@@ -182,7 +182,7 @@ def test_hnn_trainer_rejects_malformed_phase_space_data():
 )
 def test_auto_optimizer_rejects_invalid_mechanics_phase_spaces(pde_name, domain, model_arch, message):
     with pytest.raises(ValueError, match=message):
-        AutoOptimizer(backend, verbose=False).analyse(ProblemSpec(
+        AutoOptimizer(backend, verbose=False, hardware="auto").analyse(ProblemSpec(
             pde_name=pde_name, domain=domain, model_arch=model_arch,
         ))
 

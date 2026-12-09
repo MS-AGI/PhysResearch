@@ -6,7 +6,7 @@ build_fno, and the complex-tensor helper functions. TorchBackend only.
 """
 import numpy as np
 import pytest
-import torch
+torch = pytest.importorskip("torch", reason="PyTorch is required for FNO tests")
 
 from physai.backends.torch_backend import TorchBackend
 from physai.models.fno import (

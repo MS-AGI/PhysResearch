@@ -11,6 +11,14 @@ _BACKENDS = [
 ]
 
 
+def _make_backend(module_name, backend_name):
+    module = pytest.importorskip(f"physai.backends.{module_name}")
+    try:
+        return getattr(module, backend_name)()
+    except ImportError as exc:
+        pytest.skip(f"{backend_name} is unavailable: {exc}")
+
+
 @pytest.mark.parametrize(
     ("module_name", "backend_name"),
     _BACKENDS,
@@ -18,8 +26,7 @@ _BACKENDS = [
 def test_reverse_and_forward_grad_modes_match_for_scalar_functions(
     module_name, backend_name
 ):
-    module = pytest.importorskip(f"physai.backends.{module_name}")
-    backend = getattr(module, backend_name)()
+    backend = _make_backend(module_name, backend_name)
     point = backend.tensor([1.25, -0.5])
 
     def field(x):
@@ -42,8 +49,7 @@ def test_reverse_and_forward_grad_modes_match_for_scalar_functions(
 def test_reverse_grad_of_vector_outputs_uses_all_ones_cotangent(
     module_name, backend_name
 ):
-    module = pytest.importorskip(f"physai.backends.{module_name}")
-    backend = getattr(module, backend_name)()
+    backend = _make_backend(module_name, backend_name)
     point = backend.tensor([1.25, -0.5])
 
     def field(x):
@@ -65,8 +71,7 @@ def test_reverse_grad_of_vector_outputs_uses_all_ones_cotangent(
 def test_forward_mode_returns_jacobian_for_vector_outputs(
     module_name, backend_name
 ):
-    module = pytest.importorskip(f"physai.backends.{module_name}")
-    backend = getattr(module, backend_name)()
+    backend = _make_backend(module_name, backend_name)
     point = backend.tensor([1.25, -0.5])
 
     def field(x):
@@ -88,8 +93,7 @@ def test_forward_mode_returns_jacobian_for_vector_outputs(
 def test_taylor_grad_mode_returns_second_directional_derivatives(
     module_name, backend_name
 ):
-    module = pytest.importorskip(f"physai.backends.{module_name}")
-    backend = getattr(module, backend_name)()
+    backend = _make_backend(module_name, backend_name)
     point = backend.tensor([1.25, -0.5])
 
     def field(x):
@@ -107,8 +111,7 @@ def test_taylor_grad_mode_returns_second_directional_derivatives(
 def test_reverse_and_forward_modes_match_for_batched_scalar_functions(
     module_name, backend_name
 ):
-    module = pytest.importorskip(f"physai.backends.{module_name}")
-    backend = getattr(module, backend_name)()
+    backend = _make_backend(module_name, backend_name)
     points = backend.tensor([[1.25, -0.5], [-2.0, 1.0], [0.5, 2.0]])
 
     def field(x):
@@ -130,8 +133,7 @@ def test_reverse_and_forward_modes_match_for_batched_scalar_functions(
 def test_taylor_mode_returns_batched_hessian_diagonal(
     module_name, backend_name
 ):
-    module = pytest.importorskip(f"physai.backends.{module_name}")
-    backend = getattr(module, backend_name)()
+    backend = _make_backend(module_name, backend_name)
     points = backend.tensor([[1.25, -0.5], [-2.0, 1.0], [0.5, 2.0]])
 
     def field(x):
@@ -152,8 +154,7 @@ def test_taylor_mode_returns_batched_hessian_diagonal(
 def test_heat_residual_matches_between_reverse_and_forward(
     module_name, backend_name
 ):
-    module = pytest.importorskip(f"physai.backends.{module_name}")
-    backend = getattr(module, backend_name)()
+    backend = _make_backend(module_name, backend_name)
     points = backend.tensor([[0.2, 0.1], [-0.5, 0.7], [1.0, -0.3]])
     model = lambda x: (x[..., 0] + x[..., 1])[..., None]
     source = lambda x: backend.ones(x.shape[:-1])
@@ -175,8 +176,7 @@ def test_heat_residual_matches_between_reverse_and_forward(
 @pytest.mark.filterwarnings("ignore::DeprecationWarning:gast.astn")
 def test_tensorflow_modes_support_dynamic_batch_shapes(mode):
     tf = pytest.importorskip("tensorflow")
-    module = pytest.importorskip("physai.backends.tensorflow_backend")
-    backend = module.TensorFlowBackend()
+    backend = _make_backend("tensorflow_backend", "TensorFlowBackend")
 
     @tf.function(input_signature=[tf.TensorSpec([None, 2], dtype=tf.float32)])
     def differentiate(points):

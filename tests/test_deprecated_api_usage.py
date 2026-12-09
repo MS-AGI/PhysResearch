@@ -4,7 +4,6 @@ import ast
 import inspect
 
 import pytest
-import torch
 
 from deprecated_api_finder import (
     SOURCE_ROOT,
@@ -47,6 +46,7 @@ def test_deprecation_reason_ignores_deprecated_argument_notes():
 
 
 def test_torch_deprecated_alias_registry_is_consulted():
+    torch = pytest.importorskip("torch", reason="PyTorch-specific check")
     deprecated_attrs = vars(torch).get("_deprecated_attrs", {})
     if not deprecated_attrs:
         pytest.skip("This PyTorch version exposes no deprecated top-level aliases.")
@@ -83,6 +83,7 @@ def test_matplotlib_cm_get_cmap_deprecation_is_detected_through_pyplot_alias():
 
 
 def test_torch_api_deprecation_docstrings_are_detected():
+    pytest.importorskip("torch", reason="PyTorch-specific check")
     import torch.cuda.amp as amp
 
     api = inspect.getattr_static(amp, "GradScaler", None)

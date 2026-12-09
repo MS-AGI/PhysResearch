@@ -36,7 +36,10 @@ def _backend(name):
         if backend_name == name
     )
     module = pytest.importorskip(f"physai.backends.{module_name}")
-    return getattr(module, class_name)()
+    try:
+        return getattr(module, class_name)()
+    except ImportError as exc:
+        pytest.skip(f"{name} backend is unavailable: {exc}")
 
 
 @pytest.fixture(params=_BACKENDS, ids=[item[0] for item in _BACKENDS])
@@ -62,7 +65,7 @@ def _spec(backend, **kw):
 
 
 def _trainer(backend, **kw):
-    config = AutoOptimizer(backend, verbose=False).analyse(_spec(backend, **kw))
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(_spec(backend, **kw))
     model = PINN(
         backend,
         layer_sizes=config.model.layer_sizes,
@@ -87,33 +90,33 @@ def _trainer(backend, **kw):
 
 class TestAutoOptimizerSelection:
     def test_auto_picks_grad_norm_for_pinn(self, backend):
-        training = AutoOptimizer(backend, verbose=False).analyse(_spec(backend)).training
+        training = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(_spec(backend)).training
         assert training.loss_strategy == "grad_norm"
         assert training.grad_norm_target == "pde"
         assert training.grad_norm_ema == pytest.approx(0.9)
         assert training.loss_reweight_every == 10
 
     def test_reweight_cadence_scales_and_caps(self, backend):
-        training = AutoOptimizer(backend, verbose=False).analyse(
+        training = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(
             _spec(backend, max_epochs=200_000)
         ).training
         assert training.loss_reweight_every == 1000
 
     def test_explicit_fixed_is_honoured(self, backend):
-        training = AutoOptimizer(backend, verbose=False).analyse(
+        training = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(
             _spec(backend, loss_strategy="fixed")
         ).training
         assert training.loss_strategy == "fixed"
         assert training.grad_norm_ema == 0.0
 
     def test_non_pinn_arch_stays_fixed(self, backend):
-        training = AutoOptimizer(backend, verbose=False).analyse(
+        training = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(
             _spec(backend, model_arch="fno")
         ).training
         assert training.loss_strategy == "fixed"
 
     def test_hand_built_training_config_defaults_to_fixed(self, backend):
-        training = AutoOptimizer(backend, verbose=False).analyse(_spec(backend)).training
+        training = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(_spec(backend)).training
         fields = {field.name: field for field in dataclasses.fields(type(training))}
         for name in (
             "loss_strategy",
@@ -131,7 +134,7 @@ class TestAutoOptimizerSelection:
     def test_value_based_strategies_are_downgraded_on_jax(self):
         jax_backend = _backend("jax")
         with pytest.warns(UserWarning, match="traced"):
-            training = AutoOptimizer(jax_backend, verbose=False).analyse(
+            training = AutoOptimizer(jax_backend, verbose=False, hardware="auto").analyse(
                 _spec(jax_backend, loss_strategy="relobralo")
             ).training
         assert training.loss_strategy == "fixed"

@@ -13,7 +13,7 @@ import tempfile
 
 import numpy as np
 import pytest
-import torch
+torch = pytest.importorskip("torch", reason="PyTorch is required for PINN tests")
 
 from physai.backends.torch_backend import TorchBackend
 from physai.models.pinn import (

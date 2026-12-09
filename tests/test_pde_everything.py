@@ -91,35 +91,6 @@ if sys.platform == "win32":
         except (AttributeError, ValueError):
             pass
 
-# ---------------------------------------------------------------------------
-# Force CPU-only execution, before physai (and therefore torch / jax /
-# tensorflow / paddle) is imported anywhere below.
-#
-# This is the actual root cause of the mass BrokenProcessPool cascade
-# seen in practice: this file runs up to _HARD_GEOMETRY_WORKERS worker
-# processes concurrently, each independently constructing its own torch
-# and tensorflow backend instances. If those default to GPU, every one
-# of those processes tries to claim GPU memory from the same physical
-# card at the same time -- and unlike CPU/RAM contention, which just
-# slows things down, GPU VRAM exhaustion raises a hard error
-# (torch.AcceleratorError / tensorflow ResourceExhaustedError) that
-# kills the worker process outright. ProcessPoolExecutor treats ANY
-# worker dying as fatal for the WHOLE pool, so one OOM'd worker turns
-# into BrokenProcessPool for every other job already submitted --
-# including PDEs on backends and processes that had nothing to do with
-# the one that actually ran out of memory.
-#
-# These are small PINN models trained for a handful of epochs purely as
-# a correctness/smoke check, not a performance benchmark -- there is no
-# real benefit to GPU here, and forcing CPU removes this entire class of
-# failure. `os.environ.setdefault` is used (not a hard overwrite) so
-# that if you've deliberately set these yourself before invoking pytest,
-# your choice is respected instead of silently overridden.
-# ---------------------------------------------------------------------------
-
-os.environ.setdefault("CUDA_VISIBLE_DEVICES", "-1")       # torch, and most CUDA-based libs
-os.environ.setdefault("JAX_PLATFORM_NAME", "cpu")        # jax
-os.environ.setdefault("TF_FORCE_GPU_ALLOW_GROWTH", "true")  # extra safety net for tensorflow
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")        # quiet tensorflow's own startup logging
 
 import numpy as np
@@ -131,37 +102,6 @@ from physai.core.pde_residual import HeatResidual, PDE_REGISTRY, build_residual
 from physai.geometry import BoundaryConditionSet, box, everywhere, face_region
 from physai.models.pinn import PINN, build_pinn
 from physai.trainer import Trainer
-
-# ---------------------------------------------------------------------------
-# Fail loud and immediately, not 25+ minutes and 50+ tests into a
-# cascading OOM run, if CUDA ended up visible anyway -- e.g. because some
-# other, earlier-collected test module (or a root-level conftest.py added
-# later) imported torch before the CPU-forcing block in this directory's
-# conftest.py got a chance to run. Once torch's CUDA driver has
-# initialized against a set of visible devices, no later env var change
-# can undo that in this process, so there is nothing to "retry" here --
-# only to report clearly, once, at collection time, instead of as 50+
-# unrelated-looking `torch.AcceleratorError: out of memory` failures.
-# Set PHYSAI_ALLOW_GPU_TESTS=1 to intentionally run this suite on GPU.
-# ---------------------------------------------------------------------------
-if not os.environ.get("PHYSAI_ALLOW_GPU_TESTS"):
-    try:
-        import torch as _torch_gpu_check
-        if _torch_gpu_check.cuda.is_available():
-            raise RuntimeError(
-                "CUDA is visible to torch even though this test module tries to "
-                "force CPU-only (CUDA_VISIBLE_DEVICES=''). That means some other "
-                "code -- most likely a different test module collected before "
-                "this one -- imported torch first and initialized its CUDA "
-                "driver before the env var could take effect; setting it "
-                "afterward can't un-initialize CUDA in this process. Run this "
-                "file in isolation (pytest tests/test_pde_everything.py) to "
-                "confirm, or set PHYSAI_ALLOW_GPU_TESTS=1 if running on GPU is "
-                "actually what you want."
-            )
-        del _torch_gpu_check
-    except ImportError:
-        pass
 
 # ---------------------------------------------------------------------------
 # 0. Backend discovery
@@ -244,10 +184,11 @@ def _discover_backends() -> dict:
 AVAILABLE_BACKENDS = _discover_backends()
 BACKEND_NAMES = sorted(AVAILABLE_BACKENDS)
 
-assert BACKEND_NAMES, (
-    "No PhysAI backends are importable in this environment -- at least one "
-    "of torch/jax/tensorflow/paddle must be installed to run this suite."
-)
+if not BACKEND_NAMES:
+    pytest.skip(
+        "No PhysAI backend (torch/jax/tensorflow/paddle) is installed",
+        allow_module_level=True,
+    )
 
 # Stack this alongside any other @pytest.mark.parametrize to run a test
 # against every installed backend.
@@ -440,7 +381,7 @@ def build_and_train(
         max_epochs=epochs,
         use_lbfgs_phase=False,
     )
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
  
     n_in = config.model.layer_sizes[0]
     n_output = config.model.layer_sizes[-1]
@@ -534,7 +475,7 @@ def test_tier_a_covers_every_backend():
 def test_tier_a_covers_the_entire_registry():
     _assert_registry_covered()
 
-'''
+
 # ---------------------------------------------------------------------------
 # 4b. Tier B, mechanical form -- hard geometry/BC/IC applied to *every* PDE
 #
@@ -642,29 +583,30 @@ import threading
 # spinning up a thread. That cost is paid once per worker process (the
 # pool is built once and reused for every job), not once per PDE.
 #
-# WHY max_workers IS CAPPED, AND HOW THE CAP IS PICKED:
-# Even with GPU use forced off (see the CUDA_VISIBLE_DEVICES /
-# JAX_PLATFORM_NAME block near the top of this file -- that's what
-# actually fixes GPU-VRAM-exhaustion crashes), each worker process still
-# separately imports torch + jax + tensorflow + paddle into its own
-# memory space, which is genuinely heavy (multiple hundred MB to low
-# GB per process just from the import, before any training happens).
-# 8 concurrent workers was observed to push a real 32 GB-RAM machine
-# into plain system-RAM exhaustion (a bare MemoryError on one PDE,
-# independent of any GPU issue) -- so this stays capped, not equal to
-# every logical thread the OS reports.
-#
-# The cap itself prefers `os.process_cpu_count()` (Python 3.13+; falls
-# back to `os.cpu_count()` on older versions) over raw hyperthread
-# count: torch/tensorflow/jax each spin up their own MKL/OpenMP intraop
-# thread pool per process, which already competes for physical core
-# throughput, so sizing worker *processes* off logical/hyperthreaded
-# core count tends to oversubscribe rather than help. 6 is a reasonable
-# default for a 6-physical-core machine with 32 GB of RAM; on a smaller
-# or more memory-constrained machine this will naturally scale down.
+# A hardware-aware plan fits each worker's batch to the available device
+# memory. Keep accelerator-backed runs serial because each worker would
+# otherwise see the same free VRAM and independently budget against it.
+# CPU-only runs can use a modest process pool; native frameworks also
+# create their own thread pools, so more workers can oversubscribe cores.
 # ---------------------------------------------------------------------------
 
-_HARD_GEOMETRY_WORKERS = min(6, getattr(os, "process_cpu_count", os.cpu_count)() or 4)
+def _backend_uses_accelerator(backend):
+    try:
+        device = str(backend.default_device()).lower()
+    except Exception:
+        # If the backend cannot report its device, avoid concurrent
+        # processes that might all allocate against one accelerator.
+        return True
+    return any(kind in device for kind in ("cuda", "gpu", "mps", "tpu"))
+
+
+_HAS_ACCELERATOR_BACKEND = any(
+    _backend_uses_accelerator(backend) for backend in AVAILABLE_BACKENDS.values()
+)
+_HARD_GEOMETRY_WORKERS = (
+    1 if _HAS_ACCELERATOR_BACKEND
+    else min(6, getattr(os, "process_cpu_count", os.cpu_count)() or 4)
+)
 
 
 def _run_one_hard_geometry_in_process(pde_name, backend_name):
@@ -1216,7 +1158,7 @@ def _inverse_heat_trainer(
         use_lbfgs_phase=lbfgs,
         target_loss=-1.0,
     )
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
     if grad_clip is not None:
         config = dataclasses.replace(
             config,
@@ -1447,4 +1389,4 @@ def test_inverse_deep_ritz_checkpoint_contains_coefficient(backend_name, tmp_pat
     trainer.save_checkpoint(path)
     with np.load(path) as archive:
         assert "coef::k" in archive.files
-'''
+

@@ -16,6 +16,17 @@ from physai.solvers.auto_solver import (
 )
 
 
+@pytest.fixture(
+    params=("torch", "jax", "tensorflow", "paddle"),
+    ids=("torch", "jax", "tensorflow", "paddle"),
+)
+def backend(request):
+    try:
+        return get_backend(request.param)
+    except ImportError as exc:
+        pytest.skip(f"{request.param} backend is unavailable: {exc}")
+
+
 def test_optimizer_selects_budget_and_validates_inputs():
     geometry = box([(0.0, 2.0), (-1.0, 1.0)])
     config = AutoSolverOptimizer().analyse(
@@ -39,13 +50,13 @@ def test_optimizer_selects_budget_and_validates_inputs():
         AutoSolverOptimizer().analyse(geometry, n_output=1, time_domain=(1.0, 1.0))
 
 
-def test_point_and_target_helpers_normalize_space_time_and_broadcast():
+def test_point_and_target_helpers_normalize_space_time_and_broadcast(backend):
     rng = np.random.default_rng(8)
     points = _as_points([[0.25], [0.75]], 1, (2.0, 4.0), rng=rng)
     assert points.shape == (2, 2)
     assert np.all((points[:, 1] >= 2.0) & (points[:, 1] <= 4.0))
     assert np.array_equal(_initial_points([[0.25]], 1, (2.0, 4.0)), [[0.25, 2.0]])
-    assert np.array_equal(_target_array(np.array([[1.0, 2.0], [1.0, 2.0]]), 2, 2, get_backend("torch")), [[1, 2], [1, 2]])
+    assert np.array_equal(_target_array(np.array([[1.0, 2.0], [1.0, 2.0]]), 2, 2, backend), [[1, 2], [1, 2]])
     assert len(_deduplicate(np.array([[0.0], [0.0], [1.0]]))) == 2
 
     with pytest.raises(ValueError, match="within time_domain"):
@@ -53,11 +64,10 @@ def test_point_and_target_helpers_normalize_space_time_and_broadcast():
     with pytest.raises(ValueError, match="lie at time_domain"):
         _initial_points([[0.0, 0.5]], 1, (0.0, 1.0))
     with pytest.raises(ValueError, match="broadcast"):
-        _target_array(np.ones((3, 3)), 2, 2, get_backend("torch"))
+        _target_array(np.ones((3, 3)), 2, 2, backend)
 
 
-def test_autosolve_fits_data_and_returns_named_evaluation_values():
-    backend = get_backend("torch")
+def test_autosolve_fits_data_and_returns_named_evaluation_values(backend):
     geometry = box([(-1.0, 1.0)])
 
     class ZeroResidual:

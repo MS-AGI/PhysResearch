@@ -47,7 +47,7 @@ Run with: pytest tests/test_pde_residual.py -v
 """
 import numpy as np
 import pytest
-import torch
+torch = pytest.importorskip("torch", reason="PyTorch is required for PDE residual tests")
 
 from physai.backends.torch_backend import TorchBackend
 from physai.core.pde_residual import PDE_REGISTRY, build_residual

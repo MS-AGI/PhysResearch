@@ -9,7 +9,7 @@ unlike the other backend-agnostic models).
 """
 import numpy as np
 import pytest
-import torch
+torch = pytest.importorskip("torch", reason="PyTorch is required for spectral PINN tests")
 
 from physai.models.spectral_element import (
     TensorCPMath,

@@ -44,7 +44,7 @@ def _build_backend_trainer(backend, *, max_epochs=3, use_lbfgs_phase=False,
         max_epochs=max_epochs, use_lbfgs_phase=use_lbfgs_phase,
         target_loss=-1.0,
     )
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
     if grad_clip_norm is not None:
         config = dataclasses.replace(
             config, training=dataclasses.replace(config.training, grad_clip_norm=grad_clip_norm),

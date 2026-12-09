@@ -1,7 +1,7 @@
 """Energy and training checks for the Deep Ritz implementation."""
 import numpy as np
 import pytest
-import torch
+torch = pytest.importorskip("torch", reason="PyTorch is required for Deep Ritz tests")
 
 from physai.backends.torch_backend import TorchBackend
 from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
@@ -67,7 +67,7 @@ def test_auto_optimizer_accepts_explicit_scalar_deep_ritz_configuration():
         max_epochs=2,
     )
 
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
     model = build_deep_ritz(backend, spatial_dim=2, hidden_sizes=(8,))
 
     assert config.model.arch == "deep_ritz"
@@ -105,7 +105,7 @@ def test_auto_optimizer_sizes_structured_deep_ritz_outputs():
         field_shape=(2, 2),
     )
 
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
     model = build_deep_ritz(
         backend, 2, hidden_sizes=(8,), field_shape=config.model.field_shape,
     )
@@ -113,7 +113,7 @@ def test_auto_optimizer_sizes_structured_deep_ritz_outputs():
     assert config.model.layer_sizes[-1] == 4
     assert model.model_fn(torch.zeros((3, 2))).shape == (3, 2, 2)
 
-    spinor_config = AutoOptimizer(backend, verbose=False).analyse(ProblemSpec(
+    spinor_config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(ProblemSpec(
         pde_name="dirac",
         domain=domain,
         model_arch="deep_ritz",
@@ -177,7 +177,7 @@ def test_field_lnn_trains_with_residual_based_trainer():
         field_shape=(2,), backend_name="torch", max_epochs=1,
         use_lbfgs_phase=False,
     )
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
     model = build_field_lnn(
         backend, coordinate_dim=2, field_shape=config.model.field_shape,
         hidden_sizes=(8,),

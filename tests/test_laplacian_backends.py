@@ -4,6 +4,14 @@ import pytest
 from physai.core.pde_residual import _laplacian
 
 
+def _make_backend(module_name, backend_name):
+    module = pytest.importorskip(f"physai.backends.{module_name}")
+    try:
+        return getattr(module, backend_name)()
+    except ImportError as exc:
+        pytest.skip(f"{backend_name} is unavailable: {exc}")
+
+
 @pytest.mark.parametrize(
     ("module_name", "backend_name"),
     [
@@ -15,8 +23,7 @@ from physai.core.pde_residual import _laplacian
 )
 @pytest.mark.parametrize("mode", ["reverse", "forward", "taylor"])
 def test_laplacian_is_per_sample_hessian_trace(module_name, backend_name, mode):
-    module = pytest.importorskip(f"physai.backends.{module_name}")
-    backend = getattr(module, backend_name)()
+    backend = _make_backend(module_name, backend_name)
     points = backend.tensor([[1.0, 0.5], [2.0, -1.0], [-0.5, 3.0]])
 
     def field(x):
