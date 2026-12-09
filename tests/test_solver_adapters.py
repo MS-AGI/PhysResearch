@@ -45,7 +45,10 @@ def _run_optional_solver_subprocess(name, code, *, timeout=180, skip_marker=None
         pytest.fail(f"{name} adapter smoke test timed out after {timeout}s: {exc}")
     if result.returncode == 0 and skip_marker and skip_marker in result.stdout:
         pytest.skip(result.stdout.strip())
-    assert result.returncode == 0, result.stderr[-4000:] or result.stdout[-4000:]
+    details = "\n".join(
+        part[-4000:] for part in (result.stdout, result.stderr) if part
+    )
+    assert result.returncode == 0, details
 
 
 def test_registered_solver_dispatch_and_equation_alias():
@@ -188,6 +191,7 @@ def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
         dx = ufl.dx(domain=domain)
         bilinear = ufl.inner(ufl.grad(trial), ufl.grad(test)) * dx + trial * test * dx
         linear = fem.Constant(domain, 1.0) * test * dx
+        print("FENICSX_LINEAR_SOLVE_BEGIN", flush=True)
         linear_solution = Solver.solve(
             method="fenicsx_linear",
             bilinear_form=bilinear,
@@ -195,6 +199,7 @@ def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
             petsc_options_prefix="physai_test_linear_",
         )
         assert np.isfinite(linear_solution.x.array).all()
+        print("FENICSX_LINEAR_SOLVE_PASSED", flush=True)
 
         solution = fem.Function(space)
         solution.x.array[:] = 0.25
@@ -203,6 +208,7 @@ def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
             + solution * test * dx
             - test * dx
         )
+        print("FENICSX_NONLINEAR_SOLVE_BEGIN", flush=True)
         nonlinear_solution = Solver.solve(
             method="fenicsx",
             residual_form=residual_form,
@@ -210,6 +216,7 @@ def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
             petsc_options_prefix="physai_test_nonlinear_",
         )
         assert np.isfinite(nonlinear_solution.x.array).all()
+        print("FENICSX_NONLINEAR_SOLVE_PASSED", flush=True)
     """)
     _run_optional_solver_subprocess("FEniCSx", code, timeout=300)
 
