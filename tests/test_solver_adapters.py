@@ -1,6 +1,11 @@
 """Tests for solver dispatch, normalization, comparison, and real optional adapters."""
 
 import importlib.util
+import os
+from pathlib import Path
+import subprocess
+import sys
+import textwrap
 
 import numpy as np
 import pytest
@@ -139,40 +144,67 @@ def test_classic_fenics_adapter_solves_a_real_variational_problem():
 
 
 def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
-    dolfinx = pytest.importorskip("dolfinx")
-    mpi4py = pytest.importorskip("mpi4py")
-    ufl = pytest.importorskip("ufl")
-    from dolfinx import fem, mesh as dmesh
+    for module in ("dolfinx", "mpi4py", "ufl"):
+        if importlib.util.find_spec(module) is None:
+            pytest.skip(f"{module} is not installed")
 
-    domain = dmesh.create_unit_interval(mpi4py.MPI.COMM_SELF, 4)
-    space = fem.functionspace(domain, ("Lagrange", 1))
-    trial = ufl.TrialFunction(space)
-    test = ufl.TestFunction(space)
-    dx = ufl.dx(domain=domain)
-    bilinear = ufl.inner(ufl.grad(trial), ufl.grad(test)) * dx + trial * test * dx
-    linear = fem.Constant(domain, 1.0) * test * dx
-    linear_solution = Solver.solve(
-        method="fenicsx_linear",
-        bilinear_form=bilinear,
-        linear_form=linear,
-        petsc_options_prefix="physai_test_linear_",
-    )
-    assert np.isfinite(linear_solution.x.array).all()
+    # DOLFINx/PETSc/MPI include native libraries that can abort the pytest
+    # process (without a Python traceback) when their MPI launcher differs
+    # from the parent environment. Keep this optional smoke test isolated so
+    # such failures become an ordinary assertion with child stderr attached.
+    code = textwrap.dedent("""
+        import numpy as np
+        from mpi4py import MPI
+        from dolfinx import fem, mesh as dmesh
+        import ufl
+        from physai.solvers.solver import Solver
 
-    solution = fem.Function(space)
-    solution.x.array[:] = 0.25
-    residual_form = (
-        ufl.inner(ufl.grad(solution), ufl.grad(test)) * dx
-        + solution * test * dx
-        - test * dx
+        domain = dmesh.create_unit_interval(MPI.COMM_SELF, 4)
+        space = fem.functionspace(domain, ("Lagrange", 1))
+        trial = ufl.TrialFunction(space)
+        test = ufl.TestFunction(space)
+        dx = ufl.dx(domain=domain)
+        bilinear = ufl.inner(ufl.grad(trial), ufl.grad(test)) * dx + trial * test * dx
+        linear = fem.Constant(domain, 1.0) * test * dx
+        linear_solution = Solver.solve(
+            method="fenicsx_linear",
+            bilinear_form=bilinear,
+            linear_form=linear,
+            petsc_options_prefix="physai_test_linear_",
+        )
+        assert np.isfinite(linear_solution.x.array).all()
+
+        solution = fem.Function(space)
+        solution.x.array[:] = 0.25
+        residual_form = (
+            ufl.inner(ufl.grad(solution), ufl.grad(test)) * dx
+            + solution * test * dx
+            - test * dx
+        )
+        nonlinear_solution = Solver.solve(
+            method="fenicsx",
+            residual_form=residual_form,
+            solution=solution,
+            petsc_options_prefix="physai_test_nonlinear_",
+        )
+        assert np.isfinite(nonlinear_solution.x.array).all()
+    """)
+    child_env = os.environ.copy()
+    src_dir = str(Path(__file__).resolve().parents[1] / "src")
+    child_env["PYTHONPATH"] = os.pathsep.join(
+        part for part in (src_dir, child_env.get("PYTHONPATH", "")) if part
     )
-    nonlinear_solution = Solver.solve(
-        method="fenicsx",
-        residual_form=residual_form,
-        solution=solution,
-        petsc_options_prefix="physai_test_nonlinear_",
-    )
-    assert np.isfinite(nonlinear_solution.x.array).all()
+    for key in tuple(child_env):
+        if key.startswith(("PMI_", "PMIX_", "OMPI_")):
+            child_env.pop(key)
+    try:
+        result = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True,
+            timeout=300, env=child_env,
+        )
+    except subprocess.TimeoutExpired as exc:
+        pytest.fail(f"FEniCSx adapter smoke test timed out after 300s: {exc}")
+    assert result.returncode == 0, result.stderr[-4000:] or result.stdout[-4000:]
 
 
 def test_meep_adapter_builds_and_runs_a_real_simulation():
