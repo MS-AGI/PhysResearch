@@ -179,13 +179,20 @@ def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
     # such failures become an ordinary assertion with child stderr attached.
     code = textwrap.dedent("""
         import numpy as np
+        # Match pytest's import order: importing physai loads its optional
+        # Dedalus adapter, so do that before initializing MPI/PETSc through
+        # DOLFINx. Reversing this order can load incompatible MPI runtimes
+        # in one process and segfault before the adapter is called.
+        from physai.solvers.solver import Solver
         from mpi4py import MPI
         from dolfinx import fem, mesh as dmesh
         import ufl
-        from physai.solvers.solver import Solver
+        print("FENICSX_IMPORTS_PASSED", flush=True)
 
         domain = dmesh.create_unit_interval(MPI.COMM_SELF, 4)
+        print("FENICSX_MESH_PASSED", flush=True)
         space = fem.functionspace(domain, ("Lagrange", 1))
+        print("FENICSX_FUNCTIONSPACE_PASSED", flush=True)
         trial = ufl.TrialFunction(space)
         test = ufl.TestFunction(space)
         dx = ufl.dx(domain=domain)
