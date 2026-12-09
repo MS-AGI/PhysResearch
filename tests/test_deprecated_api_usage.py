@@ -16,15 +16,20 @@ from deprecated_api_finder import (
 )
 
 
-def test_library_does_not_reference_deprecated_dependency_apis():
-    findings = []
-    for source_path in sorted(SOURCE_ROOT.rglob("*.py")):
-        for lineno, reference, reason in find_deprecated_references(source_path):
-            findings.append(
-                f"{source_path.relative_to(SOURCE_ROOT.parent)}:{lineno}: "
-                f"{reference} ({reason})"
-            )
+_SOURCE_FILES = tuple(sorted(SOURCE_ROOT.rglob("*.py")))
 
+
+@pytest.mark.parametrize(
+    "source_path",
+    _SOURCE_FILES,
+    ids=[str(path.relative_to(SOURCE_ROOT.parent)) for path in _SOURCE_FILES],
+)
+def test_library_does_not_reference_deprecated_dependency_apis(source_path):
+    findings = [
+        f"{source_path.relative_to(SOURCE_ROOT.parent)}:{lineno}: "
+        f"{reference} ({reason})"
+        for lineno, reference, reason in find_deprecated_references(source_path)
+    ]
     assert not findings, (
         "PhysAI source references deprecated dependency APIs:\n"
         + "\n".join(findings)
