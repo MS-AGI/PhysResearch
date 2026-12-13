@@ -3,6 +3,8 @@
 Run from the repository root with:
     python examples/lagrangian_dynamics.py
 """
+from dataclasses import replace
+
 import numpy as np
 
 from physai.backends.torch_backend import TorchBackend
@@ -23,7 +25,16 @@ def main() -> None:
         use_lbfgs_phase=False,
     )
     config = AutoOptimizer(backend, verbose=False).analyse(spec)
-    model = build_lnn(backend, layer_sizes=config.model.layer_sizes)
+    # The auto-selected 5x128 network is far too large for a 1-DOF oscillator, and its
+    # velocity Hessian (the "mass") can pass near zero, which blows up the acceleration
+    # solve. Use a small tanh network, a stable learning rate and gradient clipping.
+    layer_sizes = (2, 64, 64, 64, 1)
+    config = replace(
+        config,
+        model=replace(config.model, layer_sizes=layer_sizes, activation="tanh", use_residual=False),
+        training=replace(config.training, learning_rate=1e-3, grad_clip_norm=1.0, rar_enabled=False),
+    )
+    model = build_lnn(backend, layer_sizes=layer_sizes, activation="tanh")
 
     rng = np.random.default_rng(17)
     states = rng.uniform(-1.5, 1.5, size=(2048, 2)).astype(np.float32)

@@ -1,4 +1,4 @@
-"""Register the two Maxwell tensor laws from scalar components.
+r"""Register the two Maxwell tensor laws from scalar components.
 
 The LaTeX PDE parser handles scalar equations, so the covariant equations
 \partial_mu F^{mu nu} = mu_0 J^nu and \partial_mu F_tilde^{mu nu} = 0
@@ -14,7 +14,8 @@ import numpy as np
 
 from physai.backends import get_backend
 from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.core.pde_residual import build_residual, register_latex_pde
+from physai.core.latex_pde import register_latex_pde
+from physai.core.pde_residual import build_residual
 from physai.geometry import BoundaryConditionSet, box, face_region
 from physai.models.pinn import build_pinn
 from physai.trainer import Trainer
