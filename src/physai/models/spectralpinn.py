@@ -76,6 +76,8 @@ class USENOPINNTrainer:
                 return losses[0], losses[1:]
             (total, breakdown), grads = jax.value_and_grad(loss_with_aux, has_aux=True)(params)
             losses = (total, *breakdown)
+            # Same global-norm clipping as the Torch path below.
+            grads, _ = optax.clip_by_global_norm(0.5).update(grads, optax.EmptyState())
             updates, self._jax_opt_state = self.optimizer.update(grads, self._jax_opt_state, params)
             self._jax_params = optax.apply_updates(params, updates)
             self.model.set_jax_params(self._jax_params)

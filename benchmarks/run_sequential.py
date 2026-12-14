@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -42,6 +43,19 @@ WORKLOADS = (
 
 def _timestamp() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _environment() -> dict[str, Any]:
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False
+    ).stdout.strip()
+    return {
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "processor": platform.processor(),
+        "cpu_count": os.cpu_count(),
+        "git_commit": commit or None,
+    }
 
 
 def _write_json(path: Path, value: dict[str, Any]) -> None:
@@ -99,6 +113,7 @@ def main() -> int:
     report: dict[str, Any] = {
         "status": "installing",
         "started_at": _timestamp(),
+        "environment": _environment(),
         "dependency_install": {"status": "running", "log": "install.log"},
         "workloads": [
             {"id": workload_id, "name": name, "status": "pending"}

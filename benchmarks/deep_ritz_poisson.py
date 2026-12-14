@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import time
 
 import numpy as np
@@ -10,12 +11,12 @@ import torch
 from physai.backends.torch_backend import TorchBackend
 from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
 from physai.models import DeepRitz, DeepRitzTrainer, poisson_energy_density
+from physai.models.pinn import DirichletConstraint
 
 
-def run(steps: int) -> tuple[float, float, float]:
+def run(steps: int, seed: int = 27) -> tuple[float, float, float]:
     backend = TorchBackend()
-    rng = np.random.default_rng(27)
-    torch.manual_seed(27)
+    torch.manual_seed(seed)
     domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
     spec = ProblemSpec(
         pde_name="poisson",
@@ -26,29 +27,24 @@ def run(steps: int) -> tuple[float, float, float]:
         target_loss=-1.0,
         use_lbfgs_phase=False,
     )
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
+    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
     model = DeepRitz(
         backend,
         config.model.layer_sizes,
         activation=config.model.activation,
         use_residual=config.model.use_residual,
+        # u = x(1-x)y(1-y) N(x,y): zero Dirichlet data holds exactly, no penalty.
+        constraint=DirichletConstraint(
+            distance_fn=lambda p: p[..., 0] * (1.0 - p[..., 0]) * p[..., 1] * (1.0 - p[..., 1]),
+            boundary_fn=lambda p: torch.zeros_like(p[..., :1]),
+        ),
     )
 
-    interior = rng.uniform(0.0, 1.0, size=(2048, 2)).astype(np.float32)
-    edge_count = 128
-    edge_t = rng.uniform(0.0, 1.0, size=(edge_count, 1))
-    zeros = np.zeros_like(edge_t)
-    ones = np.ones_like(edge_t)
-    boundary = np.concatenate(
-        (
-            np.concatenate((zeros, edge_t), axis=1),
-            np.concatenate((ones, edge_t), axis=1),
-            np.concatenate((edge_t, zeros), axis=1),
-            np.concatenate((edge_t, ones), axis=1),
-        ),
-        axis=0,
-    ).astype(np.float32)
-    boundary_values = np.zeros((len(boundary), 1), dtype=np.float32)
+    # Midpoint grid (deterministic quadrature), at least 128 x 128.
+    n_side = max(128, math.isqrt(config.training.n_collocation) + 1)
+    mid = (np.arange(n_side) + 0.5) / n_side
+    gx, gy = np.meshgrid(mid, mid, indexing="ij")
+    interior = np.stack((gx.ravel(), gy.ravel()), axis=-1).astype(np.float32)
 
     def source(points: torch.Tensor) -> torch.Tensor:
         x, y = points[:, 0], points[:, 1]
@@ -59,11 +55,8 @@ def run(steps: int) -> tuple[float, float, float]:
         poisson_energy_density(backend, source),
         interior,
         domain_volume=1.0,
-        boundary_points=boundary,
-        boundary_values=boundary_values,
-        boundary_weight=100.0,
-        batch_size=len(interior),
-        lr=1e-3,
+        batch_size=config.training.batch_size,
+        lr=config.training.learning_rate,
         log_every=steps + 1,
         seed=31,
     )
@@ -88,15 +81,18 @@ def run(steps: int) -> tuple[float, float, float]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steps", type=int, default=3500)
+    parser.add_argument("--seed", type=int, default=27)
     args = parser.parse_args()
     if args.steps <= 0:
         parser.error("--steps must be positive")
 
-    elapsed, final_energy, relative_l2 = run(args.steps)
+    elapsed, final_energy, relative_l2 = run(args.steps, args.seed)
+    if args.steps >= 3500 and relative_l2 > 0.05:
+        raise RuntimeError(f"Deep Ritz relative L2 error {relative_l2:.3g} exceeds 0.05.")
     print(
         f"backend=torch workload=deep-ritz-poisson steps={args.steps} "
         f"seconds={elapsed:.3f} steps_per_second={args.steps / elapsed:.2f} "
-        f"final_energy={final_energy:.6g} relative_l2={relative_l2:.6g}"
+        f"final_energy={final_energy:.6g} exact_energy={-np.pi**2 / 4:.6g} seed={args.seed} relative_l2={relative_l2:.6g}"
     )
 
 
