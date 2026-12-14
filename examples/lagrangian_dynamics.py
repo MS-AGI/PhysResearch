@@ -2,46 +2,52 @@
 
 Run from the repository root with:
     python examples/lagrangian_dynamics.py
-"""
-from dataclasses import replace
 
+Network size, learning rate, schedule, precision and training budget come from the
+hardware-aware AutoOptimizer plan (examples/_common.py).
+"""
 import numpy as np
 
-from physai.backends.torch_backend import TorchBackend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.models import build_lnn
+from _common import MAX_EPOCHS, TARGET_LOSS, auto_setup, rel_l2, report_result
+from physai.core.auto_optimizer import DomainSpec, ProblemSpec
+from physai.models import LNN
 from physai.trainer import Trainer
 
 
+class KineticPriorLNN(LNN):
+    """L(q, qdot) = 1/2 |qdot|^2 + N(q, qdot).
+
+    The kinetic term is a standard modelling assumption (mass-normalised coordinates). It makes the
+    velocity Hessian ("mass") start near the identity, so the Euler-Lagrange solve for the
+    acceleration is well conditioned from the first step; a plain MLP Lagrangian starts with a
+    near-singular mass and the acceleration blows up. The network N only has to learn the
+    potential, here -1/2 q^2.
+    """
+
+    def forward(self, x):
+        d = self.dim
+        return super().forward(x) + 0.5 * (x[:, d:2 * d] ** 2).sum(dim=-1, keepdim=True)
+
+
 def main() -> None:
-    backend = TorchBackend()
     domain = DomainSpec(spatial_dims=2, bounds=[(-2.0, 2.0), (-2.0, 2.0)])
     spec = ProblemSpec(
-        pde_name="lagrangian",
-        domain=domain,
-        model_arch="lnn",
-        backend_name="torch",
-        max_epochs=1500,
-        use_lbfgs_phase=False,
+        pde_name="lagrangian", domain=domain, model_arch="lnn", backend_name="torch",
+        target_loss=TARGET_LOSS, max_epochs=MAX_EPOCHS,
     )
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
-    # The auto-selected 5x128 network is far too large for a 1-DOF oscillator, and its
-    # velocity Hessian (the "mass") can pass near zero, which blows up the acceleration
-    # solve. Use a small tanh network, a stable learning rate and gradient clipping.
-    layer_sizes = (2, 64, 64, 64, 1)
-    config = replace(
-        config,
-        model=replace(config.model, layer_sizes=layer_sizes, activation="tanh", use_residual=False),
-        training=replace(config.training, learning_rate=1e-3, grad_clip_norm=1.0, rar_enabled=False),
+    backend, config, dtype = auto_setup(spec)  # all hyper-parameters are auto
+    model = KineticPriorLNN(
+        backend, config.model.layer_sizes,
+        activation=config.model.activation, use_residual=config.model.use_residual,
     )
-    model = build_lnn(backend, layer_sizes=layer_sizes, activation="tanh")
 
     rng = np.random.default_rng(17)
-    states = rng.uniform(-1.5, 1.5, size=(2048, 2)).astype(np.float32)
+    states = rng.uniform(-1.5, 1.5, size=(4096, 2)).astype(dtype)
     # L = 1/2 * q_dot^2 - 1/2 * q^2 gives q_ddot = -q.
     accelerations = -states[:, :1]
     order = rng.permutation(len(states))
-    train_ids, val_ids = order[256:], order[:256]
+    n_val = len(states) // 8
+    train_ids, val_ids = order[n_val:], order[:n_val]
     trainer = Trainer(
         backend,
         config,
@@ -53,7 +59,13 @@ def main() -> None:
         log_every=250,
     )
     history = trainer.train()
+    print(f"Final training loss:       {history.total_loss[-1]:.6e}")
     print(f"Held-out acceleration MSE: {history.val_loss[-1]:.6e}")
+    predicted = backend.to_numpy(model.model_fn(backend.tensor(states[val_ids])))
+    report_result(
+        history.total_loss[-1], rel_l2(predicted, accelerations[val_ids]),
+        heldout_mse=history.val_loss[-1],
+    )
 
 
 if __name__ == "__main__":

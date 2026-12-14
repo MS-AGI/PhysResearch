@@ -12,53 +12,49 @@ from dataclasses import replace
 
 import numpy as np
 
-from physai.backends.torch_backend import TorchBackend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from _common import report_result, TARGET_LOSS, auto_setup, uniform_points
+from physai.core.auto_optimizer import DomainSpec, ProblemSpec
 from physai.core.inverse import TrainableCoefficient
 from physai.core.pde_residual import HeatResidual
 from physai.models.pinn import build_pinn
 from physai.trainer import Trainer
 
 
-def main(max_epochs: int = 5000) -> None:
+INVERSE_EPOCHS = 3000
+
+
+def main(max_epochs=INVERSE_EPOCHS) -> None:
     if max_epochs < 1:
         raise ValueError("max_epochs must be positive")
-    backend = TorchBackend()
     rng = np.random.default_rng(42)
     alpha_true = 0.3
     alpha_initial = 0.1
 
     domain = DomainSpec(spatial_dims=1, bounds=[(0.0, 1.0)], time_domain=(0.0, 1.0))
+    # Setup that identified alpha to 0.2975 (true 0.3) in earlier CI runs, now with the planned
+    # L-BFGS phase left on to polish the estimate. The diffusivity is learned in log space with
+    # the shared Adam rate, so the AutoOptimizer rate (~9e-4) moves it too slowly from 0.1 to 0.3
+    # (needs |dlog alpha| = 1.1); a larger rate fixes that. A Fourier-feature network and enough
+    # collocation points keep the PINN from satisfying the PDE only at the sampled points.
     spec = ProblemSpec(
-        pde_name="heat",
-        domain=domain,
-        model_arch="pinn",
-        backend_name="torch",
-        n_collocation=2048,
-        n_bc_points=16,
-        max_epochs=max_epochs,
-        use_lbfgs_phase=False,
+        pde_name="heat", domain=domain, model_arch="pinn", backend_name="torch",
+        n_collocation=2048, n_bc_points=16, target_loss=TARGET_LOSS, max_epochs=max_epochs,
     )
-    config = AutoOptimizer(backend, verbose=False).analyse(spec)
-    # The coefficient is learned in log space, so it moves slowly at the default
-    # AutoOptimizer rate (~9e-4); a larger rate lets alpha travel from 0.1 to 0.3.
+    backend, config, dtype = auto_setup(spec, verbose=False)
     config = replace(config, training=replace(config.training, learning_rate=2e-3))
-    # A Fourier-feature network can represent the data well, but only enough
-    # collocation points keep it from satisfying the PDE at the sampled points
-    # while violating it in between (which leaves alpha unidentified).
     model = build_pinn(backend, n_input=2, n_output=1, hidden_sizes=(64, 64, 64), use_fourier=True)
 
-    collocation = rng.uniform(0.0, 1.0, size=(2048, 2)).astype(np.float32)
-    observations = rng.uniform(0.0, 1.0, size=(128, 2)).astype(np.float32)
+    collocation = uniform_points(rng, [(0, 1), (0, 1)], 2048, dtype)
+    observations = uniform_points(rng, [(0, 1), (0, 1)], 512, dtype)
     observed_values = (
         np.exp(-alpha_true * math.pi**2 * observations[:, 1:2])
         * np.sin(math.pi * observations[:, 0:1])
-    ).astype(np.float32)
+    ).astype(dtype)
     initial_points = np.column_stack((
-        np.linspace(0.0, 1.0, 32, dtype=np.float32),
-        np.zeros(32, dtype=np.float32),
+        np.linspace(0.0, 1.0, 64, dtype=dtype),
+        np.zeros(64, dtype=dtype),
     ))
-    initial_values = np.sin(math.pi * initial_points[:, 0:1]).astype(np.float32)
+    initial_values = np.sin(math.pi * initial_points[:, 0:1]).astype(dtype)
 
     trainer = Trainer(
         backend,
@@ -73,18 +69,22 @@ def main(max_epochs: int = 5000) -> None:
         trainable_coefficients=[
             TrainableCoefficient("alpha", alpha_initial, positive=True),
         ],
-        callbacks=[],
+        coefficient_lr_scale=1.0,  # keep the 2e-3 shared rate that worked; the library default is 3x
         log_every=1000,
     )
-    trainer.train()
+    history = trainer.train()
     print(f"True diffusivity:      {alpha_true:.4f}")
     print(f"Initial guess:         {alpha_initial:.4f}")
-    print(f"Estimated diffusivity: {trainer.coefficients['alpha']:.4f}")
+    estimate = trainer.coefficients["alpha"]
+    print(f"Estimated diffusivity: {estimate:.6f}")
+    print(f"Relative error:        {abs(estimate - alpha_true) / alpha_true:.3e}")
+    print(f"Final total loss:      {history.total_loss[-1]:.3e}")
+    report_result(history.total_loss[-1], abs(estimate - alpha_true) / alpha_true, alpha=estimate)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--max-epochs", type=int, default=5000)
+    parser.add_argument("--max-epochs", type=int, default=INVERSE_EPOCHS)
     args = parser.parse_args()
     if args.max_epochs < 1:
         parser.error("--max-epochs must be positive")

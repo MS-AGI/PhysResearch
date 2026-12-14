@@ -393,6 +393,12 @@ class Trainer:
     callbacks          : list of Callback instances
     log_every          : log interval in steps
     auto_optimizer     : AutoOptimizer instance for RAR (created if None)
+    coefficient_lr_scale : learning-rate multiplier for the *scalar* trainable coefficients
+                         (torch only; other backends share one rate). A positive coefficient
+                         is learned as ``log(value)``, so moving it by a factor of 3 needs a
+                         log-distance of ~1.1; at the network's planned rate (~1e-3, cosine
+                         decayed) that is slow, so scalars get ``coefficient_lr_scale`` times
+                         the scheduled rate. Use 1.0 for the old shared-rate behaviour.
     trainable_coefficients : list of ``TrainableCoefficient`` (unknown scalars)
                          and/or ``TrainableField`` (unknown c(x) fields) of the
                          residual, identified jointly with the network from
@@ -465,6 +471,7 @@ class Trainer:
         log_every: int = 100,
         auto_optimizer: Optional[AutoOptimizer] = None,
         trainable_coefficients: Optional[Sequence[Union[TrainableCoefficient, TrainableField]]] = None,
+        coefficient_lr_scale: float = 3.0,
         live_dashboard: bool = False,
         dashboard_chat: bool = False,
         dashboard_model_path: Optional[str] = None,
@@ -874,7 +881,19 @@ class Trainer:
         if self._coef_set is not None and backend.name in ("torch", "paddle"):
             # eager backends: coefficient (and field-network) parameters join the optimizer
             _base = _opt_target.parameters() if hasattr(_opt_target, "parameters") else _opt_target
-            _opt_target = list(_base) + self._coef_set.raw_parameters()
+            _scalars = self._coef_set.scalar_raw_parameters()
+            if backend.name == "torch" and _scalars and coefficient_lr_scale != 1.0:
+                # Parameter groups: network (+ field nets) at the scheduled rate, scalar
+                # coefficients at coefficient_lr_scale times it (see _apply_lr).
+                _scalar_ids = {id(p) for p in _scalars}
+                _others = [p for p in list(_base) + self._coef_set.raw_parameters()
+                           if id(p) not in _scalar_ids]
+                _opt_target = [
+                    {"params": _others, "lr_scale": 1.0},
+                    {"params": _scalars, "lr_scale": float(coefficient_lr_scale)},
+                ]
+            else:
+                _opt_target = list(_base) + self._coef_set.raw_parameters()
         self._optimizer = backend.build_optimizer(
             model          = _opt_target,
             optimizer_name = tc.optimizer_name,
@@ -1507,7 +1526,7 @@ class Trainer:
         n = self.backend.name
         if n == "torch":
             for pg in self._optimizer.param_groups:
-                pg["lr"] = lr
+                pg["lr"] = lr * pg.get("lr_scale", 1.0)
         elif n == "tensorflow":
             self._optimizer.learning_rate.assign(lr)
         elif n == "paddle":

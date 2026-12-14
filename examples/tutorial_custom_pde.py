@@ -3,11 +3,10 @@
 See docs/tutorial2.md. Run:  python examples/tutorial_custom_pde.py
 """
 import numpy as np
-from physai.backends import get_backend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from _common import report_result, MAX_EPOCHS, TARGET_LOSS, auto_setup, pinn_from_config, rel_l2, uniform_points
+from physai.core.auto_optimizer import DomainSpec, ProblemSpec
 from physai.core.pde_residual import PDEResidual, build_residual, register_pde
 from physai.geometry import BoundaryConditionSet, box, face_region
-from physai.models.pinn import build_pinn
 from physai.trainer import Trainer
 
 L = 2 * np.pi
@@ -31,19 +30,18 @@ register_pde("advection_diffusion_1d", AdvectionDiffusion1D, meta={
     "stiff": False, "spectral_bias": "mixed", "recommended_arch": "pinn"})
 
 v, D, T = 1.0, 0.1, 1.0
-backend = get_backend("torch", device="cpu")
 domain = DomainSpec(spatial_dims=1, bounds=[(0.0, L)], time_domain=(0.0, T))
-spec = ProblemSpec(pde_name="advection_diffusion_1d", domain=domain, backend_name="torch",
-                   n_collocation=1024, n_bc_points=128, max_epochs=3000, use_lbfgs_phase=False)
-config = AutoOptimizer(backend, verbose=False).analyse(spec)
-model = build_pinn(backend, n_input=2, n_output=1, hidden_sizes=(64, 64, 64), use_fourier=True)
+spec = ProblemSpec(pde_name="advection_diffusion_1d", domain=domain, model_arch="pinn",
+                   backend_name="torch", target_loss=TARGET_LOSS, max_epochs=MAX_EPOCHS)
+backend, config, dtype = auto_setup(spec)   # network, points, lr, L-BFGS, precision: all auto
+model = pinn_from_config(backend, config)
 residual = build_residual("advection_diffusion_1d", backend, v=v, D=D)
 
 rng = np.random.default_rng(1)
-coll = np.column_stack([rng.uniform(0, L, 1024), rng.uniform(0, T, 1024)]).astype(np.float32)
-x0 = rng.uniform(0, L, 256).astype(np.float32)
-ic_pts = np.column_stack([x0, np.zeros_like(x0)]).astype(np.float32)
-ic_val = np.sin(x0)[:, None].astype(np.float32)
+coll = uniform_points(rng, [(0, L), (0, T)], config.training.n_collocation, dtype)
+x0 = rng.uniform(0, L, config.training.n_bc_points).astype(dtype)
+ic_pts = np.column_stack([x0, np.zeros_like(x0)])
+ic_val = np.sin(x0)[:, None]
 
 periodic = BoundaryConditionSet(box(domain.bounds))
 periodic.add("periodic", region=face_region(axis=0, side="min"),
@@ -53,10 +51,12 @@ periodic.add("periodic", region=face_region(axis=0, side="min"),
 T_ = backend.tensor
 trainer = Trainer(backend, config, model, residual, collocation_points=T_(coll),
                   boundary_conditions=periodic, ic_points=T_(ic_pts), ic_values=T_(ic_val), log_every=500)
-trainer.train()
+history = trainer.train()
 
 xs, ts = np.meshgrid(np.linspace(0, L, 101), np.linspace(0, T, 51))
-pts = np.column_stack([xs.ravel(), ts.ravel()]).astype(np.float32)
+pts = np.column_stack([xs.ravel(), ts.ravel()]).astype(dtype)
 pred = np.asarray(backend.to_numpy(model.model_fn(T_(pts)))).reshape(-1)
 exact = np.exp(-D * pts[:, 1]) * np.sin(pts[:, 0] - v * pts[:, 1])
-print("relative L2 error:", np.linalg.norm(pred - exact) / np.linalg.norm(exact))
+print("final total loss:", history.total_loss[-1])
+print("relative L2 error:", rel_l2(pred, exact))
+report_result(history.total_loss[-1], rel_l2(pred, exact))

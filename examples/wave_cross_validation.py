@@ -14,11 +14,10 @@ import argparse
 
 import numpy as np
 
-from physai.backends import get_backend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from _common import report_result, MAX_EPOCHS, TARGET_LOSS, auto_setup, pinn_from_config, rel_l2, uniform_points
+from physai.core.auto_optimizer import DomainSpec, ProblemSpec
 from physai.core.pde_residual import PDEResidual, build_residual, register_pde
 from physai.geometry import BoundaryConditionSet, box, face_region
-from physai.models.pinn import build_pinn
 from physai.solvers import autosolve
 from physai.trainer import Trainer
 
@@ -44,7 +43,6 @@ def main(reference="autosolve"):
     """Train the two-state wave PINN and compare it with one reference solve."""
     if reference not in {"autosolve", "solve-box"}:
         raise ValueError("reference must be 'autosolve' or 'solve-box'")
-    backend = get_backend("torch", device="cpu")
     c = 1.0
     register_pde("first_order_wave", FirstOrderWave, meta={
         "order": 2, "nonlinear": False, "n_components": 2,
@@ -53,27 +51,30 @@ def main(reference="autosolve"):
     domain = DomainSpec(spatial_dims=1, bounds=[(-1.0, 1.0)], time_domain=(0.0, 0.25))
     spec = ProblemSpec(
         pde_name="first_order_wave", model_arch="pinn", domain=domain, backend_name="torch",
-        n_collocation=512, n_bc_points=128, max_epochs=2500, use_lbfgs_phase=False,
+        target_loss=TARGET_LOSS, max_epochs=MAX_EPOCHS,
     )
-    config = AutoOptimizer(backend).analyse(spec)
-    model = build_pinn(backend, n_input=2, n_output=2, hidden_sizes=(64, 64, 64), use_fourier=True)
+    backend, config, dtype = auto_setup(spec)  # all hyper-parameters are auto
+    model = pinn_from_config(backend, config)
     residual = build_residual("first_order_wave", backend, c=c)
     rng = np.random.default_rng(8)
-    coll = np.column_stack([rng.uniform(-1, 1, 512), rng.uniform(0, 0.25, 512)]).astype(np.float32)
+    n_coll, n_bc = config.training.n_collocation, config.training.n_bc_points
+    coll = uniform_points(rng, [(-1, 1), (0, 0.25)], n_coll, dtype)
 
-    x0 = rng.uniform(-1, 1, 256).astype(np.float32)
-    ic_points = np.column_stack([x0, np.zeros_like(x0)]).astype(np.float32)
-    ic_values = np.column_stack([np.sin(np.pi * x0), np.zeros_like(x0)]).astype(np.float32)
-    bc_t = rng.uniform(0, 0.25, 128).astype(np.float32)
-    bc_points = np.column_stack([np.repeat([-1.0, 1.0], 64), bc_t]).astype(np.float32)
-    bc_values = np.zeros((len(bc_points), 2), dtype=np.float32)
+    x0 = rng.uniform(-1, 1, n_bc).astype(dtype)
+    ic_points = np.column_stack([x0, np.zeros_like(x0)])
+    ic_values = np.column_stack([np.sin(np.pi * x0), np.zeros_like(x0)])
+    bc_t = rng.uniform(0, 0.25, n_bc).astype(dtype)
+    bc_points = np.column_stack([np.repeat([-1.0, 1.0], [n_bc // 2, n_bc - n_bc // 2]).astype(dtype), bc_t])
+    bc_values = np.zeros((len(bc_points), 2), dtype=dtype)
 
     trainer = Trainer(
         backend, config, model, residual, collocation_points=backend.tensor(coll),
         bc_points=backend.tensor(bc_points), bc_values=backend.tensor(bc_values),
         ic_points=backend.tensor(ic_points), ic_values=backend.tensor(ic_values),
     )
-    trainer.train()
+    history = trainer.train()
+    final_loss = history.total_loss[-1]
+    print(f"final total loss: {final_loss:.3e}")
     if reference == "autosolve":
         geometry = box([(-1.0, 1.0)])
         auto_bcs = BoundaryConditionSet(geometry)
@@ -92,12 +93,12 @@ def main(reference="autosolve"):
             n_output=2,
             time_domain=(0.0, 0.25),
             boundary_conditions=auto_bcs,
-            ic_points=ic_points[:16, :1],
-            ic_values=ic_values[:16],
-            n_collocation=24,
-            n_boundary=8,
-            max_nfev=20,
-            tolerance=1e-5,
+            ic_points=ic_points[:64, :1],
+            ic_values=ic_values[:64],
+            n_collocation=256,
+            n_boundary=32,
+            max_nfev=200,
+            tolerance=1e-6,
             n_evaluation=128,
             eval_time=0.25,
             require_convergence=False,
@@ -121,10 +122,25 @@ def main(reference="autosolve"):
             dt=0.002, stop_time=0.25,
         )
         print("Custom solve-box comparison:", solve_box_errors)
+        report_result(final_loss, None)
         return trainer, {"solve_box": solve_box_errors}
 
     prediction = np.asarray(backend.to_numpy(model.model_fn(comparison_points)))
-    errors = {}
+    # Exact solution for c = 1, u(x,0)=sin(pi x), u_t(x,0)=0, u(+-1,t)=0:
+    #   u = sin(pi x) cos(pi c t),  v = u_t = -pi c sin(pi x) sin(pi c t).
+    pts = np.asarray(auto_solution["coordinates"])
+    exact = np.column_stack([
+        np.sin(np.pi * pts[:, 0]) * np.cos(np.pi * c * pts[:, 1]),
+        -np.pi * c * np.sin(np.pi * pts[:, 0]) * np.sin(np.pi * c * pts[:, 1]),
+    ])
+    auto_values = np.column_stack([np.asarray(reference_values[n]).reshape(-1) for n in names])
+    rel = lambda a, b: float(np.linalg.norm(a - b) / (np.linalg.norm(b) + 1e-12))
+    print(
+        "Relative L2 vs exact solution:",
+        f"PINN={rel(prediction, exact):.3e}",
+        f"AutoSolve={rel(auto_values, exact):.3e}",
+    )
+    errors = {"pinn_vs_exact": rel(prediction, exact), "autosolve_vs_exact": rel(auto_values, exact)}
     for column, name in enumerate(names):
         reference_values_for_field = np.asarray(reference_values[name]).reshape(-1)
         difference = prediction[:, column].reshape(-1) - reference_values_for_field
@@ -133,6 +149,9 @@ def main(reference="autosolve"):
             np.linalg.norm(difference) / (np.linalg.norm(reference_values_for_field) + 1e-12)
         )
     print("AutoSolve comparison:", errors)
+    report_result(
+        final_loss, errors["pinn_vs_exact"], autosolve_vs_exact=errors["autosolve_vs_exact"],
+    )
     return trainer, {"autosolve": errors}
 
 

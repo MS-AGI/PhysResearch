@@ -725,7 +725,8 @@ def _select_activation(meta: PDEMeta) -> str:
                variant): smooth, spectral-bias-resistant, most expressive
                of the three but 6 extra learnable scalars per layer.
     - "tanh"   Classic PINN baseline where none of the above have a
-               specific edge (plain linear, non-stiff, low-order).
+               specific edge (plain linear, low-order; also stiff second-order
+               PDEs, whose residual needs a C2 activation).
     """
     # 1. High-order operators (Cahn-Hilliard, biharmonic,
     #    Kuramoto-Sivashinsky, KdV family, Swift-Hohenberg,
@@ -756,8 +757,10 @@ def _select_activation(meta: PDEMeta) -> str:
 
     # 4. Linear but stiff (heat/diffusion-like): elu's saturating negative
     #    branch handles stiffness-driven activation saturation a bit more
-    #    gracefully than plain tanh.
-    if meta.stiff:
+    #    gracefully than plain tanh -- but only for first-order residuals. ELU is C1 with a
+    #    jump in its second derivative at 0, and a second-order residual (u_xx, the heat /
+    #    diffusion operator) differentiates the network twice, so those use smooth tanh.
+    if meta.stiff and meta.order <= 1:
         return "elu"
 
     # 5. Linear, non-stiff, low/mixed spectral content (Poisson, Helmholtz,

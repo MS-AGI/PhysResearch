@@ -3,9 +3,42 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any
+
+
+RESULT_PREFIX = "PHYSAI_RESULT "
+
+
+def read_metrics(result_dir: Path, record: dict[str, Any]) -> dict[str, Any] | None:
+    """Last ``PHYSAI_RESULT {...}`` line in the workload log, if the workload printed one."""
+    log_name = record.get("log")
+    if not isinstance(log_name, str):
+        return None
+    log_path = result_dir / log_name
+    if not log_path.exists():
+        return None
+    found = None
+    for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith(RESULT_PREFIX):
+            try:
+                found = json.loads(line[len(RESULT_PREFIX):])
+            except json.JSONDecodeError:
+                continue
+    return found
+
+
+def fmt(value: Any) -> str:
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
+        return "—"
+    return f"{value:.3e}"
+
+
+def fmt_extra(metrics: dict[str, Any]) -> str:
+    extras = [f"{key}={fmt(value)}" for key, value in metrics.items() if key not in ("loss", "rel_err")]
+    return ", ".join(extras) if extras else "—"
 
 
 def main() -> int:
@@ -26,14 +59,14 @@ def main() -> int:
     lines = [
         f"## {args.title}",
         "",
-        "| Workload | Status | Runtime |",
-        "| --- | --- | ---: |",
+        "| Workload | Status | Runtime | Final loss | Rel. error | Other |",
+        "| --- | --- | ---: | ---: | ---: | --- |",
     ]
     for workload_id in expected_ids:
         record = results.get(workload_id)
         if record is None:
             lines.append(
-                f"| `{workload_id}` | missing result artifact (setup failure or runner interruption) | — |"
+                f"| `{workload_id}` | missing result artifact (setup failure or runner interruption) | — | — | — | — |"
             )
             continue
         name = str(record.get("name", workload_id)).replace("|", "\\|")
@@ -46,11 +79,19 @@ def main() -> int:
             status = f"{status}: {record['error']}"
         duration = record.get("duration_seconds")
         runtime = f"{duration}s" if isinstance(duration, (int, float)) else "—"
-        lines.append(f"| {name} | {status} | {runtime} |")
+        metrics = read_metrics(args.result_dir, record) or {}
+        lines.append(
+            f"| {name} | {status} | {runtime} | {fmt(metrics.get('loss'))} | "
+            f"{fmt(metrics.get('rel_err'))} | {fmt_extra(metrics)} |"
+        )
 
     run_url = os.environ.get("RUN_URL")
     lines.extend(
         [
+            "",
+            "Final loss is the last total training loss; Rel. error is the relative L2 error against an "
+            "exact or reference solution (— where the example has none). Targets: loss <= 1e-6, "
+            "error <= 1e-3.",
             "",
             "Logs and per-workload result records are attached as workflow artifacts.",
         ]

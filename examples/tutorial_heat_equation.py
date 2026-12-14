@@ -1,31 +1,33 @@
 """Tutorial 1: 1-D heat equation u_t = alpha u_xx on [0,1]; u(0,t)=u(1,t)=0; u(x,0)=sin(pi x).
 
 See docs/tutorial1.md. Run:  python examples/tutorial_heat_equation.py
+
+Network, point counts, learning rate, L-BFGS phase and precision all come from the
+hardware-aware AutoOptimizer plan (see examples/_common.py).
 """
 import numpy as np
-from physai.backends import get_backend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+
+from _common import MAX_EPOCHS, TARGET_LOSS, auto_setup, pinn_from_config, rel_l2, uniform_points, report_result
+from physai.core.auto_optimizer import DomainSpec, ProblemSpec
 from physai.core.pde_residual import HeatResidual
-from physai.models.pinn import PINN
 from physai.trainer import Trainer
 
 alpha = 0.1
-backend = get_backend("torch", device="cpu")
-
 domain = DomainSpec(spatial_dims=1, bounds=[(0.0, 1.0)], time_domain=(0.0, 1.0))
 spec = ProblemSpec(pde_name="heat", model_arch="pinn", domain=domain, backend_name="torch",
-                   n_collocation=1024, n_bc_points=128, max_epochs=3000, use_lbfgs_phase=False)
-config = AutoOptimizer(backend, verbose=False).analyse(spec)
-model = PINN(backend, layer_sizes=config.model.layer_sizes, activation=config.model.activation)
+                   target_loss=TARGET_LOSS, max_epochs=MAX_EPOCHS)
+backend, config, dtype = auto_setup(spec)
+model = pinn_from_config(backend, config)
 
 rng = np.random.default_rng(0)
-coll = np.column_stack([rng.uniform(0, 1, 1024), rng.uniform(0, 1, 1024)]).astype(np.float32)
-x0 = rng.uniform(0, 1, 128).astype(np.float32)
-ic_pts = np.column_stack([x0, np.zeros_like(x0)]).astype(np.float32)
-ic_val = np.sin(np.pi * x0)[:, None].astype(np.float32)
-tb = rng.uniform(0, 1, 128).astype(np.float32)
-bc_pts = np.column_stack([np.repeat([0.0, 1.0], 64), tb]).astype(np.float32)
-bc_val = np.zeros((128, 1), np.float32)
+n_coll, n_bc = config.training.n_collocation, config.training.n_bc_points
+coll = uniform_points(rng, [(0, 1), (0, 1)], n_coll, dtype)
+x0 = rng.uniform(0, 1, n_bc).astype(dtype)
+ic_pts = np.column_stack([x0, np.zeros_like(x0)])
+ic_val = np.sin(np.pi * x0)[:, None]
+tb = rng.uniform(0, 1, n_bc).astype(dtype)
+bc_pts = np.column_stack([np.repeat([0.0, 1.0], [n_bc // 2, n_bc - n_bc // 2]).astype(dtype), tb])
+bc_val = np.zeros((n_bc, 1), dtype)
 
 T = backend.tensor
 trainer = Trainer(backend, config, model, HeatResidual(backend, alpha=alpha),
@@ -34,10 +36,12 @@ trainer = Trainer(backend, config, model, HeatResidual(backend, alpha=alpha),
 history = trainer.train()
 
 xs, ts = np.meshgrid(np.linspace(0, 1, 101), np.linspace(0, 1, 101))
-pts = np.column_stack([xs.ravel(), ts.ravel()]).astype(np.float32)
+pts = np.column_stack([xs.ravel(), ts.ravel()]).astype(dtype)
 pred = np.asarray(backend.to_numpy(model.model_fn(T(pts)))).reshape(-1)
 exact = (np.exp(-alpha * np.pi**2 * pts[:, 1]) * np.sin(np.pi * pts[:, 0]))
-print("relative L2 error:", np.linalg.norm(pred - exact) / np.linalg.norm(exact))
+print("final total loss:", history.total_loss[-1])
+print("relative L2 error:", rel_l2(pred, exact))
+report_result(history.total_loss[-1], rel_l2(pred, exact))
 
 from physai.visualization import plot_loss_history, plot_solution_2d
 fig, ax = plot_loss_history(history); fig.savefig("loss.png", dpi=150)

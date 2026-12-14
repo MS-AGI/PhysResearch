@@ -39,9 +39,9 @@ jobs:
             script: examples/tutorial_custom_pde.py
             arguments: ""
           - id: inverse-heat-diffusivity
-            name: Inverse heat diffusivity (capped at 3000 epochs)
+            name: Inverse heat diffusivity
             script: examples/inverse_heat_diffusivity.py
-            arguments: --max-epochs 3000
+            arguments: ""
           - id: deep-ritz-poisson
             name: Deep Ritz Poisson
             script: examples/deep_ritz_poisson.py

@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from physai.backends import get_backend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from _common import report_result, MAX_EPOCHS, TARGET_LOSS, auto_setup, pinn_from_config, rel_l2, uniform_points
+from physai.core.auto_optimizer import DomainSpec, ProblemSpec
 from physai.core.pde_residual import PDEResidual, build_residual, register_pde
 from physai.geometry import BoundaryConditionSet, box, face_region
-from physai.models.pinn import build_pinn
 from physai.trainer import Trainer
 
 
@@ -53,22 +52,20 @@ def main():
         "stiff": False, "spectral_bias": "mixed", "recommended_arch": "pinn",
     })
 
-    backend = get_backend("torch", device="cpu")
     domain = DomainSpec(spatial_dims=1, bounds=[(-1.0, 1.0)], time_domain=(0.0, 0.5))
     spec = ProblemSpec(
-        pde_name="maxwell_1d_vacuum", domain=domain, backend_name="torch",
-        n_collocation=512, n_bc_points=128, max_epochs=3000,
-        use_lbfgs_phase=False,
+        pde_name="maxwell_1d_vacuum", domain=domain, model_arch="pinn",
+        backend_name="torch", target_loss=TARGET_LOSS, max_epochs=MAX_EPOCHS,
     )
-    config = AutoOptimizer(backend).analyse(spec)
-    model = build_pinn(backend, n_input=2, n_output=6, hidden_sizes=(64, 64, 64), use_fourier=True)
+    backend, config, dtype = auto_setup(spec)  # network, points, lr, L-BFGS, precision: all auto
+    model = pinn_from_config(backend, config)
     residual = build_residual("maxwell_1d_vacuum", backend, c=c)
 
     rng = np.random.default_rng(7)
-    coll = np.column_stack([rng.uniform(-1, 1, 512), rng.uniform(0, 0.5, 512)]).astype(np.float32)
-    initial_x = rng.uniform(-1, 1, 256).astype(np.float32)
-    ic_points = np.column_stack([initial_x, np.zeros_like(initial_x)]).astype(np.float32)
-    ic_values = np.zeros((len(initial_x), 6), dtype=np.float32)
+    coll = uniform_points(rng, [(-1, 1), (0, 0.5)], config.training.n_collocation, dtype)
+    initial_x = rng.uniform(-1, 1, config.training.n_bc_points).astype(dtype)
+    ic_points = np.column_stack([initial_x, np.zeros_like(initial_x)])
+    ic_values = np.zeros((len(initial_x), 6), dtype=dtype)
     ic_values[:, 1] = np.sin(np.pi * initial_x)
     ic_values[:, 5] = ic_values[:, 1] / c
 
@@ -83,13 +80,18 @@ def main():
         boundary_conditions=periodic, ic_points=backend.tensor(ic_points),
         ic_values=backend.tensor(ic_values),
     )
-    trainer.train()
+    history = trainer.train()
 
-    x = np.linspace(-1, 1, 200, dtype=np.float32)
-    times = np.linspace(0, 0.5, 50, dtype=np.float32)
+    x = np.linspace(-1, 1, 200, dtype=dtype)
+    times = np.linspace(0, 0.5, 50, dtype=dtype)
     queries = np.column_stack([np.tile(x, len(times)), np.repeat(times, len(x))])
     fields = backend.to_numpy(trainer.predict(backend.tensor(queries)))
     frames = fields[:, 1].reshape(len(times), len(x))
+    # Exact right-moving wave: Ey = Bz*c = sin(pi (x - c t)).
+    exact = np.sin(np.pi * (x[None, :] - c * times[:, None]))
+    print("final total loss:", history.total_loss[-1])
+    print("Ey relative L2 error:", rel_l2(frames, exact))
+    report_result(history.total_loss[-1], rel_l2(frames, exact))
     animation = animate_1d_solution(x, frames, param_values=times, ylabel="Ey")
     plt.show()
     return trainer, animation

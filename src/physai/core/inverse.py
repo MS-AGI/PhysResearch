@@ -397,6 +397,12 @@ class CoefficientSet:
             params.extend(net.parameters())
         return params
 
+    def scalar_raw_parameters(self) -> List[Any]:
+        """Only the raw tensors of the scalar coefficients (no field-network weights)."""
+        if self.backend.name == "jax":
+            return []
+        return list(self._raw.values())
+
     # -- evaluation ------------------------------------------------------
 
     def _scalar_raw(self, name: str) -> Any:
