@@ -2409,6 +2409,7 @@ def _batched_jacobian(
     out_dim: int,
     *,
     mode: str = "reverse",
+    method: str = "pointwise",
 ) -> Tensor:
     """
     Batched Jacobian of a vector-valued ``vec_fn(x) -> (..., out_dim)``
@@ -2421,6 +2422,32 @@ def _batched_jacobian(
     Einstein-tensor machinery below can call it twice (once for ∂g, once
     for ∂Γ) instead of duplicating the loop.
     """
+    # "pointwise" (default) relies on points being independent: in forward
+    # mode, one JVP per input coordinate (all points seeded together) yields
+    # every output component. "full" is the earlier method, which in forward
+    # mode pushes N * in_dim tangents for each component. Reverse mode is the
+    # same under both.
+    if method == "pointwise" and mode == "forward" and backend.name == "paddle":
+        # Paddle's JVP is double-backward and fails on this residual (missing
+        # higher-order gradient ops), so Paddle uses reverse mode here.
+        mode = "reverse"
+    if method == "pointwise" and mode == "forward":
+        cols = []
+        for j in range(inputs.shape[-1]):
+            if backend.name == "torch":
+                tangent = inputs.new_zeros(inputs.shape)
+                tangent[..., j] = 1.0
+            elif backend.name == "jax":
+                import jax.numpy as jnp
+                tangent = jnp.zeros_like(inputs).at[..., j].set(1.0)
+            else:
+                import tensorflow as tf
+                tangent = tf.one_hot(
+                    tf.fill(tf.shape(inputs)[:-1], j), inputs.shape[-1], dtype=inputs.dtype
+                )
+            cols.append(backend.jvp(vec_fn, inputs, tangent)[1][..., :out_dim])
+        return backend.stack(cols, axis=-1)  # (..., out_dim, in_dim)
+
     rows = []
     for c in range(out_dim):
         def _fc(x: Tensor, _c: int = c) -> Tensor:
@@ -2544,12 +2571,17 @@ class EinsteinFieldResidual(PDEResidual):
         stress_energy_fn: Optional[Callable[[Tensor], Tensor]] = None,
         *,
         diff_mode: str = "reverse",
+        jacobian_method: str = "pointwise",
     ) -> None:
         super().__init__(
             backend,
             cosmological_constant=cosmological_constant,
             diff_mode=diff_mode,
+            jacobian_method=jacobian_method,
         )
+        if jacobian_method not in ("pointwise", "full"):
+            raise ValueError("jacobian_method must be 'pointwise' or 'full'.")
+        self.jacobian_method = jacobian_method
         self.Lambda = cosmological_constant
         # stress_energy_fn(points) -> (..., 10) T_{mu nu} components, same
         # packing as the metric. Defaults to vacuum (T = 0).
@@ -2558,13 +2590,14 @@ class EinsteinFieldResidual(PDEResidual):
     def __call__(self, model_fn: Callable, points: Tensor) -> Tensor:
         b = self.backend
         mode = self.diff_mode
+        method = self.jacobian_method
 
         def g_components_fn(x: Tensor) -> Tensor:
             return model_fn(x)[..., :10]
 
         def christoffel_flat_fn(x: Tensor) -> Tensor:
             g10 = g_components_fn(x)                                   # (..., 10)
-            dg = _batched_jacobian(b, g_components_fn, x, 10, mode=mode)  # (..., 10, 4)
+            dg = _batched_jacobian(b, g_components_fn, x, 10, mode=mode, method=method)  # (..., 10, 4)
 
             g_list = [g10[..., k] for k in range(10)]
 
@@ -2589,7 +2622,7 @@ class EinsteinFieldResidual(PDEResidual):
 
         # Metric + first derivatives at the collocation points.
         g10 = g_components_fn(points)
-        dg = _batched_jacobian(b, g_components_fn, points, 10, mode=mode)
+        dg = _batched_jacobian(b, g_components_fn, points, 10, mode=mode, method=method)
         g_list = [g10[..., k] for k in range(10)]
 
         def d_g(a: int, c: int, deriv: int) -> Tensor:
@@ -2602,7 +2635,7 @@ class EinsteinFieldResidual(PDEResidual):
         # autodiff over the same analytic formula — no separately
         # hand-coded second-derivative-of-g bookkeeping.
         gamma_flat = christoffel_flat_fn(points)                              # (..., 64)
-        dgamma = _batched_jacobian(b, christoffel_flat_fn, points, 64, mode=mode)  # (..., 64, 4)
+        dgamma = _batched_jacobian(b, christoffel_flat_fn, points, 64, mode=mode, method=method)  # (..., 64, 4)
 
         def gamma(lam: int, mu: int, nu: int) -> Tensor:
             return gamma_flat[..., lam * 16 + mu * 4 + nu]
