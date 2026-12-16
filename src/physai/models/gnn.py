@@ -447,15 +447,26 @@ class GNNTrainer:
 
     def _scalar(self, t: Any) -> float:
         return float(np.asarray(self.backend.to_numpy(t)).reshape(-1)[0])
+    
+    def _loss_signature(self) -> tuple:
+        return (
+            self.rollout_steps,
+            self.residual_fn,
+            self.physics_weight,
+            id(self._mask) if self._mask is not None else None,
+        )
 
     def _train_batch(self, x: Tensor, tgt: Optional[Tensor]) -> float:
         b, m = self.backend, self.model
         if b.name == "jax":
             import jax
             import optax
+            sig = self._loss_signature()
             if self._opt_state is None:
                 self._opt_state = self._optimizer.init(m._params)
+            if getattr(self, "_vg", None) is None or getattr(self, "_vg_sig", None) != sig:
                 self._vg = jax.jit(jax.value_and_grad(self._loss))
+                self._vg_sig = sig
             loss, grads = self._vg(m._params, x, tgt)
             updates, self._opt_state = self._optimizer.update(grads, self._opt_state, m._params)
             m.set_jax_params(optax.apply_updates(m._params, updates))
@@ -531,8 +542,17 @@ class GNNTrainer:
         with _no_grad(self.backend):
             return np.asarray(self.backend.to_numpy(self.model.forward(self.model.to_tensor(x))))
 
-    def rollout(self, x0: Any, n_steps: int) -> np.ndarray:
-        return np.asarray(self.backend.to_numpy(self.model.rollout(self.model.to_tensor(x0), n_steps)))
+    def rollout(self, x0: Any, n_steps: int, *, edge_index: Any = None, edge_attr: Any = None) -> np.ndarray:
+        return np.asarray(
+            self.backend.to_numpy(
+                self.model.rollout(
+                    self.model.to_tensor(x0),
+                    n_steps,
+                    edge_index=edge_index,
+                    edge_attr=edge_attr,
+                )
+            )
+        )
 
     def save_checkpoint(self, path: str) -> None:
         arrays = {f"param::{k}": np.asarray(self.backend.to_numpy(v))
