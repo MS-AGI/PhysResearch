@@ -360,7 +360,7 @@ class FNOLayer:
         elif b.name == "tensorflow":
             w_out = self._W(v_flat, training=False)
         elif b.name == "jax":
-            w_out = _jax_apply_mlp(self._W, v_flat, jax_params)
+            w_out = _jax_apply_mlp(self._W, v_flat, None if jax_params is None else jax_params["W"])
         elif b.name == "paddle":
             w_out = self._W(v_flat)
         else:

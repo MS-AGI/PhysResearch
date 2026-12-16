@@ -66,6 +66,7 @@ def main():
     spec = ProblemSpec(
         pde_name="maxwell_tensor_em", model_arch="pinn", domain=domain,
         backend_name="torch", target_loss=TARGET_LOSS, max_epochs=MAX_EPOCHS,
+        n_collocation=1024, n_bc_points=256,  # was auto (8192 / 2048): ~8x cheaper per step
     )
     backend, config, dtype = auto_setup(spec)  # all hyper-parameters are auto
     # The registered definition can now be reused by any supported backend.

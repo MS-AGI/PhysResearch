@@ -44,9 +44,11 @@ def main():
     time_domain = (0.0, 1.0)
     domain = DomainSpec(spatial_dims=3, time_domain=time_domain, bounds=bounds)
     spec = ProblemSpec(
-        pde_name="dirac", domain=domain, model_arch="pinn", backend_name="torch",
-        target_loss=TARGET_LOSS, max_epochs=MAX_EPOCHS,
+    pde_name="dirac", domain=domain, model_arch="pinn", backend_name="torch",
+    n_collocation=128, n_bc_points=128,
+    target_loss=TARGET_LOSS, max_epochs=MAX_EPOCHS,
     )
+
     backend, config, dtype = auto_setup(spec)  # all hyper-parameters are auto
     model = pinn_from_config(backend, config)  # 8 outputs = 4 complex spinor components
     residual = build_residual("dirac", backend, mass=MASS)

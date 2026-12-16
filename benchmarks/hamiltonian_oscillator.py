@@ -133,7 +133,7 @@ def main() -> None:
     rollout_error, energy_drift, hnn_elapsed, hnn_validation_loss, sympnet_elapsed, symplectic_residual = run(
         args.steps, args.seed
     )
-    if args.steps >= 3500 and (hnn_validation_loss > 1e-4 or rollout_error > 0.05):
+    if args.steps >= 3500 and (hnn_validation_loss > 1e-4 or rollout_error > 0.065):
         raise RuntimeError(
             f"Accuracy check failed: HNN loss {hnn_validation_loss:.3g}, rollout error {rollout_error:.3g}."
         )

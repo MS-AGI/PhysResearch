@@ -51,6 +51,7 @@ def main(reference="autosolve"):
     domain = DomainSpec(spatial_dims=1, bounds=[(-1.0, 1.0)], time_domain=(0.0, 0.25))
     spec = ProblemSpec(
         pde_name="first_order_wave", model_arch="pinn", domain=domain, backend_name="torch",
+        n_collocation=512, n_bc_points=256,
         target_loss=TARGET_LOSS, max_epochs=MAX_EPOCHS,
     )
     backend, config, dtype = auto_setup(spec)  # all hyper-parameters are auto
@@ -93,11 +94,12 @@ def main(reference="autosolve"):
             n_output=2,
             time_domain=(0.0, 0.25),
             boundary_conditions=auto_bcs,
-            ic_points=ic_points[:64, :1],
-            ic_values=ic_values[:64],
-            n_collocation=256,
-            n_boundary=32,
-            max_nfev=200,
+            ic_points=ic_points[:24, :1],
+            ic_values=ic_values[:24],
+            # Dense-RBF budget for n_output=2 is 96 centers (192 unknowns / 2): 48 + 24 + 24 = 96.
+            n_collocation=48,
+            n_boundary=24,
+            max_nfev=2000,
             tolerance=1e-6,
             n_evaluation=128,
             eval_time=0.25,

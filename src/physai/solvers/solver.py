@@ -522,7 +522,7 @@ class Solver:
         n_boundary: Optional[int] = None,
         max_nfev: int = 200,
         tolerance: float = 1e-7,
-        max_unknowns: int = 192,
+        max_unknowns: int = 768,
         rbf_epsilon: Optional[float] = None,
         rbf_ridge: Optional[float] = None,
         residual_balance: bool = True,

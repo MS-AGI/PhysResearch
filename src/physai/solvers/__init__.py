@@ -18,3 +18,7 @@ __all__ = [
     "solve_fipy", "solve_fenics", "solve_fenicsx", "solve_fenicsx_linear",
     "solve_meep",
 ]
+
+# integro-differential classical solvers (method="ide")
+from physai.integro.classical import register_ide_solver as _register_ide_solver
+_register_ide_solver()

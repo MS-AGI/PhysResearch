@@ -7,6 +7,7 @@ from .models.lnn import *
 from .models.sympnet import *
 from .models.deep_ritz import *
 from .solvers import *
+from .integro import *
 from .core.losses import *
 from .core.auto_optimizer import *
 from .core.pde_residual import *
