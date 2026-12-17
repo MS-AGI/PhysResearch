@@ -407,6 +407,8 @@ class Trainer:
                          and their trajectories in ``trainer.history.coefficients``.
                          See ``physai.core.inverse``.
 
+    Notes
+    -----
     For ``config.model.arch == "spectral_element"`` (the USENO CP-factored
     model, see ``physai.models.spectral_element`` / ``spectralpinn``), do
     not use this constructor directly — the collocation/BC/IC point-cloud
@@ -465,6 +467,7 @@ class Trainer:
         grid_targets: Optional[Tensor] = None,
         grid_val_inputs: Optional[Tensor] = None,
         grid_val_targets: Optional[Tensor] = None,
+        trunk_points: Optional[Tensor] = None,
         val_points: Optional[Tensor] = None,
         val_values: Optional[Tensor] = None,
         callbacks: Optional[List[Callback]] = None,
@@ -682,6 +685,7 @@ class Trainer:
         self._grid_y = grid_targets
         self._grid_vx = grid_val_inputs
         self._grid_vy = grid_val_targets
+        self._trunk_pts = trunk_points
 
         if (grid_inputs is None) != (grid_targets is None):
             raise ValueError("Trainer: grid_inputs and grid_targets must be supplied together.")
@@ -692,7 +696,43 @@ class Trainer:
                 "Trainer: use either pointwise data_points/data_values or "
                 "grid_inputs/grid_targets, not both."
             )
-        if grid_inputs is not None:
+        is_deeponet = getattr(model, "arch", None) == "deeponet"
+        if is_deeponet and (grid_inputs is None or trunk_points is None):
+            raise ValueError(
+                "DeepONet training is supervised: pass grid_inputs, grid_targets and trunk_points."
+            )
+        if trunk_points is not None and not is_deeponet:
+            raise ValueError("Trainer: trunk_points is only used by DeepONet models.")
+
+        if is_deeponet:
+            if trunk_points.ndim != 2 or trunk_points.shape[1] != model.coord_dim:
+                raise ValueError(f"DeepONet trunk_points must have shape [P, {model.coord_dim}].")
+            for inputs, targets in ((grid_inputs, grid_targets), (grid_val_inputs, grid_val_targets)):
+                if inputs is None:
+                    continue
+                flat = (model.n_sensors,)
+                full = (model.n_input_channels, model.n_sensors)
+                shape = tuple(inputs.shape[1:])
+                if shape != full and not (model.n_input_channels == 1 and shape == flat):
+                    raise ValueError(
+                        f"DeepONet inputs must have shape [N, {full[0]}, {full[1]}] "
+                        f"(or [N, {full[1]}] for one channel); got {tuple(inputs.shape)}."
+                    )
+                expected = (inputs.shape[0], model.n_output_channels, trunk_points.shape[0])
+                if inputs.shape[0] == 0 or tuple(targets.shape) != expected:
+                    raise ValueError(
+                        f"DeepONet targets must have shape [N, n_out, P] = {expected}; "
+                        f"got {tuple(targets.shape)}."
+                    )
+            if residual is not None or any(value is not None for value in (
+                collocation_points, bc_points, bc_values, boundary_conditions,
+                ic_points, ic_values, val_points, val_values,
+            )):
+                raise ValueError(
+                    "DeepONet trains from grid data only; omit residual, collocation, "
+                    "BC, IC and pointwise validation arguments."
+                )
+        elif grid_inputs is not None:
             if not hasattr(model, "forward") or not hasattr(model, "ndim"):
                 raise TypeError("Trainer grid_inputs/grid_targets are supported for FNO models only.")
             if backend.name not in {"torch", "tensorflow", "jax", "paddle"}:
@@ -991,6 +1031,8 @@ class Trainer:
                        never fire for this arch (see
                        ``_train_spectral_element``).
 
+        Notes
+        -----
         What is NOT shared with the generic constructor's instances, and
         why: RAR resampling (there are no collocation points to
         re-sample), the validation-loss hook (no ``val_points``/
@@ -1484,18 +1526,23 @@ class Trainer:
             b.stack([targets[int(i)] for i in indices], axis=0),
         )
 
+    def _grid_forward(self, inputs: Tensor) -> Tensor:
+        if self._trunk_pts is not None:
+            return self.model.forward(inputs, self._trunk_pts)
+        return self.model.forward(inputs)
+
     def _grid_data_loss(self) -> Tensor:
-        """Supervised FNO loss on complete input/output fields."""
+        """Supervised FNO / DeepONet loss on complete input/output fields."""
         b = self.backend
         inputs, targets = self._grid_batch(self._grid_x, self._grid_y, self._step)
-        prediction = self.model.forward(inputs)
+        prediction = self._grid_forward(inputs)
         return b.mean(b.square(prediction - targets))
 
     def _val_loss(self) -> Optional[float]:
         if self._grid_vx is not None:
             b = self.backend
             with _no_grad_context(b):
-                prediction = self.model.forward(self._grid_vx)
+                prediction = self._grid_forward(self._grid_vx)
                 val = b.mean(b.square(prediction - self._grid_vy))
             return float(b.to_numpy(val))
         if self._v_pts is None:
@@ -1759,7 +1806,7 @@ class Trainer:
     # because ids are recycled after garbage collection).
     _JAX_JIT_STATE_ATTRS = (
         "_coll", "_bc_pts", "_bc_val", "_bc_targets", "_ic_pts", "_ic_val",
-        "_d_pts", "_d_val", "_grid_x", "_grid_y", "_optimizer", "residual",
+        "_d_pts", "_d_val", "_grid_x", "_grid_y", "_trunk_pts", "_optimizer", "residual",
     )
 
     def _jax_compile_key(self) -> Tuple[Any, ...]:
@@ -2370,8 +2417,17 @@ class Trainer:
         with _no_grad_context(b):
             return self.model.model_fn(points)
 
-    def predict_grid(self, grid_inputs: Tensor) -> Tensor:
-        """Evaluate an FNO on complete grid fields without gradient tracking."""
+    def predict_grid(self, grid_inputs: Tensor, trunk_points: Optional[Tensor] = None) -> Tensor:
+        """Evaluate an FNO or DeepONet on input fields without gradient tracking.
+
+        ``trunk_points`` (DeepONet only) defaults to the training query points.
+        """
+        if getattr(self.model, "arch", None) == "deeponet":
+            y = self._trunk_pts if trunk_points is None else trunk_points
+            with _no_grad_context(self.backend):
+                return self.model.forward(grid_inputs, y)
+        if trunk_points is not None:
+            raise ValueError("predict_grid(): trunk_points is only used by DeepONet models.")
         if not hasattr(self.model, "forward") or not hasattr(self.model, "ndim"):
             raise TypeError("predict_grid() is available only for FNO models.")
         b = self.backend

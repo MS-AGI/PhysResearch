@@ -19,9 +19,9 @@ Symplecticity likewise constrains the SympNet map; none of these statements
 guarantees exact energy conservation by a finite-step numerical rollout.
 
 Runnable versions of everything below live in
-[`hamiltonian_dynamics.py`](../examples/hamiltonian_dynamics.py),
-[`lagrangian_dynamics.py`](../examples/lagrangian_dynamics.py) and
-[`deep_ritz_poisson.py`](../examples/deep_ritz_poisson.py).
+[`hamiltonian_dynamics.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/hamiltonian_dynamics.py),
+[`lagrangian_dynamics.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/lagrangian_dynamics.py) and
+[`deep_ritz_poisson.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/deep_ritz_poisson.py).
 
 ## Hamiltonian network (HNN)
 

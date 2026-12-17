@@ -1,4 +1,4 @@
-"""Install benchmark dependencies and run the four benchmark scripts in order."""
+"""Install benchmark dependencies and run the nine benchmark scripts in order."""
 from __future__ import annotations
 
 import argparse
@@ -38,6 +38,16 @@ WORKLOADS = (
         "benchmarks/hamiltonian_oscillator.py",
         ["--steps", "3500"],
     ),
+    ("gnn-diffusion", "GNN graph diffusion / Torch",
+     "benchmarks/gnn_diffusion.py", ["--steps", "200"]),
+    ("deeponet-antiderivative", "DeepONet antiderivative / Torch",
+     "benchmarks/deeponet_operator.py", ["--steps", "3500"]),
+    ("integro-pinn", "Volterra IDE PINN / Torch",
+     "benchmarks/integro_pinn.py", ["--steps", "3500"]),
+    ("ide-classical", "Classical IDE solvers / NumPy",
+     "benchmarks/ide_classical.py", ["--steps", "800"]),
+    ("knn-graph-build", "kNN graph build / NumPy",
+     "benchmarks/knn_graph_build.py", ["--steps", "20"]),
 )
 
 
@@ -207,7 +217,7 @@ def main() -> int:
     )
     report["finished_at"] = _timestamp()
     _write_json(report_path, report)
-    print(f"All four workloads were attempted; see {report_path}")
+    print(f"All {len(WORKLOADS)} workloads were attempted; see {report_path}")
     return 0
 
 

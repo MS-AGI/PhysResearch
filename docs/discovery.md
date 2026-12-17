@@ -90,7 +90,7 @@ fits equations with a first time derivative; `time_order=2` fits equations
 with a second time derivative, such as wave equations. `noise_std` can supply
 known measurement-noise standard deviations; otherwise PhysAI estimates
 them. The full argument list and defaults are in the
-[`discover_pde` API](../src/physai/core/discovery.py).
+[`discover_pde` API](https://github.com/MS-AGI/PhysAI/blob/main/src/physai/core/discovery.py).
 
 ## Interpret warnings and validate the result
 

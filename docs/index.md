@@ -7,8 +7,14 @@ equation from data, and cross-check one answer against another.
 
 These pages are written for physicists. They assume you know what a PDE, a
 boundary condition and a Lagrangian are, and they assume **no** machine-learning
-background. Every ML term is translated into physics language the first time it
-appears (see also the [glossary](glossary.md)).
+background. Each page starts from the physical problem; where a numerical term
+is needed it is given its physics reading the first time it appears (see also
+the [glossary](glossary.md)).
+
+**New here? Read [What PhysAI does for you](overview.md) first.** It explains,
+in one place, the equations that are already built in (including Maxwell,
+Dirac and Einstein), the three ways to solve, what `AutoOptimizer` decides for
+you, and how to check the result.
 
 ## What PhysAI covers
 
@@ -19,6 +25,9 @@ appears (see also the [glossary](glossary.md)).
 | Describe the domain | Signed-distance primitives, CSG, imported meshes, mixed boundary conditions | [Boundaries and geometry](guide_b_and_g.md) |
 | Solve it | Neural: PINN, Fourier Neural Operator, spectral-element operator, Deep Ritz. Classical: Dedalus, embedded-boundary finite differences, native adapters | [Tutorial 1](tutorial1.md) |
 | Preserve structure | Hamiltonian, Lagrangian and symplectic models | [Hamiltonian and Lagrangian models](guide_h_and_l.md) |
+| Learn on meshes and point clouds | Message-passing graph neural network | [Graph neural networks](guide_i_g_d.md#graph-neural-networks) |
+| Learn operators | DeepONet | [Integral equations and operator learning](guide_i_g_d.md#deeponet) |
+| Solve integral equations | Volterra and Fredholm, classical and neural | [Integral equations and operator learning](guide_i_g_d.md#integro-differential-equations) |
 | Fit coefficients | Estimate unknown parameters from measurements | [Inverse problems](guide_inv.md) |
 | Discover equations | Sparse inference of an evolution equation from gridded data | [Data-to-PDE discovery](discovery.md) |
 | Check the answer | Cross-validation against classical solvers, exact solutions, conservation laws | [Validating a solution](guide_val.md) |
@@ -28,7 +37,7 @@ appears (see also the [glossary](glossary.md)).
 
 | If you want to… | Read |
 | --- | --- |
-| Understand what the method actually does, and when to trust it | [Concepts: a physicist's view of PINNs](concepts.md) |
+| See how a physical problem maps onto PhysAI, and when to trust a result | [Concepts: from a physical problem to a checked solution](concepts.md) |
 | Plot an equation or explore special functions interactively | [Simulator and graphing dashboard](simulator.md) |
 | Browse and run the checked-in examples | [Runnable examples](examples.md) |
 | Infer a governing PDE from gridded measurements | [Data-to-PDE discovery](discovery.md) |
@@ -38,28 +47,32 @@ appears (see also the [glossary](glossary.md)).
 | Solve *your own* equation, not one from the built-in list | [Tutorial 2: register your own PDE](tutorial2.md) |
 | Put boundary conditions on a non-rectangular domain | [Boundary conditions and geometry](guide_b_and_g.md) |
 | Learn Hamiltonian/Lagrangian dynamics or symplectic flow maps | [Hamiltonian and Lagrangian models](guide_h_and_l.md) |
+| Work on meshes and point clouds | [Graph neural networks](guide_i_g_d.md#graph-neural-networks) |
+| Map input functions to solutions (operator learning) | [Integral equations and operator learning](guide_i_g_d.md#deeponet) |
+| Solve Volterra or Fredholm integral equations | [Integral equations and operator learning](guide_i_g_d.md#integro-differential-equations) |
 | Fit an unknown coefficient (diffusivity, coupling, …) to measurements | [Inverse problems](guide_inv.md) |
 | Decide whether a trained network is right | [Validating a solution](guide_val.md) |
 | Look up a built-in equation, its sign conventions and its field ordering | [Equation reference](reference.md) |
-| Decode a machine-learning term | [Glossary](glossary.md) |
+| Look up a numerical or machine-learning term | [Glossary](glossary.md) |
 | Fix an error or a bad result | [Troubleshooting](troubleshooting.md) |
 
-## The neural-solver picture in 60 seconds
+## From physics to a checked solution, in 60 seconds
 
 ```
- physics you write                 what PhysAI does                      what you get
- ─────────────────                 ────────────────                      ────────────
- equation  F[u] = 0     ──►   u_θ(x, t) = neural network ansatz   ──►   u_θ(x, t): a smooth,
- domain  Ω × [0, T]            sample points in Ω                        differentiable function
- boundary + initial data       minimise  ⟨|F[u_θ]|²⟩ + ⟨|BC|²⟩ + ⟨|IC|²⟩  you can evaluate anywhere
-                               (derivatives by automatic differentiation)
+ what you state                  what PhysAI does                          what you check
+ ──────────────                  ────────────────                          ──────────────
+ law          F[u] = 0     ──►   builds a residual from the registry,  ──►  exact solutions, conserved
+ domain       Ω × [0, T]         LaTeX, or your own Python                   quantities, limits and symmetries
+ data         B[u] = g           solves with a classical or neural method    residual at fresh points
+ unknowns     α, c, …            fits unknown coefficients to measurements   an independent classical solver
 ```
 
-PINN training does not use a spatial mesh or explicit time-stepping. The
-network represents the solution, and the training objective is a weighted
-mean-square violation of the equation and constraints at sampled points. Even
-zero sampled loss does not prove that the constraints hold everywhere in the
-domain.
+A neural solver uses no spatial mesh and no explicit time-stepping. The
+solution is a trial function u_θ(x, t) with derivatives from automatic
+differentiation, and its parameters are adjusted to reduce the mean-square
+violation of the law and the data at sampled points. Even zero sampled
+violation does not prove the constraints hold everywhere in the domain, which
+is why checking against the physics is part of the workflow, not an extra.
 
 ## Install
 

@@ -3470,6 +3470,8 @@ def register_pde(
         Re-running a notebook cell that redefines *your own* class (same module and
         qualname) is accepted without it.
 
+    Notes
+    -----
     The call is atomic: on any error nothing is registered. Returns ``cls``.
     """
     if cls is None:

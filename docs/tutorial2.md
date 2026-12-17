@@ -10,7 +10,7 @@ register it. Here we do advection–diffusion with a drift velocity v:
 ```
 
 The exact solution is  u = e^(−Dt) sin(x − vt): a decaying travelling wave.
-Full script: [`examples/tutorial_custom_pde.py`](../examples/tutorial_custom_pde.py).
+Full script: [`examples/tutorial_custom_pde.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/tutorial_custom_pde.py).
 
 ## 1. Write the residual
 
@@ -46,7 +46,7 @@ so the same residual works on every backend.
 
 **Several equations or fields.** Return `b.stack([eq1, eq2, …], axis=-1)`,
 and read field `j` as `model_fn(z)[..., j]`. See
-[`maxwell_animation.py`](../examples/maxwell_animation.py) (six fields, eight
+[`maxwell_animation.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_animation.py) (six fields, eight
 equations).
 
 ## 2. Register it
@@ -107,7 +107,7 @@ epochs, but you may need a different budget or configuration for your problem.
 For equations you would rather type than code, `register_latex_pde(...)` and
 `build_latex_residual(...)` turn LaTeX into a registered residual. See the
 "Register a PDE from LaTeX" section of the README and
-[`maxwell_latex_register.py`](../examples/maxwell_latex_register.py). Vector,
+[`maxwell_latex_register.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_latex_register.py). Vector,
 tensor and spinor fields need
 explicit component shapes and integer indices, and the parser does not infer
 metrics or index conventions for you.

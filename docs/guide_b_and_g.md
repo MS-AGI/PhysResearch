@@ -93,7 +93,7 @@ the hard one.
   For a problem with more than one coordinate the shift vector has one entry
   per spatial axis. See [Tutorial 2](tutorial2.md) for a
   working 1-D example and
-  [`maxwell_animation.py`](../examples/maxwell_animation.py) for another.
+  [`maxwell_animation.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_animation.py) for another.
 * **Vector fields.** For an equation with several fields, `value` should
   return one column per field (shape `(len(x), n_fields)`).
 * **Initial conditions** are not boundary conditions. Pass them to the
@@ -105,4 +105,4 @@ By default boundary data is enforced **softly**: it is one more term in the
 loss. This is simple and general, but it is satisfied only approximately.
 Where a Dirichlet condition matters to many digits, the PINN model supports
 **hard constraints** (building the boundary value into the ansatz so it holds
-exactly); see `physai.models.pinn` and the [Deep Ritz example](../examples/deep_ritz_poisson.py) for the pattern.
+exactly); see `physai.models.pinn` and the [Deep Ritz example](https://github.com/MS-AGI/PhysAI/blob/main/examples/deep_ritz_poisson.py) for the pattern.

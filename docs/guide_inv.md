@@ -36,7 +36,7 @@ print("Estimated diffusivity:", trainer.coefficients["alpha"])
 you can plot it and see whether it has stopped moving.
 
 The complete, runnable synthetic example is
-[`inverse_heat_diffusivity.py`](../examples/inverse_heat_diffusivity.py).
+[`inverse_heat_diffusivity.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/inverse_heat_diffusivity.py).
 
 ## Use inverse fitting in Workbench
 
@@ -104,7 +104,7 @@ An inverse problem is only as good as its data.
   collocation points and 200 epochs, and only checks that the estimate moves
   toward the known value; it is not evidence of convergence or of a particular
   accuracy. The runnable
-  [`inverse_heat_diffusivity.py`](../examples/inverse_heat_diffusivity.py)
+  [`inverse_heat_diffusivity.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/inverse_heat_diffusivity.py)
   uses 2048 collocation points and 5000 epochs, but its result is still
   dependent on the run and should be checked against fresh residual points.
 * **Learning rate.** A positive coefficient is learned in log space, so at the

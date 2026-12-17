@@ -1,4 +1,4 @@
-# Glossary: machine-learning terms in physics language
+# Glossary: numerical and machine-learning terms in physics language
 
 | Term | Meaning in PhysAI |
 | --- | --- |
@@ -9,6 +9,7 @@
 | **Collocation points** | The points where the PDE is enforced. The residual is averaged over them, like Monte-Carlo quadrature. |
 | **Cross-validation** (in PhysAI) | Comparing the network with an *independent classical solver*, not the ML sense of train/test splits. |
 | **Deep Ritz** | Minimising an energy functional directly, the neural version of the Rayleigh–Ritz method. |
+| **GNN** | Graph neural network: nodes exchange learned messages along edges; see [that guide](guide_i_g_d.md#graph-neural-networks). |
 | **Dirichlet / Neumann / Robin / periodic** | Boundary-condition types, as usual. |
 | **Epoch / step** | One optimiser iteration. PhysAI's `max_epochs` counts these. |
 | **FNO** | Fourier Neural Operator: learns a map between functions, for example from an initial condition to the solution. |

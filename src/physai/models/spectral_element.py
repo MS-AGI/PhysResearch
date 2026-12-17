@@ -137,7 +137,7 @@ class TensorCPMath:
     ) -> BackendTensor:
         """
         Computes the inner product between two CP tensors A and B across batches.
-        Formula: <A, B> = Sum_{r1, r2} Prod_d <factors_A[d][:, r1], factors_B[d][:, r2]>
+        Formula: ``<A, B> = Sum_{r1, r2} Prod_d <factors_A[d][:, r1], factors_B[d][:, r2]>``
         Shapes: factors_A[d] -> (Batch, Rank_A, N_modes)
                 factors_B[d] -> (Batch, Rank_B, N_modes)
         Returns: (Batch,) tensor of inner products.
@@ -366,6 +366,8 @@ def build_separable_linear_operator(
         since both use the identical ``2.0 / width`` factor — not the
         absolute physical meaning of "width" in isolation.
 
+    Notes
+    -----
     IMPORTANT — separability limit on zeroth-order (reaction) terms:
     ``USENOCPModule.compute_residuals_and_boundaries`` builds
     ``sum_{d_op} (identity on every axis except d_op, L applied along
@@ -622,7 +624,7 @@ class USENOCPModule:
     def get_cp_factors(self, t: BackendTensor) -> List[List[BackendTensor]]:
         """
         Decodes network out-stream into structure-safe 1D Factor groups.
-        Structure: output[element_idx][dimension_idx] -> Tensor(Batch, Rank, N_modes)
+        Structure: ``output[element_idx][dimension_idx]`` -> Tensor(Batch, Rank, N_modes)
         """
         batch_size = t.shape[0]
         b = self.backend

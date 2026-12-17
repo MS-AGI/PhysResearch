@@ -31,6 +31,8 @@ class HNN(PINN):
     use_residual : use residual connections when supported by the backend.
     diff_mode : autodiff mode for ``dH/dz`` (defaults to reverse mode).
 
+    Notes
+    -----
     ``Trainer`` fits the vector field from state/derivative pairs by passing
     these states as ``data_points`` and measured ``[q_dot, p_dot]`` values as
     ``data_values``. This requires no PDE residual or collocation points.

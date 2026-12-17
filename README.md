@@ -25,7 +25,7 @@ If you use PhysAI, neural operators, or its cross-validation tools in academic w
 
 ### From Field Equations to Checked Solutions
 
-Write the equation as you would on paper, set the domain and the boundary and initial data, then simulate, solve, fit or discover, and check the answer.
+Write the equation as you would on paper, set the domain and the boundary and initial data, then simulate, solve, fit or discover, and check the answer against the physics.
 
 <table>
   <tr>
@@ -36,32 +36,462 @@ Write the equation as you would on paper, set the domain and the boundary and in
   </tr>
 </table>
 
-*Start here if you think in equations, boundary conditions and Lagrangians rather than in neural-network architectures. Part 2, below, is the same library described for scientific-ML practitioners.*
+*Start here if you think in equations, boundary conditions and Lagrangians rather than in network architectures. Part 2, below, describes the same library for scientific-ML practitioners.*
 
-PhysAI is a research framework for physics and mathematics, centred on differential equations. You write down the physics (an equation, a domain, boundary and initial conditions); PhysAI can solve it with neural or classical methods, fit unknown coefficients to measurements, infer an equation from data, and cross-check one answer against another. In the neural (PINN) solvers, the network is a trial function u<sub>θ</sub>(x, t); automatic differentiation computes its derivatives, and training minimises sampled mean-square violations of the equation and constraints. Zero empirical loss means those violations vanish at the points evaluated; it does not by itself establish that the PDE holds throughout the continuous domain. PINN training does not require a spatial mesh or explicit time-stepping.
+PhysAI is built so that you state the physics and the library supplies the
+rest: the equation (often already written), the geometry handling, the choice
+of network and optimiser, the hardware plan, an independent check, and the
+plots. This section explains each of those pieces, what it decides for you, and
+the few lines you write to use it. The linked guides go deeper on single topics; this
+section shows how they fit together.
 
-**What it is good for.** Inverse problems (fitting a diffusivity, wave speed or coupling to measurements); irregular geometries defined by signed-distance functions or imported meshes; structure-preserving models of mechanics (Hamiltonian, Lagrangian, symplectic networks); and smooth, differentiable surrogates of a solution. **What it is not.** On a plain forward problem a spectral or finite-element code is often faster and more accurate. PINN accuracy and runtime depend on the problem, sampling, configuration, backend and hardware; run the linked tutorial to measure them for your setup. PhysAI's cross-validation tools make comparisons possible, and you should make them.
+| You provide | PhysAI supplies |
+| --- | --- |
+| The equation: a registry name, LaTeX, tensor notation, or a short Python residual | 57 ready-made residuals, including Maxwell-type fields, Dirac, Einstein, Gross–Pitaevskii, relativistic fluids, Navier–Stokes; LaTeX and abstract-index compilers to differentiable residuals |
+| The region and the boundary and initial data | Box, ball, cylinder, torus, polygon, CSG and imported meshes; Dirichlet, Neumann, Robin and periodic conditions on any part of the boundary |
+| Nothing else, to get a first answer | `autosolve`: a one-call solver that sizes itself and checks its own residual |
+| A short problem description, for a neural solver | `AutoOptimizer`: architecture, learning rate, optimiser, sample counts, loss weights, precision, memory fit |
+| A question about measurements | Inverse fitting of coefficients and fields; sparse discovery of an equation from gridded data |
+| Trajectories of a conservative system | Hamiltonian, Lagrangian and symplectic models with the structure built in |
+| A wish to check the answer | Cross-validation against Dedalus, finite differences, FiPy, FEniCS or Meep; metrics; residual maps; N-D plots and animation |
 
-**Six steps.** (1) Nondimensionalise so variables are O(1). (2) Describe the domain. (3) Pick a built-in equation from the registry (57 of them) or register your own. (4) Let `AutoOptimizer` choose network size, learning rate and loss weights. (5) Sample interior, boundary and initial points and train. (6) Validate against an exact solution, a classical solver and conservation laws.
+## 1. The equations are already written
 
-Input points are rows `[x₁, …, x_d, t]` (space first, **time last**). A residual is the left-hand side minus the right-hand side of your equation.
+### Registry by physics area
+
+`PDE_REGISTRY` holds 57 distinct residuals (64 names, because some are
+aliases). Use one by name:
+
+```python
+from physai.core.pde_residual import build_residual
+
+residual = build_residual("heat", backend, alpha=0.1)
+```
+
+The same name works in `ProblemSpec(pde_name="heat", ...)` and in
+`autosolve(..., pde="heat", ...)`.
+
+| Area | Registry names |
+| --- | --- |
+| Elliptic and static | `poisson`, `laplace`, `helmholtz`, `darcy`, `biharmonic`, `eikonal`, `stokes`, `brinkman_darcy` |
+| Diffusion, reaction, pattern formation | `heat`, `reaction_diffusion`, `fisher_kpp`, `allen_cahn`, `cahn_hilliard`, `gray_scott`, `swift_hohenberg`, `fitzhugh_nagumo`, `dendritic_solidification`, `phase_field_crystal` |
+| Waves | `wave`, `viscous_wave`, `klein_gordon`, `sine_gordon_2d` |
+| Nonlinear transport, solitons | `advection`, `burgers`, `kdv`, `kuramoto_sivashinsky`, `kadomtsev_petviashvili`, `boussinesq_wave` |
+| Fluids | `navier_stokes`, `euler`, `shallow_water_2d`, `boussinesq_convection`, `relativistic_fluid`, `quantum_relativistic_fluid` |
+| Quantum, dispersive | `schrodinger`, `nls`, `bose_einstein` (Gross–Pitaevskii), `dirac`, `fermi_gas`, `complex_ginzburg_landau_2d` |
+| Kinetic, condensed matter | `fokker_planck`, `drift_diffusion_poisson`, `phonon` |
+| Gravity | `einstein_field` |
+
+The [equation table](docs/equations.md) lists the implemented form, outputs,
+coordinate order and unit convention of every entry.
+
+### The demanding ones, explained
+
+**Einstein field equations** (`einstein_field`). The full nonlinear
+G<sub>μν</sub> + Λg<sub>μν</sub> = 8πT<sub>μν</sub> for a general symmetric
+4-D metric, with no stationarity or symmetry assumption. The network predicts
+the ten independent metric components in the order
+`[g_tt, g_tx, g_ty, g_tz, g_xx, g_xy, g_xz, g_yy, g_yz, g_zz]` at points
+`[t, x, y, z]`. The Christoffel symbols, Riemann tensor, Ricci tensor and
+scalar are built by nested automatic differentiation, so there is no
+hand-derived connection for a specific ansatz. You supply a stress–energy
+function and a cosmological constant for non-vacuum cases. Units are
+geometric (c = G = 1) by default. Two practical notes from the source: this is
+the heaviest residual in the library (use small collocation batches or
+`diff_mode="forward"`), and an untrained network gives a degenerate metric, so
+parameterise g = η + h(x) with h starting near zero.
+[`schwarzschild_einstein_residual.py`](examples/schwarzschild_einstein_residual.py)
+fits a Schwarzschild exterior this way.
+
+**Dirac equation** (`dirac`). The Hamiltonian form
+iħ∂<sub>t</sub>ψ = (−iħc α·∇ + βmc²)ψ in 1+1, 2+1 and 3+1 dimensions. For 3+1
+the four-component spinor uses the standard Dirac representation. Each complex
+component is stored as an interleaved real and imaginary pair, so a 3+1-D
+network has eight outputs `[u1, v1, …, u4, v4]` at points `[x, y, z, t]`.
+Mass, ħ and c are keyword arguments.
+[`dirac_eqn.py`](examples/dirac_eqn.py)
+trains against an exact plane wave.
+
+**Maxwell.** Registered from its equations, with sources included as fields.
+[`maxwell_latex_register.py`](examples/maxwell_latex_register.py)
+writes all eight component equations (Gauss, Ampère–Maxwell, no magnetic
+charge, Faraday) in LaTeX and registers them in one call. A hand-written 1-D
+version is in
+[`maxwell_animation.py`](examples/maxwell_animation.py).
+
+**Quantum gases and relativistic fluids.** `bose_einstein` is the
+Gross–Pitaevskii equation with an optional trap, `fermi_gas` closes the fluid
+equations with the degenerate-Fermi pressure, `relativistic_fluid` and
+`quantum_relativistic_fluid` add the Lorentz factor and the Bohm quantum
+potential.
+
+### Your own law, three ways
+
+**1. LaTeX, for scalar equations.**
+`register_latex_pde` compiles a LaTeX equation into a differentiable residual
+and registers it, so it behaves like a built-in:
+
+```python
+from physai import register_latex_pde
+
+register_latex_pde(
+    "custom_burgers",
+    r"\frac{\partial u}{\partial t} + u\frac{\partial u}{\partial x}"
+    r" - \nu\frac{\partial^2 u}{\partial x^2} = 0",
+    fields=("u",), coordinates=("x", "t"), parameters={"nu": 0.01},
+)
+```
+
+For vector or tensor fields declare `field_shapes` and write one scalar
+equation per component, as in the Maxwell example.
+
+**2. Abstract-index tensor notation.** With the optional Cadabra engine
+(`pip install "physai[field-theory]"`), declare an index space, tensors,
+metric and connection, and write the equation with indices:
+
+```python
+from physai import CadabraTensorContext, build_tensor_latex_residual
+
+ctx = CadabraTensorContext()
+ctx.add_index_space("space", 1, coordinates=("x",), metric_components=[[1.0]])
+ctx.add_tensor("A", (("space", "up"),))
+ctx.add_tensor("Gamma", (("space", "up"), ("space", "down"), ("space", "down")))
+ctx.bind_components("Gamma", [[[2.0]]])
+divergence = build_tensor_latex_residual(
+    r"\nabla_{\mu} A^{\mu} = 0", backend, context=ctx,
+    connections={"space": "Gamma"},
+)
+```
+
+Cadabra handles dummy indices, symmetries, Clifford products and Fierz
+identities; PhysAI expands the components and differentiates them with the
+backend. Metrics, gamma matrices, tetrads and connections stay explicit data
+that you supply.
+
+**3. A short Python residual.** Subclass `PDEResidual`, return the residual
+components, and register it with a few hints for `AutoOptimizer`:
+
+```python
+from physai.core.pde_residual import PDEResidual, register_pde
+
+class MyPDE(PDEResidual):
+    def __init__(self, backend, k=1.0, *, diff_mode="reverse"):
+        super().__init__(backend, k=k, diff_mode=diff_mode)
+        self.k = k
+
+    def __call__(self, model_fn, points):
+        b = self.backend
+        g = b.grad(lambda q: b.sum(model_fn(q)[..., 0]), mode=self.diff_mode)(points)
+        u_x, u_t = g[..., 0], g[..., -1]
+        return u_t + self.k * u_x          # advection, for illustration
+
+register_pde("my_pde", MyPDE, meta={"order": 1, "nonlinear": False})
+```
+
+Registration is atomic and validated. After it, `build_residual("my_pde", ...)`,
+`ProblemSpec(pde_name="my_pde", ...)`, `AutoOptimizer` and `autosolve` all
+accept the name.
+
+## 2. Three ways to solve, from least to most effort
+
+### One call: `autosolve`
+
+`autosolve` solves a registered or custom residual by collocation with a
+Gaussian radial-basis field and SciPy nonlinear least squares. There is no
+training loop. It sizes the number of centres and residual points from the
+geometry and the equation, balances the equation block against the constraint
+blocks, picks the kernel width on a small pilot problem, adds regularisation
+if the system is ill-conditioned, and reports its own residual.
+
+```python
+import numpy as np
+from physai import BoundaryConditionSet, autosolve, box
+from physai.backends import get_backend
+
+backend  = get_backend("torch")
+geometry = box([(0.0, 1.0)])                       # x in [0, 1]
+
+bcs = BoundaryConditionSet(geometry)               # u = 0 at both ends
+for end in (0.0, 1.0):
+    bcs.add("dirichlet", value=lambda p: np.zeros(len(p)),
+            region=lambda p, end=end: np.isclose(p[:, 0], end), name=f"x_{end}")
+
+x0 = np.linspace(0.0, 1.0, 64)                     # u(x, 0) = sin(pi x)
+solution = autosolve(
+    geometry=geometry, pde="heat", residual_kwargs={"alpha": 0.1},
+    backend=backend, time_domain=(0.0, 1.0), boundary_conditions=bcs,
+    ic_points=np.column_stack([x0, np.zeros_like(x0)]), ic_values=np.sin(np.pi * x0),
+)
+```
+
+The result is a dictionary: `coordinates` and `values` (a dict of named
+fields on an evaluation grid), `model_fn` (a callable you can evaluate
+anywhere), `residual_norm` and `validation_residual_norm`, and `diagnostics`.
+On one CPU run of this exact script the solve took about 6 seconds and the
+relative L2 error against e<sup>−απ²t</sup> sin(πx) was about 3×10⁻⁶; your
+numbers will depend on the machine and the problem.
+
+Use it for a quick, smooth-problem answer on any geometry, or as the
+independent reference for a neural solution. By default it raises if it did not
+converge (`require_convergence=True`). Convergence still depends on the
+equation, the constraints and the geometry.
+
+### A neural solver with an automatic plan: `AutoOptimizer`
+
+Describe the problem and let `AutoOptimizer` plan everything else:
+
+```python
+from physai import AutoOptimizer, DomainSpec, ProblemSpec
+from physai.backends import get_backend
+
+backend = get_backend("torch", device="auto")
+domain  = DomainSpec(spatial_dims=1, bounds=[(0.0, 1.0)], time_domain=(0.0, 1.0))
+spec    = ProblemSpec(pde_name="heat", domain=domain)
+config  = AutoOptimizer(backend, hardware="auto").analyse(spec)
+```
+
+`analyse` prints a summary and returns a frozen `RuntimeConfig`. This is real
+output for the heat equation on a two-thread CPU:
+
+```
+  Stiffness proxy κ        : 0.345
+  Architecture             : PINN
+  Layer sizes              : (2, 128, 128, 128, 128, 128, 1)
+  Activation               : tanh
+  Residual connections     : True
+  Optimizer                : adam  lr=8.62e-04
+  Scheduler                : cosine
+  Collocation pts          : 4096
+  Boundary pts             : 1024
+  Loss weights             : {'pde': 1.0, 'bc': 134.5, 'ic': 6.72, 'data': 1.0}
+  Loss strategy            : grad_norm  (every 1000 steps)
+  RAR enabled              : False  (interval=2000)
+  L-BFGS phase             : True
+  Precision                : float32
+  Hardware                 : device=cpu  threads=2
+  Memory (est. / budget)   : 0.23 GiB / 4.19 GiB
+```
+
+In physics terms, each line is a decision you would otherwise make by trial
+and error:
+
+* **Stiffness proxy κ** is a 0–1 score from the equation order,
+  nonlinearity, stiffness flag, domain aspect ratio and time horizon. A larger
+  κ pushes the plan toward a smaller step size, float64 and an L-BFGS polish.
+* **Architecture**: with `model_arch="auto"` it chooses between a
+  Fourier-feature PINN and a Fourier Neural Operator from the equation's
+  metadata and the domain. You can name any architecture directly: `"pinn"`,
+  `"fno"`, `"spectral_element"`, `"hnn"`, `"lnn"`, `"field_lnn"` or
+  `"deep_ritz"`.
+* **Network size, activation and skips** scale with the equation's
+  complexity.
+* **Optimiser and schedule** are Adam with a cosine schedule, optionally
+  followed by L-BFGS fine-tuning.
+* **Collocation and boundary points** scale with the dimension and the
+  equation order.
+* **Loss weights** start from literature priors (the boundary and
+  initial-condition terms are weighted up) and, with
+  `loss_strategy="auto"`, are rebalanced during training from gradient norms.
+* **RAR** (residual-adaptive refinement) adds points where the residual is
+  largest, when the problem calls for it.
+* **Precision** is float64 for stiff problems and float32 otherwise.
+* **Hardware** (opt-in with `hardware="auto"`) fits point counts, batch size
+  and network size to the device's free memory, falls back from float64 where
+  a device has none, and sets CPU threads from the container's quota. Every
+  decision is listed in `config.training.hardware_notes`.
+
+Everything is overridable through `ProblemSpec` (`n_collocation`,
+`n_bc_points`, `max_epochs`, `target_loss`, `use_lbfgs_phase`,
+`loss_strategy`, `extra_params`). A count you set yourself is never changed by
+the planner.
+
+Then you supply the sample points and train. The shipped examples show the
+whole pattern with the plan applied end to end (via
+[`examples/_common.py`](examples/_common.py)):
+
+```python
+from physai.trainer import Trainer
+
+trainer = Trainer(backend, config, model, residual,
+                  collocation_points=T(coll),
+                  boundary_conditions=bcs, n_bc_samples=config.training.n_bc_points,
+                  ic_points=T(ic_pts), ic_values=T(ic_val))
+history = trainer.train(save_path="checkpoints/heat.npz")
+```
+
+Boundary conditions can come from a `BoundaryConditionSet` over any geometry
+(sampled on the real boundary), or be given as explicit points and values as
+in [Tutorial 1](docs/tutorial1.md). `train` logs `pde=`, `bc=`, `ic=` (and `data=`)
+separately, optionally shows a live terminal dashboard, and can write a PDF
+training report.
+
+### Your own model on your own law
+
+Everything above works the same for a residual you registered in section 1.
+That is the intended route for new physics: write or compile the residual
+once, then use `autosolve`, `AutoOptimizer`, inverse fitting and
+cross-validation unchanged.
+
+## 3. Geometry and boundary conditions
+
+A `Geometry` is a signed-distance description. Primitives: `box`, `ball`,
+`cylinder`, `torus`, `polygon`, half-spaces, ellipsoids and capsules.
+Combinators: `union`, `intersection`, `difference`, `smooth_union`, `invert`.
+Any plain Python function can be a signed-distance function, and
+`geometry_from_file(...)` loads `.stl`, `.obj`, `.ply` and `.off` meshes.
+
+```python
+from physai import ball, box, difference
+
+plate = difference(box([(-1, 1), (-1, 1)]), ball((0.0, 0.0), 0.3))   # square with a hole
+```
+
+`DomainSpec(geometry=plate, bounds=...)` makes sampling follow the true shape.
+A `BoundaryConditionSet` attaches Dirichlet, Neumann, Robin or periodic
+conditions to any region (`face_region(axis, side)`, `everywhere`, or your own
+predicate), each with its own value function. Hard constraints can also build
+a condition into the ansatz so it holds exactly.
+See [Boundaries and geometry](docs/guide_b_and_g.md).
+
+## 4. Beyond a forward solve
+
+### Fit unknown coefficients to measurements
+
+Mark the unknowns, supply the observations, and the network and the
+coefficient are fitted together:
+
+```python
+from physai.core.inverse import TrainableCoefficient
+from physai.core.pde_residual import HeatResidual
+
+trainer = Trainer(
+    backend, config, model, HeatResidual(backend, alpha=0.05),   # deliberate wrong guess
+    collocation_points=collocation_points,
+    data_points=observation_points, data_values=observed_values,
+    trainable_coefficients=[TrainableCoefficient("alpha", initial=0.05, positive=True)],
+)
+history = trainer.train()
+print(trainer.coefficients["alpha"])
+```
+
+`TrainableField` learns a coefficient that varies in space. The measurements
+must actually determine the coefficient; see
+[Inverse problems](docs/guide_inv.md).
+
+### Discover the equation from field data
+
+`discover_pde` takes a gridded field (time last), builds a library of
+candidate terms (derivatives and powers), and selects a sparse equation by
+regression, with a weak form for noisy data:
+
+```python
+from physai.core.discovery import discover_pde
+
+result = discover_pde(u, [x, t], fields=["u"], periodic=True,
+                      method="weak", max_derivative=2, max_power=1)
+print(result.summary())      # terms, coefficients, uncertainty, held-out error
+print(result.to_latex())
+residual = result.to_residual(backend)    # use the discovered law like any other
+```
+
+See [Data-to-PDE discovery](docs/discovery.md).
+
+### Conservative dynamics
+
+For trajectory data from a system with a conserved structure, `HNN` learns a
+scalar Hamiltonian H(q, p), `LNN` a Lagrangian L(q, q̇), and `SympNet` a
+symplectic map, so the structure comes from how the network is differentiated
+rather than from a penalty. Field Lagrangians use `LagrangianFieldNetwork`
+with an Euler–Lagrange residual. `DeepRitz` minimises an energy functional.
+See [Hamiltonian and Lagrangian models](docs/guide_h_and_l.md).
+
+### Integral equations, operators and meshes
+
+`physai.integro` solves Volterra and Fredholm equations classically and with
+PINNs. `build_deeponet` learns operators from input functions to solutions.
+`build_gnn` and `knn_graph` handle meshes and point clouds. See
+[Integral equations](docs/guide_i_g_d.md) and [Graph neural networks](docs/guide_gnn.md).
+
+## 5. Check the answer inside the same workflow
+
+`Trainer.cross_validate(...)` runs an independent classical solve and compares
+it with the trained network on the same points, returning absolute and
+relative L2 errors:
+
+```python
+metrics = trainer.cross_validate(
+    domain_type="chebyshev", bounds=(0.0, 1.0), variables=["u"],
+    equations=["dt(u) - dx(dx(u)) = 0"], bcs=["left(u) = 0", "right(u) = 0"],
+    ics={"u": lambda x: np.sin(np.pi * x)}, stop_time=0.1, grid_points=128,
+)
+# {"u_l2_abs": ..., "u_l2_rel": ..., "u_n_compared": ...}
+```
+
+Box domains use Dedalus. For arbitrary geometry the reference is a
+sparse embedded-boundary finite-difference solve or `autosolve`. FiPy, FEniCS,
+FEniCSx and Meep are available through `solver_method=`. For the classical
+stack, run `python -m physai.solver_setup` once (it creates a separate Conda
+environment); nothing installs on `pip install physai`.
+
+Alongside it: `relative_l2_error`, `relative_linf_error`, `rmse` and
+`compute_metrics` in `physai.utils`; `plot_residual_field` to see where a
+solution is furthest from the law; `plot_spectrum`; and N-dimensional slicing,
+projection, isosurfaces and animation in `physai.visualization_nd`.
+Conservation laws, limits and symmetries are checked by evaluating them on
+the returned field; [Validating a solution](docs/guide_val.md) lists the checks.
+
+## 6. Installation, backends and tools
+
+```bash
+pip install "physai[torch]"         # also [jax], [tensorflow], [paddle], [all]
+pip install "physai[field-theory]"  # Cadabra tensor algebra (Linux)
+python -m physai.solver_setup       # classical solvers, in a Conda environment
+```
+
+One abstract backend runs PyTorch, JAX, TensorFlow or PaddlePaddle, so a
+residual is written once. `physai[dashboard]` adds a live terminal dashboard,
+and `physai[chat]` a local chat panel. `simulate(...)` plots formulas with
+NumPy and SciPy only. The [WorkBench](https://physai-workbench.vercel.app)
+generates complete PhysAI scripts from a geometry, an equation and a method,
+and can run them against a local runtime started with `physai-workbench`
+(`pip install "physai[workbench-local]"`).
+
+## What it does not do
+
+* PhysAI does not convert units. Choose one system or nondimensionalise.
+* A neural solution lowers sampled residuals; it does not prove the equation
+  holds everywhere. Check it as in section 5.
+* On a plain forward problem a spectral or finite-element code can be faster
+  and more accurate. Cross-validation exists so that comparison is cheap.
+* Sharp fronts, multi-scale solutions, long horizons and fourth-order
+  equations need more effort than the defaults.
+
+## Where to read more
 
 | I want to… | Read |
 | --- | --- |
 | plot an equation or explore special functions interactively | [Simulator and graphing dashboard](docs/simulator.md) |
-| understand what the method does and when to trust it | [Concepts](docs/concepts.md) |
+| see how a physical problem maps onto PhysAI, and when to trust a result | [Concepts](docs/concepts.md) |
 | solve a first problem, checked against its exact answer | [Tutorial 1: the heat equation](docs/tutorial1.md) |
-| solve my own equation | [Tutorial 2: register your own PDE](docs/tutorial2.md) |
+| solve my own equation, from Python, LaTeX or tensor notation | [Tutorial 2: register your own PDE](docs/tutorial2.md) |
 | use a non-rectangular domain or mixed boundary conditions | [Boundaries and geometry](docs/guide_b_and_g.md) |
+| fit an unknown coefficient (diffusivity, wave speed, coupling) to data | [Inverse problems](docs/guide_inv.md) |
 | infer a governing equation from gridded field measurements | [Data-to-PDE discovery](docs/discovery.md) |
-| learn Hamiltonian/Lagrangian dynamics or symplectic flow maps | [Hamiltonian and Lagrangian models](docs/guide_h_and_l.md) |
-| fit unknown coefficients to data | [Inverse problems](docs/guide_inv.md) |
-| decide whether a trained network is right | [Validating a solution](docs/guide_val.md) |
+| learn Hamiltonian or Lagrangian dynamics, or symplectic flow maps | [Hamiltonian and Lagrangian models](docs/guide_h_and_l.md) |
+| solve Volterra or Fredholm integral equations | [Integral equations](docs/guide_i_g_d.md) |
+| work on meshes and point clouds | [Graph neural networks](docs/guide_gnn.md) |
+| decide whether a result is right | [Validating a solution](docs/guide_val.md) |
 | look up an equation and its conventions | [Equation reference](docs/reference.md) |
-| decode an ML term | [Glossary](docs/glossary.md) |
+| fit training to my GPU or CPU | [Hardware-aware training](docs/hardware.md) |
+| run a ready-made script | [Runnable examples](docs/examples.md) |
+| decode a numerical or ML term | [Glossary](docs/glossary.md) |
 | fix an error or a bad result | [Troubleshooting](docs/troubleshooting.md) |
 
-The full set starts at [docs/index.md](docs/index.md).
+## More
+
+[Runnable examples](docs/examples.md) · [Visualization and animation](#visualization-and-animation) (N-dimensional slicing, projection, isosurfaces and time-sweep animation) · [PhysAI WorkBench](https://physai-workbench.vercel.app) (interactive dashboard: simulator, inverse fitting and discovery) · [Citation](#citation)
+
+The full documentation starts at [docs/index.md](docs/index.md).
 
 ---
 
@@ -91,7 +521,7 @@ The library is organized around the physics problem, not the network architectur
 ### What's actually here
 
 * **57 governing equations**, spanning elliptic/static problems, diffusion–reaction systems, hyperbolic/wave equations, nonlinear transport, fluid dynamics, quantum and dispersive systems, kinetic/probabilistic equations, excitable media, and relativistic/quantum-field theory (general relativity, the Dirac equation, quantum-gas statistics, phonon transport) — see [Governing Equations](#governing-equations) below, and [Planned Equations](#planned-equations) for what's coming next.
-* **Seven model families**: a Fourier-feature PINN (`physai.models.pinn`), a Fourier Neural Operator (`physai.models.fno`, following Li et al., 2020), a Chebyshev-basis Unified Spectral Element Neural Operator (`physai.models.spectral_element` / `spectralpinn`), a Hamiltonian Neural Network (scalar energy with its canonical vector field), a Lagrangian Neural Network (learned scalar Lagrangian with Euler–Lagrange acceleration), a Symplectic Neural Network (structure-preserving fixed-step flow map), and Deep Ritz networks for minimizing variational energy functionals. Field LNN supports structured fields through a user-supplied first-order Lagrangian density and Euler–Lagrange residual. HNN/SympNet can model spatially discretized or modal field phase space using canonical field/momentum packing helpers. Deep Ritz supports scalar or structured vector, spinor, and tensor fields over any coordinate dimension. HNN/LNN supervised dynamics use the shared `Trainer`; field-LNN residuals use its collocation path; SympNet trajectory fitting uses `SympNetTrainer`; Deep Ritz uses `DeepRitzTrainer`.
+* **Eight model families**: a message-passing graph neural network (`physai.models.gnn`), a Fourier-feature PINN (`physai.models.pinn`), a Fourier Neural Operator (`physai.models.fno`, following Li et al., 2020), a Chebyshev-basis Unified Spectral Element Neural Operator (`physai.models.spectral_element` / `spectralpinn`), a Hamiltonian Neural Network (scalar energy with its canonical vector field), a Lagrangian Neural Network (learned scalar Lagrangian with Euler–Lagrange acceleration), a Symplectic Neural Network (structure-preserving fixed-step flow map), and Deep Ritz networks for minimizing variational energy functionals. Field LNN supports structured fields through a user-supplied first-order Lagrangian density and Euler–Lagrange residual. HNN/SympNet can model spatially discretized or modal field phase space using canonical field/momentum packing helpers. Deep Ritz supports scalar or structured vector, spinor, and tensor fields over any coordinate dimension. HNN/LNN supervised dynamics use the shared `Trainer`; field-LNN residuals use its collocation path; SympNet trajectory fitting uses `SympNetTrainer`; Deep Ritz uses `DeepRitzTrainer`.
 * **`AutoOptimizer`**: reads equation order, nonlinearity, and stiffness to emit a frozen `RuntimeConfig` — learning rate, optimizer choice (Adam, with an optional L-BFGS fine-tuning phase), collocation-point density, residual/boundary loss weighting, warm-up/curriculum schedule, network width and depth, and float32 vs. float64 precision.
 * **Hardware-aware planning** (opt-in): `AutoOptimizer(backend, hardware="auto")` fits collocation points, batch size and network size to the device's free memory, adapts float64/TF32 to what the device supports, and sets container-aware CPU threads; `get_backend(name, device="auto")` picks the best device, and `physai.calibrate_hardware()` can measure fp64 throughput. See [Hardware-aware training](docs/hardware.md).
 * **Arbitrary geometry via signed distance functions**: primitives (box, ball, cylinder, half-space, ellipsoid, torus, capsule, 2-D polygon), CSG combinators (`union`, `intersection`, `difference`, `smooth_union`, `invert`), user-defined SDFs as plain Python callables, and mesh import (`.stl`/`.obj`/`.ply`/`.off`) — with a `BoundaryConditionSet` attaching Dirichlet, Neumann, Robin, or periodic conditions to arbitrary regions of the boundary (`face_region`, `everywhere`, or a custom predicate).
@@ -229,6 +659,17 @@ For vector, spinor, tensor, or other structured fields, pass `field_shape` to `D
 ~~~bash
 python examples/deep_ritz_poisson.py
 ~~~
+
+### Graph neural networks
+
+`GNN` is an encode-process-decode message-passing network for data on meshes and point clouds. `GNNTrainer` fits it to node targets, trajectories, or a physics residual.
+
+```python
+edges = knn_graph(coords, k=6)                       # coords: [N, d]
+model = build_gnn(backend, in_features=1, out_features=1, edge_index=edges)
+trainer = GNNTrainer(model, trajectories=traj, rollout_steps=3)   # traj: [n_traj, T, N, 1]
+trainer.train(epochs=100, save_path="checkpoints/gnn")
+```
 
 ### Saving trained models
 
@@ -559,6 +1000,16 @@ from physai.visualization_nd import (
 * `interactive_nd_explorer` — an interactive slicing/projection widget for exploratory inspection of a solution field.
 
 All plotting functions return `(fig, axes)` and never call `plt.show()`, so display and saving remain under the caller's control.
+
+---
+
+## Graph, operator and integral-equation problems
+
+| Problem | Entry points | Example | Benchmark |
+| --- | --- | --- | --- |
+| Dynamics on graphs and point clouds ([guide](docs/guide_gnn.md)) | `build_gnn`, `GNNTrainer`, `knn_graph` | [`gnn_graph_diffusion.py`](examples/gnn_graph_diffusion.py) | `gnn_diffusion.py`, `knn_graph_build.py` |
+| Operator learning ([guide](docs/guide_i_g_d.md#deeponet)) | `build_deeponet` | [`deeponet_antiderivative.py`](examples/deeponet_antiderivative.py) | `deeponet_operator.py` |
+| Integral and integro-differential equations ([guide](docs/guide_i_g_d.md)) | `physai.integro` | [`volterra_integro_differential.py`](examples/volterra_integro_differential.py) | `integro_pinn.py`, `ide_classical.py` |
 
 ---
 

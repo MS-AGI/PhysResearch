@@ -12,7 +12,7 @@ u(x, 0) = sin(πx)                      (initial condition)
 with α = 0.1. The exact solution is  u(x, t) = e^(−απ²t) sin(πx).
 
 Everything below is one script. The whole thing is in
-[`examples/tutorial_heat_equation.py`](../examples/tutorial_heat_equation.py);
+[`examples/tutorial_heat_equation.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/tutorial_heat_equation.py);
 we walk through it in pieces.
 
 ## 1. Pick a backend

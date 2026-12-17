@@ -87,8 +87,10 @@ def knn_graph(coords: Any, k: int = 6) -> np.ndarray:
     x = np.asarray(coords, dtype=float)
     x = x[:, None] if x.ndim == 1 else x
     n = x.shape[0]
-    if not 0 < k < n:
-        raise ValueError("knn_graph needs 0 < k < number of nodes.")
+    if not isinstance(k, (int, np.integer)) or isinstance(k, bool) or not 0 < k < n:
+        raise ValueError("knn_graph needs an integer 0 < k < number of nodes.")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("knn_graph: coords must be finite.")
     d = ((x[:, None, :] - x[None, :, :]) ** 2).sum(-1)
     np.fill_diagonal(d, np.inf)
     senders = np.argsort(d, axis=1, kind="stable")[:, :k].reshape(-1)
@@ -274,6 +276,8 @@ class GNN:
         """Autoregressive rollout ``[n_steps + 1, ...]`` (needs in_features == out_features)."""
         if self.in_features != self.out_features:
             raise ValueError("rollout requires in_features == out_features.")
+        if not isinstance(n_steps, (int, np.integer)) or isinstance(n_steps, bool) or n_steps < 0:
+            raise ValueError("rollout: n_steps must be a non-negative integer.")
         ctx = contextlib.nullcontext() if grad else _no_grad(self.backend)
         with ctx:
             x, traj = x0, [x0]
@@ -321,15 +325,17 @@ class GNN:
     def load(self, path: str) -> None:
         if not str(path).endswith(".npz") and not Path(path).exists():
             path = f"{path}.npz"
-        data = np.load(path)
-        prefix = "param::" if any(k.startswith("param::") for k in data.files) else ""
-        missing = [k for k in self._params if prefix + k not in data.files]
-        if missing:
-            raise KeyError(f"load: checkpoint is missing parameters {sorted(missing)}.")
-        for k in self._params:
-            arr = np.asarray(data[prefix + k]).astype(self._np_dtype)
+        with np.load(path) as data:
+            prefix = "param::" if any(k.startswith("param::") for k in data.files) else ""
+            missing = [k for k in self._params if prefix + k not in data.files]
+            if missing:
+                raise KeyError(f"load: checkpoint is missing parameters {sorted(missing)}.")
+            arrays = {k: np.asarray(data[prefix + k]).astype(self._np_dtype) for k in self._params}
+        # validate everything before assigning, so a bad file leaves the model untouched
+        for k, arr in arrays.items():
             if arr.shape != self._shapes[k]:
                 raise ValueError(f"load: shape mismatch for {k!r}: {arr.shape} vs {self._shapes[k]}.")
+        for k, arr in arrays.items():
             self._params[k] = _assign_param(self.backend, self._params[k], arr)
 
     def __repr__(self) -> str:
@@ -359,8 +365,15 @@ class GNNTrainer:
     ) -> None:
         if not isinstance(model, GNN):
             raise TypeError("GNNTrainer: model must be a GNN.")
-        if rollout_steps < 1:
-            raise ValueError("GNNTrainer: rollout_steps must be >= 1.")
+        if not isinstance(rollout_steps, int) or isinstance(rollout_steps, bool) or rollout_steps < 1:
+            raise ValueError("GNNTrainer: rollout_steps must be an integer >= 1.")
+        if batch_size is not None and (
+                not isinstance(batch_size, int) or isinstance(batch_size, bool) or batch_size <= 0):
+            raise ValueError("GNNTrainer: batch_size must be a positive integer or None.")
+        if not np.isfinite(lr) or lr <= 0:
+            raise ValueError("GNNTrainer: lr must be finite and positive.")
+        if not np.isfinite(physics_weight) or physics_weight < 0:
+            raise ValueError("GNNTrainer: physics_weight must be finite and >= 0.")
         if not 0.0 <= val_fraction < 1.0:
             raise ValueError("GNNTrainer: val_fraction must be in [0, 1).")
         self.model, self.backend = model, model.backend
@@ -375,8 +388,11 @@ class GNNTrainer:
             if x is not None or y is not None:
                 raise ValueError("GNNTrainer: pass either trajectories or (x, y), not both.")
             tr = np.asarray(trajectories, dtype=dt)
-            if tr.ndim != 4 or tr.shape[1] < K + 1 or tr.shape[-1] != model.out_features:
+            if (model.in_features != model.out_features or tr.ndim != 4 or tr.shape[0] == 0
+                    or tr.shape[1] < K + 1 or tr.shape[-1] != model.in_features):
                 raise ValueError("trajectories must be [n_traj, T >= rollout_steps+1, N, F] with F_in == F_out.")
+            if not np.all(np.isfinite(tr)):
+                raise ValueError("GNNTrainer: trajectories must be finite.")
             starts = range(tr.shape[1] - K)
             x = np.concatenate([tr[:, t] for t in starts])
             tgt = np.concatenate([tr[:, t + 1:t + K + 1] for t in starts])
@@ -390,12 +406,19 @@ class GNNTrainer:
                 raise ValueError("GNNTrainer: need y targets or a residual_fn.")
             x = np.asarray(x, dtype=dt)
             x = x[None] if x.ndim == 2 else x
+            if x.ndim != 3 or x.shape[0] == 0 or x.shape[-1] != model.in_features:
+                raise ValueError(f"GNNTrainer: x must have shape [S, N, {model.in_features}]; got {x.shape}.")
+            if not np.all(np.isfinite(x)):
+                raise ValueError("GNNTrainer: x must be finite.")
             tgt = None
             if y is not None:
                 tgt = np.asarray(y, dtype=dt)
                 tgt = tgt[None] if tgt.ndim == 2 else tgt
-                if tgt.shape[:2] != x.shape[:2]:
-                    raise ValueError("GNNTrainer: x and y must share samples and nodes.")
+                if tgt.shape != x.shape[:2] + (model.out_features,):
+                    raise ValueError(
+                        f"GNNTrainer: y must have shape {x.shape[:2] + (model.out_features,)}; got {tgt.shape}.")
+                if not np.all(np.isfinite(tgt)):
+                    raise ValueError("GNNTrainer: y must be finite.")
                 tgt = tgt[:, None]                                   # [S, 1, N, F_out]
 
         self._mask = None
@@ -495,13 +518,17 @@ class GNNTrainer:
                 y = np.asarray(y, dtype=m._np_dtype)
                 y = y[None] if y.ndim == 2 else y
                 y = y[:, None] if y.ndim == 3 else y
+        if y is None and self.residual_fn is None:
+            raise ValueError("evaluate: need y targets or a residual_fn.")
         with _no_grad(self.backend):
             return self._scalar(self._loss(m._params, m.to_tensor(x), None if y is None else m.to_tensor(y)))
 
     def train(self, epochs: int, *, log_every: int = 0, callback: Optional[Callable] = None,
               save_path: Optional[Union[str, Path]] = None) -> Any:
-        if epochs < 1:
-            raise ValueError("train: epochs must be >= 1.")
+        if not isinstance(epochs, int) or isinstance(epochs, bool) or epochs < 1:
+            raise ValueError("train: epochs must be an integer >= 1.")
+        if not isinstance(log_every, int) or isinstance(log_every, bool) or log_every < 0:
+            raise ValueError("train: log_every must be a non-negative integer.")
         m, N = self.model, self._x.shape[0]
         bs = self.batch_size or N
         self._stop_flag = False
@@ -519,6 +546,10 @@ class GNNTrainer:
                     tgt = None if self._y is None else m.to_tensor(self._y[idx])
                     losses.append(self._train_batch(m.to_tensor(self._x[idx]), tgt))
                 loss = float(np.mean(losses))
+                if not np.isfinite(loss):
+                    raise FloatingPointError(
+                        f"GNNTrainer: non-finite loss at epoch {self._step_count + 1}; "
+                        "lower lr or rescale the data.")
                 val = self.evaluate() if self._vx is not None else None
                 step = self._step_count
                 self.history.record(step, loss, {"gnn": loss}, self._lr, time.perf_counter() - t0, val=val)
@@ -558,8 +589,32 @@ class GNNTrainer:
         arrays = {f"param::{k}": np.asarray(self.backend.to_numpy(v))
                   for k, v in self.model.named_parameters().items()}
         arrays["step"] = np.asarray(self._step_count, dtype=np.int64)
-        arrays["history::total_loss"] = np.asarray(self.history.total_loss)
+        for key in ("steps", "total_loss", "lr", "wall_time"):
+            arrays[f"history::{key}"] = np.asarray(getattr(self.history, key))
+        for name, values in self.history.terms.items():
+            arrays[f"history::term::{name}"] = np.asarray(values)
+        if self.history.val_loss:
+            arrays["history::val_loss"] = np.asarray(self.history.val_loss)
         np.savez(path, **arrays)
+
+    def load_checkpoint(self, path: str) -> None:
+        """Restore weights, step count and history from :meth:`save_checkpoint`.
+
+        Optimizer state (such as Adam moments) is not stored, so it starts fresh.
+        """
+        if not str(path).endswith(".npz") and not Path(path).exists():
+            path = f"{path}.npz"
+        self.model.load(path)
+        with np.load(path) as data:
+            self._step_count = int(data["step"])
+            for key in ("steps", "total_loss", "lr", "wall_time"):
+                setattr(self.history, key, data[f"history::{key}"].tolist())
+            prefix = "history::term::"
+            for name in data.files:
+                if name.startswith(prefix):
+                    self.history.terms[name[len(prefix):]] = data[name].tolist()
+            if "history::val_loss" in data.files:
+                self.history.val_loss = data["history::val_loss"].tolist()
 
 
 def build_gnn(backend: AbstractBackend, in_features: int, out_features: int, edge_index: Any = None,

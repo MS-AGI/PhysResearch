@@ -1,0 +1,99 @@
+site_name: PhysAI
+site_description: A research framework for physics and mathematics
+site_url: https://ms-agi.github.io/PhysAI/docs/
+repo_url: https://github.com/MS-AGI/PhysAI
+repo_name: MS-AGI/PhysAI
+
+theme:
+  name: material
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - content.code.copy
+    - search.highlight
+    - toc.follow
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            show_source: true
+            show_root_heading: true
+            heading_level: 2
+
+markdown_extensions:
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.arithmatex:
+      generic: true
+  - tables
+
+extra_javascript:
+  - https://unpkg.com
+  - javascripts/doi.js
+  - javascripts/api_search.js
+
+nav:
+  - Home: index.md
+  - Overview: overview.md
+  - Tutorials:
+      - Concepts: concepts.md
+      - "Tutorial 1: Heat Equation": tutorial1.md
+      - "Tutorial 2: Custom PDE": tutorial2.md
+      - Runnable Examples: examples.md
+      - Simulator & Graphing: simulator.md
+  - User Guides:
+      - Boundaries & Geometry: guide_b_and_g.md
+      - Hamiltonian & Lagrangian Models: guide_h_and_l.md
+      - Graph Neural Networks: guide_i_g_d.md
+      - Integral Equations & DeepONet: guide_i_g_d.md
+      - Inverse Problems: guide_inv.md
+      - Data-to-PDE Discovery: discovery.md
+      - Validating a Solution: guide_val.md
+      - Hardware-Aware Training: hardware.md
+  - Reference:
+      - Equation Reference: reference.md
+      - Built-in Equations Table: equations.md
+      - Performance Benchmarks: benchmarks.md
+      - Glossary: glossary.md
+      - Troubleshooting: troubleshooting.md
+  - API Reference:
+      - Top-Level Package: api/physai.md
+      - Core & AutoOptimizer: api/core.md
+      - Model Architectures: api/models.md
+      - Backends: api/backends.md
+      - Integral Equations: api/integro.md
+      - Classical Solvers: api/solvers.md
+
+copyright: >
+  Copyright &copy; 2026 Mankrit Singh
+  (<a href="https://orcid.org">ORCID</a>) &middot;
+  DOI: <a href="https://doi.org">10.5281/zenodo.17214724</a>
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com
+    - icon: fontawesome/brands/orcid
+      link: https://orcid.org
+    - icon: simple/zenodo
+      link: https://zenodo.org

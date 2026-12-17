@@ -88,7 +88,7 @@ For other geometries, or when Dedalus is not installed, PhysAI can build a
 reference with its own routines: embedded-boundary finite differences for
 Poisson, Helmholtz and heat, and a general `autosolve` (smooth
 radial-basis-function collocation) for registered or user-defined residuals.
-[`wave_cross_validation.py`](../examples/wave_cross_validation.py) runs the
+[`wave_cross_validation.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/wave_cross_validation.py) runs the
 wave equation both ways. Native
 adapters for FiPy, FEniCS/FEniCSx and Meep are available through
 `solver_method="fipy" | "fenics" | "fenicsx" | "meep"`.

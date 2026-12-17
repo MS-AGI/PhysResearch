@@ -1,0 +1,2361 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A research framework for physics and mathematics">
+      
+      
+      
+        <link rel="canonical" href="https://github.io/overview/">
+      
+      
+        <link rel="prev" href="..">
+      
+      
+        <link rel="next" href="../concepts/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Overview - PhysAI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#what-physai-does-for-you" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="PhysAI" class="md-header__button md-logo" aria-label="PhysAI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            PhysAI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Overview
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    MS-AGI/PhysAI
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Overview
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../concepts/" class="md-tabs__link">
+          
+  
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../guide_b_and_g/" class="md-tabs__link">
+          
+  
+  
+  User Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/physai/" class="md-tabs__link">
+          
+  
+  
+  API Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="PhysAI" class="md-nav__button md-logo" aria-label="PhysAI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    PhysAI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    MS-AGI/PhysAI
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-equations-are-already-written" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. The equations are already written
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. The equations are already written">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#registry-by-physics-area" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Registry by physics area
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demanding-ones-explained" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The demanding ones, explained
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-law-one-tensor-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your own law: one tensor API
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-lighter-routes-no-cadabra-needed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two lighter routes, no Cadabra needed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-three-ways-to-solve-from-least-to-most-effort" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Three ways to solve, from least to most effort
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Three ways to solve, from least to most effort">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#one-call-autosolve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One call: autosolve
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-neural-solver-with-an-automatic-plan-autooptimizer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A neural solver with an automatic plan: AutoOptimizer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-model-on-your-own-law" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your own model on your own law
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-geometry-and-boundary-conditions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Geometry and boundary conditions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-beyond-a-forward-solve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Beyond a forward solve
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Beyond a forward solve">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fit-unknown-coefficients-to-measurements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fit unknown coefficients to measurements
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#discover-the-equation-from-field-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Discover the equation from field data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conservative-dynamics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conservative dynamics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#integral-equations-operators-and-meshes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Integral equations, operators and meshes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-check-the-answer-inside-the-same-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Check the answer inside the same workflow
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-installation-backends-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Installation, backends and tools
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does-not-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it does not do
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: Heat Equation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: Custom PDE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runnable Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../simulator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Simulator & Graphing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide_b_and_g/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boundaries & Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide_h_and_l/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hamiltonian & Lagrangian Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide_i_g_d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Graph Neural Networks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide_i_g_d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Graph Neural Networks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide_inv/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inverse Problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../discovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data-to-PDE Discovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide_val/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validating a Solution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware-Aware Training
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equation Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../equations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Built-in Equations Table
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/physai/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Top-Level Package
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core & AutoOptimizer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model Architectures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/backends/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backends
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/integro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integral Equations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/solvers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Classical Solvers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-equations-are-already-written" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. The equations are already written
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. The equations are already written">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#registry-by-physics-area" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Registry by physics area
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demanding-ones-explained" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The demanding ones, explained
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-law-one-tensor-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your own law: one tensor API
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-lighter-routes-no-cadabra-needed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two lighter routes, no Cadabra needed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-three-ways-to-solve-from-least-to-most-effort" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Three ways to solve, from least to most effort
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Three ways to solve, from least to most effort">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#one-call-autosolve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One call: autosolve
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-neural-solver-with-an-automatic-plan-autooptimizer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A neural solver with an automatic plan: AutoOptimizer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-model-on-your-own-law" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your own model on your own law
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-geometry-and-boundary-conditions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Geometry and boundary conditions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-beyond-a-forward-solve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Beyond a forward solve
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Beyond a forward solve">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fit-unknown-coefficients-to-measurements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fit unknown coefficients to measurements
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#discover-the-equation-from-field-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Discover the equation from field data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conservative-dynamics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conservative dynamics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#integral-equations-operators-and-meshes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Integral equations, operators and meshes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-check-the-answer-inside-the-same-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Check the answer inside the same workflow
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-installation-backends-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Installation, backends and tools
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does-not-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it does not do
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="what-physai-does-for-you">What PhysAI does for you</h1>
+<p>PhysAI is built so that you state the physics and the library supplies the
+rest: the equation (often already written), the geometry handling, the choice
+of network and optimiser, the hardware plan, an independent check, and the
+plots. This section explains each of those pieces, what it decides for you, and
+the few lines you write to use it. The linked guides go deeper on single topics; this
+section shows how they fit together.</p>
+<table>
+<thead>
+<tr>
+<th>You provide</th>
+<th>PhysAI supplies</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The equation: a registry name, LaTeX, abstract-index tensor notation (vectors, spinors, curved spaces), or a short Python residual</td>
+<td>57 ready-made residuals, including Maxwell-type fields, Dirac, Einstein, Gross–Pitaevskii, relativistic fluids, Navier–Stokes; LaTeX and abstract-index compilers to differentiable residuals</td>
+</tr>
+<tr>
+<td>The region and the boundary and initial data</td>
+<td>Box, ball, cylinder, torus, polygon, CSG and imported meshes; Dirichlet, Neumann, Robin and periodic conditions on any part of the boundary</td>
+</tr>
+<tr>
+<td>Nothing else, to get a first answer</td>
+<td><code>autosolve</code>: a one-call solver that sizes itself and checks its own residual</td>
+</tr>
+<tr>
+<td>A short problem description, for a neural solver</td>
+<td><code>AutoOptimizer</code>: architecture, learning rate, optimiser, sample counts, loss weights, precision, memory fit</td>
+</tr>
+<tr>
+<td>A question about measurements</td>
+<td>Inverse fitting of coefficients and fields; sparse discovery of an equation from gridded data</td>
+</tr>
+<tr>
+<td>Trajectories of a conservative system</td>
+<td>Hamiltonian, Lagrangian and symplectic models with the structure built in</td>
+</tr>
+<tr>
+<td>A wish to check the answer</td>
+<td>Cross-validation against Dedalus, finite differences, FiPy, FEniCS or Meep; metrics; residual maps; N-D plots and animation</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-the-equations-are-already-written">1. The equations are already written</h2>
+<h3 id="registry-by-physics-area">Registry by physics area</h3>
+<p><code>PDE_REGISTRY</code> holds 57 distinct residuals (64 names, because some are
+aliases). Use one by name:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physai.core.pde_residual</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_residual</span>
+
+<span class="n">residual</span> <span class="o">=</span> <span class="n">build_residual</span><span class="p">(</span><span class="s2">"heat"</span><span class="p">,</span> <span class="n">backend</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
+</code></pre></div>
+<p>The same name works in <code>ProblemSpec(pde_name="heat", ...)</code> and in
+<code>autosolve(..., pde="heat", ...)</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Registry names</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Elliptic and static</td>
+<td><code>poisson</code>, <code>laplace</code>, <code>helmholtz</code>, <code>darcy</code>, <code>biharmonic</code>, <code>eikonal</code>, <code>stokes</code>, <code>brinkman_darcy</code></td>
+</tr>
+<tr>
+<td>Diffusion, reaction, pattern formation</td>
+<td><code>heat</code>, <code>reaction_diffusion</code>, <code>fisher_kpp</code>, <code>allen_cahn</code>, <code>cahn_hilliard</code>, <code>gray_scott</code>, <code>swift_hohenberg</code>, <code>fitzhugh_nagumo</code>, <code>dendritic_solidification</code>, <code>phase_field_crystal</code></td>
+</tr>
+<tr>
+<td>Waves</td>
+<td><code>wave</code>, <code>viscous_wave</code>, <code>klein_gordon</code>, <code>sine_gordon_2d</code></td>
+</tr>
+<tr>
+<td>Nonlinear transport, solitons</td>
+<td><code>advection</code>, <code>burgers</code>, <code>kdv</code>, <code>kuramoto_sivashinsky</code>, <code>kadomtsev_petviashvili</code>, <code>boussinesq_wave</code></td>
+</tr>
+<tr>
+<td>Fluids</td>
+<td><code>navier_stokes</code>, <code>euler</code>, <code>shallow_water_2d</code>, <code>boussinesq_convection</code>, <code>relativistic_fluid</code>, <code>quantum_relativistic_fluid</code></td>
+</tr>
+<tr>
+<td>Quantum, dispersive</td>
+<td><code>schrodinger</code>, <code>nls</code>, <code>bose_einstein</code> (Gross–Pitaevskii), <code>dirac</code>, <code>fermi_gas</code>, <code>complex_ginzburg_landau_2d</code></td>
+</tr>
+<tr>
+<td>Kinetic, condensed matter</td>
+<td><code>fokker_planck</code>, <code>drift_diffusion_poisson</code>, <code>phonon</code></td>
+</tr>
+<tr>
+<td>Gravity</td>
+<td><code>einstein_field</code></td>
+</tr>
+</tbody>
+</table>
+<p>The <a href="../equations/">equation table</a> lists the implemented form, outputs,
+coordinate order and unit convention of every entry.</p>
+<h3 id="the-demanding-ones-explained">The demanding ones, explained</h3>
+<p><strong>Einstein field equations</strong> (<code>einstein_field</code>). The full nonlinear
+G<sub>μν</sub> + Λg<sub>μν</sub> = 8πT<sub>μν</sub> for a general symmetric
+4-D metric, with no stationarity or symmetry assumption. The network predicts
+the ten independent metric components in the order
+<code>[g_tt, g_tx, g_ty, g_tz, g_xx, g_xy, g_xz, g_yy, g_yz, g_zz]</code> at points
+<code>[t, x, y, z]</code>. The Christoffel symbols, Riemann tensor, Ricci tensor and
+scalar are built by nested automatic differentiation, so there is no
+hand-derived connection for a specific ansatz. You supply a stress–energy
+function and a cosmological constant for non-vacuum cases. Units are
+geometric (c = G = 1) by default. Two practical notes from the source: this is
+the heaviest residual in the library (use small collocation batches or
+<code>diff_mode="forward"</code>), and an untrained network gives a degenerate metric, so
+parameterise g = η + h(x) with h starting near zero.
+<a href="https://github.com/MS-AGI/PhysAI/blob/main/examples/schwarzschild_einstein_residual.py"><code>schwarzschild_einstein_residual.py</code></a>
+fits a Schwarzschild exterior this way.</p>
+<p><strong>Dirac equation</strong> (<code>dirac</code>). The Hamiltonian form
+iħ∂<sub>t</sub>ψ = (−iħc α·∇ + βmc²)ψ in 1+1, 2+1 and 3+1 dimensions. For 3+1
+the four-component spinor uses the standard Dirac representation. Each complex
+component is stored as an interleaved real and imaginary pair, so a 3+1-D
+network has eight outputs <code>[u1, v1, …, u4, v4]</code> at points <code>[x, y, z, t]</code>.
+Mass, ħ and c are keyword arguments.
+<a href="https://github.com/MS-AGI/PhysAI/blob/main/examples/dirac_eqn.py"><code>dirac_eqn.py</code></a>
+trains against an exact plane wave.</p>
+<p><strong>Maxwell.</strong> Registered from its equations, with sources included as fields.
+<a href="https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_latex_register.py"><code>maxwell_latex_register.py</code></a>
+writes all eight component equations (Gauss, Ampère–Maxwell, no magnetic
+charge, Faraday) in LaTeX and registers them in one call. A hand-written 1-D
+version is in
+<a href="https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_animation.py"><code>maxwell_animation.py</code></a>.</p>
+<p><strong>Quantum gases and relativistic fluids.</strong> <code>bose_einstein</code> is the
+Gross–Pitaevskii equation with an optional trap, <code>fermi_gas</code> closes the fluid
+equations with the degenerate-Fermi pressure, <code>relativistic_fluid</code> and
+<code>quantum_relativistic_fluid</code> add the Lorentz factor and the Bohm quantum
+potential.</p>
+<h3 id="your-own-law-one-tensor-api">Your own law: one tensor API</h3>
+<p>For anything beyond a scalar equation, one object declares the whole problem:
+<code>CadabraTensorContext</code>. With it you declare</p>
+<ul>
+<li><strong>spaces</strong>: <code>add_index_space(name, dimension, signature=..., coordinates=...,
+  metric_components=...)</code>, for spacetime, space, or a spinor space;</li>
+<li><strong>fields</strong>: <code>add_vector</code>, <code>add_spinor</code> (with its dimension, type and
+  anticommuting flag), <code>add_clifford_generator</code> (gamma matrices), and
+  <code>add_tensor</code> for any rank, with slots in different spaces and symmetries such
+  as Riemann;</li>
+<li><strong>data</strong>: <code>bind_components</code> for known metrics, connections and gamma
+  matrices, and <code>connections=</code> to say which connection defines each
+  covariant derivative.</li>
+</ul>
+<p>You then write the equation with indices, and the same API compiles it. A
+vector divergence on a space with a connection:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physai</span><span class="w"> </span><span class="kn">import</span> <span class="n">CadabraTensorContext</span><span class="p">,</span> <span class="n">register_tensor_latex_pde</span>
+
+<span class="n">ctx</span> <span class="o">=</span> <span class="n">CadabraTensorContext</span><span class="p">()</span>
+<span class="n">ctx</span><span class="o">.</span><span class="n">add_index_space</span><span class="p">(</span><span class="s2">"space"</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">coordinates</span><span class="o">=</span><span class="p">(</span><span class="s2">"x"</span><span class="p">,),</span> <span class="n">metric_components</span><span class="o">=</span><span class="p">[[</span><span class="mf">1.0</span><span class="p">]])</span>
+<span class="n">ctx</span><span class="o">.</span><span class="n">add_vector</span><span class="p">(</span><span class="s2">"A"</span><span class="p">,</span> <span class="s2">"space"</span><span class="p">)</span>
+<span class="n">ctx</span><span class="o">.</span><span class="n">add_tensor</span><span class="p">(</span><span class="s2">"Gamma"</span><span class="p">,</span> <span class="p">((</span><span class="s2">"space"</span><span class="p">,</span> <span class="s2">"up"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"space"</span><span class="p">,</span> <span class="s2">"down"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"space"</span><span class="p">,</span> <span class="s2">"down"</span><span class="p">)))</span>
+<span class="n">ctx</span><span class="o">.</span><span class="n">bind_components</span><span class="p">(</span><span class="s2">"Gamma"</span><span class="p">,</span> <span class="p">[[[</span><span class="mf">2.0</span><span class="p">]]])</span>
+
+<span class="n">register_tensor_latex_pde</span><span class="p">(</span>
+    <span class="s2">"divergence_A"</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"\nabla_{\mu} A^{\mu} = 0"</span><span class="p">,</span>
+    <span class="n">context</span><span class="o">=</span><span class="n">ctx</span><span class="p">,</span> <span class="n">connections</span><span class="o">=</span><span class="p">{</span><span class="s2">"space"</span><span class="p">:</span> <span class="s2">"Gamma"</span><span class="p">},</span>
+<span class="p">)</span>
+</code></pre></div>
+<p><code>build_tensor_latex_residual(...)</code> returns the residual directly, and
+<code>register_tensor_latex_pde(...)</code> puts it in the registry, so the equation then
+works with <code>build_residual</code>, <code>ProblemSpec</code>, <code>AutoOptimizer</code>, <code>autosolve</code>, inverse
+fitting and cross-validation like a built-in. Scalar fields are rank-0 tensors,
+so the same context covers scalar, vector, spinor and tensor equations. A
+spinor example declares both the spinor space and the spacetime connection
+(<code>psi</code> in <code>(spinor, up)</code>, <code>Gamma</code> in <code>(spinor, up) × (spacetime, down) ×
+(spinor, down)</code>). Cadabra handles dummy indices, symmetries, Clifford products
+and Fierz identities; PhysAI expands the components and differentiates them
+with the backend. <code>cadabra_geometry(ctx, "space")</code> builds the metric,
+Levi-Civita connection, Riemann and Ricci expressions from your declarations,
+and <code>cadabra_simplify</code> runs Cadabra's algorithms directly.</p>
+<p>Metrics, charts, gamma-matrix conventions, tetrads and spin connections stay
+explicit data that you supply; the library does not guess them. The engine is
+optional: <code>pip install "physai[field-theory]"</code> (Cadabra, Linux wheels).</p>
+<h3 id="two-lighter-routes-no-cadabra-needed">Two lighter routes, no Cadabra needed</h3>
+<p>For a scalar equation, write it in LaTeX:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physai</span><span class="w"> </span><span class="kn">import</span> <span class="n">register_latex_pde</span>
+
+<span class="n">register_latex_pde</span><span class="p">(</span>
+    <span class="s2">"custom_burgers"</span><span class="p">,</span>
+    <span class="sa">r</span><span class="s2">"\frac{\partial u}{\partial t} + u\frac{\partial u}{\partial x}"</span>
+    <span class="sa">r</span><span class="s2">" - \nu\frac{\partial^2 u}{\partial x^2} = 0"</span><span class="p">,</span>
+    <span class="n">fields</span><span class="o">=</span><span class="p">(</span><span class="s2">"u"</span><span class="p">,),</span> <span class="n">coordinates</span><span class="o">=</span><span class="p">(</span><span class="s2">"x"</span><span class="p">,</span> <span class="s2">"t"</span><span class="p">),</span> <span class="n">parameters</span><span class="o">=</span><span class="p">{</span><span class="s2">"nu"</span><span class="p">:</span> <span class="mf">0.01</span><span class="p">},</span>
+<span class="p">)</span>
+</code></pre></div>
+<p>This LaTeX parser also takes vector and tensor fields when you declare
+<code>field_shapes</code> and write one scalar equation per component, as the Maxwell
+example does. Or write a short Python residual: subclass <code>PDEResidual</code>, return
+the residual components, and register it:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physai.core.pde_residual</span><span class="w"> </span><span class="kn">import</span> <span class="n">PDEResidual</span><span class="p">,</span> <span class="n">register_pde</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">MyPDE</span><span class="p">(</span><span class="n">PDEResidual</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">backend</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">diff_mode</span><span class="o">=</span><span class="s2">"reverse"</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">backend</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="n">k</span><span class="p">,</span> <span class="n">diff_mode</span><span class="o">=</span><span class="n">diff_mode</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="o">=</span> <span class="n">k</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model_fn</span><span class="p">,</span> <span class="n">points</span><span class="p">):</span>
+        <span class="n">b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">backend</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">b</span><span class="o">.</span><span class="n">grad</span><span class="p">(</span><span class="k">lambda</span> <span class="n">q</span><span class="p">:</span> <span class="n">b</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">model_fn</span><span class="p">(</span><span class="n">q</span><span class="p">)[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]),</span> <span class="n">mode</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">diff_mode</span><span class="p">)(</span><span class="n">points</span><span class="p">)</span>
+        <span class="n">u_x</span><span class="p">,</span> <span class="n">u_t</span> <span class="o">=</span> <span class="n">g</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">g</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">u_t</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="o">*</span> <span class="n">u_x</span>          <span class="c1"># advection, for illustration</span>
+
+<span class="n">register_pde</span><span class="p">(</span><span class="s2">"my_pde"</span><span class="p">,</span> <span class="n">MyPDE</span><span class="p">,</span> <span class="n">meta</span><span class="o">=</span><span class="p">{</span><span class="s2">"order"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"nonlinear"</span><span class="p">:</span> <span class="kc">False</span><span class="p">})</span>
+</code></pre></div>
+<p>Registration is atomic and validated. After any of the three, the name is
+accepted everywhere a built-in is.</p>
+<h2 id="2-three-ways-to-solve-from-least-to-most-effort">2. Three ways to solve, from least to most effort</h2>
+<h3 id="one-call-autosolve">One call: <code>autosolve</code></h3>
+<p><code>autosolve</code> solves a registered or custom residual by collocation with a
+Gaussian radial-basis field and SciPy nonlinear least squares. There is no
+training loop. It sizes the number of centres and residual points from the
+geometry and the equation, balances the equation block against the constraint
+blocks, picks the kernel width on a small pilot problem, adds regularisation
+if the system is ill-conditioned, and reports its own residual.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physai</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundaryConditionSet</span><span class="p">,</span> <span class="n">autosolve</span><span class="p">,</span> <span class="n">box</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physai.backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_backend</span>
+
+<span class="n">backend</span>  <span class="o">=</span> <span class="n">get_backend</span><span class="p">(</span><span class="s2">"torch"</span><span class="p">)</span>
+<span class="n">geometry</span> <span class="o">=</span> <span class="n">box</span><span class="p">([(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)])</span>                       <span class="c1"># x in [0, 1]</span>
+
+<span class="n">bcs</span> <span class="o">=</span> <span class="n">BoundaryConditionSet</span><span class="p">(</span><span class="n">geometry</span><span class="p">)</span>               <span class="c1"># u = 0 at both ends</span>
+<span class="k">for</span> <span class="n">end</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">):</span>
+    <span class="n">bcs</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"dirichlet"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">p</span><span class="p">)),</span>
+            <span class="n">region</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="n">end</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">p</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">end</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">"x_</span><span class="si">{</span><span class="n">end</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="n">x0</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">64</span><span class="p">)</span>                     <span class="c1"># u(x, 0) = sin(pi x)</span>
+<span class="n">solution</span> <span class="o">=</span> <span class="n">autosolve</span><span class="p">(</span>
+    <span class="n">geometry</span><span class="o">=</span><span class="n">geometry</span><span class="p">,</span> <span class="n">pde</span><span class="o">=</span><span class="s2">"heat"</span><span class="p">,</span> <span class="n">residual_kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">"alpha"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">},</span>
+    <span class="n">backend</span><span class="o">=</span><span class="n">backend</span><span class="p">,</span> <span class="n">time_domain</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="n">boundary_conditions</span><span class="o">=</span><span class="n">bcs</span><span class="p">,</span>
+    <span class="n">ic_points</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">x0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">x0</span><span class="p">)]),</span> <span class="n">ic_values</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">x0</span><span class="p">),</span>
+<span class="p">)</span>
+</code></pre></div>
+<p>The result is a dictionary: <code>coordinates</code> and <code>values</code> (a dict of named
+fields on an evaluation grid), <code>model_fn</code> (a callable you can evaluate
+anywhere), <code>residual_norm</code> and <code>validation_residual_norm</code>, and <code>diagnostics</code>.
+On one CPU run of this exact script the solve took about 6 seconds and the
+relative L2 error against e<sup>−απ²t</sup> sin(πx) was about 3×10⁻⁶; your
+numbers will depend on the machine and the problem.</p>
+<p>Use it for a quick, smooth-problem answer on any geometry, or as the
+independent reference for a neural solution. By default it raises if it did not
+converge (<code>require_convergence=True</code>). Convergence still depends on the
+equation, the constraints and the geometry.</p>
+<h3 id="a-neural-solver-with-an-automatic-plan-autooptimizer">A neural solver with an automatic plan: <code>AutoOptimizer</code></h3>
+<p>Describe the problem and let <code>AutoOptimizer</code> plan everything else:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physai</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoOptimizer</span><span class="p">,</span> <span class="n">DomainSpec</span><span class="p">,</span> <span class="n">ProblemSpec</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physai.backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_backend</span>
+
+<span class="n">backend</span> <span class="o">=</span> <span class="n">get_backend</span><span class="p">(</span><span class="s2">"torch"</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">)</span>
+<span class="n">domain</span>  <span class="o">=</span> <span class="n">DomainSpec</span><span class="p">(</span><span class="n">spatial_dims</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="p">[(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)],</span> <span class="n">time_domain</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
+<span class="n">spec</span>    <span class="o">=</span> <span class="n">ProblemSpec</span><span class="p">(</span><span class="n">pde_name</span><span class="o">=</span><span class="s2">"heat"</span><span class="p">,</span> <span class="n">domain</span><span class="o">=</span><span class="n">domain</span><span class="p">)</span>
+<span class="n">config</span>  <span class="o">=</span> <span class="n">AutoOptimizer</span><span class="p">(</span><span class="n">backend</span><span class="p">,</span> <span class="n">hardware</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">)</span><span class="o">.</span><span class="n">analyse</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+</code></pre></div>
+<p><code>analyse</code> prints a summary and returns a frozen <code>RuntimeConfig</code>. This is real
+output for the heat equation on a two-thread CPU:</p>
+<div class="highlight"><pre><span></span><code>  Stiffness proxy κ        : 0.345
+  Architecture             : PINN
+  Layer sizes              : (2, 128, 128, 128, 128, 128, 1)
+  Activation               : tanh
+  Residual connections     : True
+  Optimizer                : adam  lr=8.62e-04
+  Scheduler                : cosine
+  Collocation pts          : 4096
+  Boundary pts             : 1024
+  Loss weights             : {'pde': 1.0, 'bc': 134.5, 'ic': 6.72, 'data': 1.0}
+  Loss strategy            : grad_norm  (every 1000 steps)
+  RAR enabled              : False  (interval=2000)
+  L-BFGS phase             : True
+  Precision                : float32
+  Hardware                 : device=cpu  threads=2
+  Memory (est. / budget)   : 0.23 GiB / 4.19 GiB
+</code></pre></div>
+<p>In physics terms, each line is a decision you would otherwise make by trial
+and error:</p>
+<ul>
+<li><strong>Stiffness proxy κ</strong> is a 0–1 score from the equation order,
+  nonlinearity, stiffness flag, domain aspect ratio and time horizon. A larger
+  κ pushes the plan toward a smaller step size, float64 and an L-BFGS polish.</li>
+<li><strong>Architecture</strong>: with <code>model_arch="auto"</code> it chooses between a
+  Fourier-feature PINN and a Fourier Neural Operator from the equation's
+  metadata and the domain. You can name any architecture directly: <code>"pinn"</code>,
+  <code>"fno"</code>, <code>"spectral_element"</code>, <code>"hnn"</code>, <code>"lnn"</code>, <code>"field_lnn"</code> or
+  <code>"deep_ritz"</code>.</li>
+<li><strong>Network size, activation and skips</strong> scale with the equation's
+  complexity.</li>
+<li><strong>Optimiser and schedule</strong> are Adam with a cosine schedule, optionally
+  followed by L-BFGS fine-tuning.</li>
+<li><strong>Collocation and boundary points</strong> scale with the dimension and the
+  equation order.</li>
+<li><strong>Loss weights</strong> start from literature priors (the boundary and
+  initial-condition terms are weighted up) and, with
+  <code>loss_strategy="auto"</code>, are rebalanced during training from gradient norms.</li>
+<li><strong>RAR</strong> (residual-adaptive refinement) adds points where the residual is
+  largest, when the problem calls for it.</li>
+<li><strong>Precision</strong> is float64 for stiff problems and float32 otherwise.</li>
+<li><strong>Hardware</strong> (opt-in with <code>hardware="auto"</code>) fits point counts, batch size
+  and network size to the device's free memory, falls back from float64 where
+  a device has none, and sets CPU threads from the container's quota. Every
+  decision is listed in <code>config.training.hardware_notes</code>.</li>
+</ul>
+<p>Everything is overridable through <code>ProblemSpec</code> (<code>n_collocation</code>,
+<code>n_bc_points</code>, <code>max_epochs</code>, <code>target_loss</code>, <code>use_lbfgs_phase</code>,
+<code>loss_strategy</code>, <code>extra_params</code>). A count you set yourself is never changed by
+the planner.</p>
+<p>Then you supply the sample points and train. The shipped examples show the
+whole pattern with the plan applied end to end (via
+<a href="https://github.com/MS-AGI/PhysAI/blob/main/examples/_common.py"><code>examples/_common.py</code></a>):</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physai.trainer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Trainer</span>
+
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">Trainer</span><span class="p">(</span><span class="n">backend</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span>
+                  <span class="n">collocation_points</span><span class="o">=</span><span class="n">T</span><span class="p">(</span><span class="n">coll</span><span class="p">),</span>
+                  <span class="n">boundary_conditions</span><span class="o">=</span><span class="n">bcs</span><span class="p">,</span> <span class="n">n_bc_samples</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">training</span><span class="o">.</span><span class="n">n_bc_points</span><span class="p">,</span>
+                  <span class="n">ic_points</span><span class="o">=</span><span class="n">T</span><span class="p">(</span><span class="n">ic_pts</span><span class="p">),</span> <span class="n">ic_values</span><span class="o">=</span><span class="n">T</span><span class="p">(</span><span class="n">ic_val</span><span class="p">))</span>
+<span class="n">history</span> <span class="o">=</span> <span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="n">save_path</span><span class="o">=</span><span class="s2">"checkpoints/heat.npz"</span><span class="p">)</span>
+</code></pre></div>
+<p>Boundary conditions can come from a <code>BoundaryConditionSet</code> over any geometry
+(sampled on the real boundary), or be given as explicit points and values as
+in <a href="../tutorial1/">Tutorial 1</a>. <code>train</code> logs <code>pde=</code>, <code>bc=</code>, <code>ic=</code> (and <code>data=</code>)
+separately, optionally shows a live terminal dashboard, and can write a PDF
+training report.</p>
+<h3 id="your-own-model-on-your-own-law">Your own model on your own law</h3>
+<p>Everything above works the same for a residual you registered in section 1.
+That is the intended route for new physics: write or compile the residual
+once, then use <code>autosolve</code>, <code>AutoOptimizer</code>, inverse fitting and
+cross-validation unchanged.</p>
+<h2 id="3-geometry-and-boundary-conditions">3. Geometry and boundary conditions</h2>
+<p>A <code>Geometry</code> is a signed-distance description. Primitives: <code>box</code>, <code>ball</code>,
+<code>cylinder</code>, <code>torus</code>, <code>polygon</code>, half-spaces, ellipsoids and capsules.
+Combinators: <code>union</code>, <code>intersection</code>, <code>difference</code>, <code>smooth_union</code>, <code>invert</code>.
+Any plain Python function can be a signed-distance function, and
+<code>geometry_from_file(...)</code> loads <code>.stl</code>, <code>.obj</code>, <code>.ply</code> and <code>.off</code> meshes.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physai</span><span class="w"> </span><span class="kn">import</span> <span class="n">ball</span><span class="p">,</span> <span class="n">box</span><span class="p">,</span> <span class="n">difference</span>
+
+<span class="n">plate</span> <span class="o">=</span> <span class="n">difference</span><span class="p">(</span><span class="n">box</span><span class="p">([(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]),</span> <span class="n">ball</span><span class="p">((</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="mf">0.3</span><span class="p">))</span>   <span class="c1"># square with a hole</span>
+</code></pre></div>
+<p><code>DomainSpec(geometry=plate, bounds=...)</code> makes sampling follow the true shape.
+A <code>BoundaryConditionSet</code> attaches Dirichlet, Neumann, Robin or periodic
+conditions to any region (<code>face_region(axis, side)</code>, <code>everywhere</code>, or your own
+predicate), each with its own value function. Hard constraints can also build
+a condition into the ansatz so it holds exactly.
+See <a href="../guide_b_and_g/">Boundaries and geometry</a>.</p>
+<h2 id="4-beyond-a-forward-solve">4. Beyond a forward solve</h2>
+<h3 id="fit-unknown-coefficients-to-measurements">Fit unknown coefficients to measurements</h3>
+<p>Mark the unknowns, supply the observations, and the network and the
+coefficient are fitted together:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physai.core.inverse</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrainableCoefficient</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physai.core.pde_residual</span><span class="w"> </span><span class="kn">import</span> <span class="n">HeatResidual</span>
+
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">Trainer</span><span class="p">(</span>
+    <span class="n">backend</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">HeatResidual</span><span class="p">(</span><span class="n">backend</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">),</span>   <span class="c1"># deliberate wrong guess</span>
+    <span class="n">collocation_points</span><span class="o">=</span><span class="n">collocation_points</span><span class="p">,</span>
+    <span class="n">data_points</span><span class="o">=</span><span class="n">observation_points</span><span class="p">,</span> <span class="n">data_values</span><span class="o">=</span><span class="n">observed_values</span><span class="p">,</span>
+    <span class="n">trainable_coefficients</span><span class="o">=</span><span class="p">[</span><span class="n">TrainableCoefficient</span><span class="p">(</span><span class="s2">"alpha"</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">positive</span><span class="o">=</span><span class="kc">True</span><span class="p">)],</span>
+<span class="p">)</span>
+<span class="n">history</span> <span class="o">=</span> <span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">trainer</span><span class="o">.</span><span class="n">coefficients</span><span class="p">[</span><span class="s2">"alpha"</span><span class="p">])</span>
+</code></pre></div>
+<p><code>TrainableField</code> learns a coefficient that varies in space. The measurements
+must actually determine the coefficient; see
+<a href="../guide_inv/">Inverse problems</a>.</p>
+<h3 id="discover-the-equation-from-field-data">Discover the equation from field data</h3>
+<p><code>discover_pde</code> takes a gridded field (time last), builds a library of
+candidate terms (derivatives and powers), and selects a sparse equation by
+regression, with a weak form for noisy data:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physai.core.discovery</span><span class="w"> </span><span class="kn">import</span> <span class="n">discover_pde</span>
+
+<span class="n">result</span> <span class="o">=</span> <span class="n">discover_pde</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="p">[</span><span class="n">x</span><span class="p">,</span> <span class="n">t</span><span class="p">],</span> <span class="n">fields</span><span class="o">=</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="n">periodic</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                      <span class="n">method</span><span class="o">=</span><span class="s2">"weak"</span><span class="p">,</span> <span class="n">max_derivative</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_power</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">summary</span><span class="p">())</span>      <span class="c1"># terms, coefficients, uncertainty, held-out error</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">to_latex</span><span class="p">())</span>
+<span class="n">residual</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">to_residual</span><span class="p">(</span><span class="n">backend</span><span class="p">)</span>    <span class="c1"># use the discovered law like any other</span>
+</code></pre></div>
+<p>See <a href="../discovery/">Data-to-PDE discovery</a>.</p>
+<h3 id="conservative-dynamics">Conservative dynamics</h3>
+<p>For trajectory data from a system with a conserved structure, <code>HNN</code> learns a
+scalar Hamiltonian H(q, p), <code>LNN</code> a Lagrangian L(q, q̇), and <code>SympNet</code> a
+symplectic map, so the structure comes from how the network is differentiated
+rather than from a penalty. Field Lagrangians use <code>LagrangianFieldNetwork</code>
+with an Euler–Lagrange residual. <code>DeepRitz</code> minimises an energy functional.
+See <a href="../guide_h_and_l/">Hamiltonian and Lagrangian models</a>.</p>
+<h3 id="integral-equations-operators-and-meshes">Integral equations, operators and meshes</h3>
+<p><code>physai.integro</code> solves Volterra and Fredholm equations classically and with
+PINNs. <code>build_deeponet</code> learns operators from input functions to solutions.
+<code>build_gnn</code> and <code>knn_graph</code> handle meshes and point clouds. See
+<a href="../guide_i_g_d/">Integral equations</a> and <a href="../guide_i_g_d/#graph-neural-networks">Graph neural networks</a>.</p>
+<h2 id="5-check-the-answer-inside-the-same-workflow">5. Check the answer inside the same workflow</h2>
+<p><code>Trainer.cross_validate(...)</code> runs an independent classical solve and compares
+it with the trained network on the same points, returning absolute and
+relative L2 errors:</p>
+<div class="highlight"><pre><span></span><code><span class="n">metrics</span> <span class="o">=</span> <span class="n">trainer</span><span class="o">.</span><span class="n">cross_validate</span><span class="p">(</span>
+    <span class="n">domain_type</span><span class="o">=</span><span class="s2">"chebyshev"</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="n">variables</span><span class="o">=</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span>
+    <span class="n">equations</span><span class="o">=</span><span class="p">[</span><span class="s2">"dt(u) - dx(dx(u)) = 0"</span><span class="p">],</span> <span class="n">bcs</span><span class="o">=</span><span class="p">[</span><span class="s2">"left(u) = 0"</span><span class="p">,</span> <span class="s2">"right(u) = 0"</span><span class="p">],</span>
+    <span class="n">ics</span><span class="o">=</span><span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">x</span><span class="p">)},</span> <span class="n">stop_time</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">grid_points</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1"># {"u_l2_abs": ..., "u_l2_rel": ..., "u_n_compared": ...}</span>
+</code></pre></div>
+<p>Box domains use Dedalus. For arbitrary geometry the reference is a
+sparse embedded-boundary finite-difference solve or <code>autosolve</code>. FiPy, FEniCS,
+FEniCSx and Meep are available through <code>solver_method=</code>. For the classical
+stack, run <code>python -m physai.solver_setup</code> once (it creates a separate Conda
+environment); nothing installs on <code>pip install physai</code>.</p>
+<p>Alongside it: <code>relative_l2_error</code>, <code>relative_linf_error</code>, <code>rmse</code> and
+<code>compute_metrics</code> in <code>physai.utils</code>; <code>plot_residual_field</code> to see where a
+solution is furthest from the law; <code>plot_spectrum</code>; and N-dimensional slicing,
+projection, isosurfaces and animation in <code>physai.visualization_nd</code>.
+Conservation laws, limits and symmetries are checked by evaluating them on
+the returned field; <a href="../guide_val/">Validating a solution</a> lists the checks.</p>
+<h2 id="6-installation-backends-and-tools">6. Installation, backends and tools</h2>
+<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"physai[torch]"</span><span class="w">         </span><span class="c1"># also [jax], [tensorflow], [paddle], [all]</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"physai[field-theory]"</span><span class="w">  </span><span class="c1"># Cadabra tensor algebra (Linux)</span>
+python<span class="w"> </span>-m<span class="w"> </span>physai.solver_setup<span class="w">       </span><span class="c1"># classical solvers, in a Conda environment</span>
+</code></pre></div>
+<p>One abstract backend runs PyTorch, JAX, TensorFlow or PaddlePaddle, so a
+residual is written once. <code>physai[dashboard]</code> adds a live terminal dashboard,
+and <code>physai[chat]</code> a local chat panel. <code>simulate(...)</code> plots formulas with
+NumPy and SciPy only. The <a href="https://physai-workbench.vercel.app">WorkBench</a>
+generates complete PhysAI scripts from a geometry, an equation and a method,
+and can run them against a local runtime started with <code>physai-workbench</code>
+(<code>pip install "physai[workbench-local]"</code>).</p>
+<h2 id="what-it-does-not-do">What it does not do</h2>
+<ul>
+<li>PhysAI does not convert units. Choose one system or nondimensionalise.</li>
+<li>A neural solution lowers sampled residuals; it does not prove the equation
+  holds everywhere. Check it as in section 5.</li>
+<li>On a plain forward problem a spectral or finite-element code can be faster
+  and more accurate. Cross-validation exists so that comparison is cheap.</li>
+<li>Sharp fronts, multi-scale solutions, long horizons and fourth-order
+  equations need more effort than the defaults.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Mankrit Singh (<a href="https://orcid.org">ORCID</a>) &middot; DOI: <a href="https://doi.org">10.5281/zenodo.17214724</a>
+
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://orcid.org" target="_blank" rel="noopener" title="orcid.org" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M294.7 188.2h-45.9V342h47.5c67.6 0 83.1-51.3 83.1-76.9 0-41.6-26.5-76.9-84.7-76.9M256 8a248 248 0 1 0 0 496 248 248 0 1 0 0-496m-80.8 360.8h-29.8V161.3h29.8zM160.3 98.5a19.6 19.6 0 1 1 0 39.2 19.6 19.6 0 1 1 0-39.2M300 369h-81V161.3h80.6c76.7 0 110.4 54.8 110.4 103.9 0 53.3-41.7 103.9-110 103.9z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "content.code.copy", "search.highlight"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://unpkg.com"></script>
+      
+    
+  </body>
+</html>
