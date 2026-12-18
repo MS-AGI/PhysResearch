@@ -35,6 +35,53 @@ _GREEK = {
 
 _GREEK_NAMES = frozenset(_GREEK.values())
 
+# Cadabra keeps ``Indices`` declarations in process-global state and silently
+# ignores a second declaration for a label that is already bound: the label
+# keeps enumerating the *first* space's values, and an undeclared label
+# contracts to zero. Cadabra also treats ``a1`` as a member of the family
+# ``a``, so a binding belongs to the family (the label without trailing digits).
+# These tables record every binding made through this module so that a family
+# is never asked to mean two different value sets:
+#   * the library's own dummy labels are named per value set (``i0``, ``j0``...),
+#   * a user label whose family is already bound to other values is renamed
+#     (aliased) for the context that needs the new values.
+_FAMILY_VALUES: Dict[str, Tuple[str, ...]] = {}
+_DECLARED_LABELS: set = set()
+_DUMMY_PREFIXES: Dict[Tuple[str, ...], str] = {}
+_COORDINATE_NAMES: set = set()
+# A coordinate and an index family cannot share a name (Cadabra refuses a
+# Coordinate that already has an Indices property, and the coordinate then
+# silently stops being a value), so the first value set keeps the historical
+# ``i`` and later ones take capitals, which are rarely coordinate names.
+_DUMMY_PREFIX_LETTERS = "iIJKLMNABCDEFGHOPQRSTUVWXYZjklmnabcdefghopqrstuvwxyz"
+
+
+def _label_family(label: str) -> str:
+    return re.sub(r"\d+$", "", label) or label
+
+
+def _dummy_prefix(values: Tuple[str, ...]) -> str:
+    """Letter whose family (``i``, ``i0``, ``i1``...) is reserved for one value set."""
+    prefix = _DUMMY_PREFIXES.get(values)
+    if prefix is None:
+        for letter in _DUMMY_PREFIX_LETTERS:
+            if (
+                _FAMILY_VALUES.get(letter, values) != values
+                or letter in _DUMMY_PREFIXES.values()
+                or letter in _COORDINATE_NAMES
+            ):
+                continue
+            prefix = _DUMMY_PREFIXES[values] = letter
+            _FAMILY_VALUES[letter] = values
+            break
+        else:
+            raise ValueError(
+                "Ran out of index-label families: more than 50 distinct index-space "
+                "shapes or label sets are bound in this process."
+            )
+    return prefix
+
+
 _SCALAR_FUNCTIONS = {
     "sin": "sin", "cos": "cos", "tan": "tan", "tanh": "tanh",
     "exp": "exp", "log": "log", "sqrt": "sqrt", "abs": "abs",
@@ -249,7 +296,11 @@ class CadabraTensorContext:
     use Cadabra's component evaluator and PhysAI backend autodiff.
     """
 
-    def __init__(self):
+    def __init__(self, *, raise_lower_indices: bool = False):
+        # When True, a tensor written with a different index variance than
+        # declared (``F^{mu nu}`` for a ``(down, down)`` field) is rewritten
+        # with the space's metric instead of being rejected.
+        self.raise_lower_indices = bool(raise_lower_indices)
         self.index_spaces: Dict[str, TensorIndexSpaceSpec] = {}
         self.tensor_specs: Dict[str, TensorFieldSpec] = {}
         self._index_names: Dict[str, set] = {}
@@ -259,6 +310,14 @@ class CadabraTensorContext:
         self._derivative_names: Dict[Tuple[str, str, Optional[str]], str] = {}
         self._cadabra = None
         self._declared_properties = set()
+        # label -> values it enumerates in this context, and the replacement
+        # name used in place of a label that another value set already owns.
+        self._label_values: Dict[str, Tuple[str, ...]] = {}
+        self._label_alias: Dict[str, str] = {}
+        # Bound helper tensors derived from the metric (Levi-Civita connection,
+        # partial derivatives of the metric used by the Leibniz rule).
+        self._levi_civita: Dict[str, str] = {}
+        self._metric_derivative_names: Dict[Tuple[str, str, Tuple[Optional[str], ...]], str] = {}
 
     @staticmethod
     def _load_cadabra():
@@ -298,6 +357,7 @@ class CadabraTensorContext:
             None if signature is None else tuple(signature),
         )
         self.index_spaces[name] = spec
+        _COORDINATE_NAMES.update(coordinates)
         self._index_names[name] = set()
         if metric_components is not None:
             self._metric_components[name] = metric_components
@@ -487,6 +547,148 @@ class CadabraTensorContext:
                 result -= gamma * self.apply(field_name, *changed)
         return self.canonicalize(result)
 
+    def _metric_sympy(self, space: str):
+        """``(metric, inverse, coordinate symbols)`` of a space as sympy objects."""
+        try:
+            import sympy
+        except ImportError as exc:
+            raise ImportError(
+                "Deriving connections or metric derivatives needs sympy. "
+                "Install `physai[legacy-symbolic-tensors]` or `pip install sympy`."
+            ) from exc
+        if space not in self.index_spaces:
+            raise KeyError(f"Index space {space!r} has not been declared.")
+        spec = self.index_spaces[space]
+        if space not in self._metric_components:
+            raise ValueError(
+                f"Index space {space!r} has no metric components; pass metric_components= "
+                "to add_index_space (the abstract metric alone cannot be differentiated)."
+            )
+        if not spec.coordinates:
+            raise ValueError(f"Index space {space!r} needs declared coordinates to differentiate its metric.")
+        matrix = self._metric_components[space]
+        if hasattr(matrix, "tolist"):
+            matrix = matrix.tolist()
+        symbols = [sympy.Symbol(name) for name in spec.coordinates]
+        metric = sympy.Matrix([[_sympy_metric_entry(e, symbols) for e in row] for row in matrix])
+        if metric.shape != (spec.dimension, spec.dimension):
+            raise ValueError("Metric component arrays must be square and match the space dimension.")
+        if metric.det().simplify() == 0:
+            raise ValueError("Metric component array is singular.")
+        inverse = metric.inv(method="LU").applyfunc(sympy.simplify)
+        return metric, inverse, symbols
+
+    @staticmethod
+    def _sympy_component(expression):
+        import sympy
+
+        expression = sympy.simplify(expression)
+        if expression == 0:
+            return 0.0
+        if expression.is_number and expression.is_real:
+            return float(expression)
+        return sympy.sstr(expression)
+
+    def add_levi_civita(self, space: str, name: Optional[str] = None) -> str:
+        """Declare the Levi-Civita connection of ``space`` and bind its components.
+
+        ``Gamma^{a}_{b c} = 1/2 g^{a d} (d_b g_{d c} + d_c g_{d b} - d_d g_{b c})``
+        is computed with sympy from the ``metric_components`` given to
+        :meth:`add_index_space` and bound as a tensor with slots
+        ``(up, down, down)``. Use it with ``connections={space: name}`` or
+        ``connections="levi-civita"`` so ``\\nabla`` is metric compatible and
+        torsion free without a hand-written connection. Returns the tensor name.
+        """
+        if space in self._levi_civita:
+            return self._levi_civita[space]
+        import sympy
+
+        metric, inverse, symbols = self._metric_sympy(space)
+        n = self.index_spaces[space].dimension
+        components = []
+        for a in range(n):
+            for b in range(n):
+                for c in range(n):
+                    total = 0
+                    for d in range(n):
+                        total += inverse[a, d] * (
+                            sympy.diff(metric[d, c], symbols[b])
+                            + sympy.diff(metric[d, b], symbols[c])
+                            - sympy.diff(metric[b, c], symbols[d])
+                        )
+                    components.append(self._sympy_component(total / 2))
+        name = name or f"Gamma{_identifier(space)}"
+        self.add_tensor(
+            name, ((space, "up"), (space, "down"), (space, "down")),
+            conventions={"levi_civita": space},
+        )
+        self.bind_components(name, components)
+        self._levi_civita[space] = name
+        return name
+
+    def _resolve_connections(self, connections):
+        """Expand ``"levi-civita"`` entries into declared, bound connection tensors."""
+        sentinels = {"levi-civita", "levi_civita", "levicivita"}
+        if isinstance(connections, str):
+            if connections.lower() not in sentinels:
+                raise ValueError(
+                    "connections must be a mapping {index_space: tensor_name} or 'levi-civita'."
+                )
+            spaces = [space for space in self.index_spaces if space in self._metric_components]
+            if not spaces:
+                raise ValueError("connections='levi-civita' needs an index space with metric_components.")
+            connections = {space: "levi-civita" for space in spaces}
+        resolved = {}
+        for space, value in dict(connections or {}).items():
+            if isinstance(value, str) and value.lower() in sentinels:
+                value = self.add_levi_civita(space)
+            resolved[space] = value
+        return resolved
+
+    def _metric_is_constant(self, space: str) -> bool:
+        metric, inverse, symbols = self._metric_sympy(space)
+        free = set(symbols)
+        return not any(entry.free_symbols & free for entry in list(metric) + list(inverse))
+
+    def _metric_derivative_tensor(self, space: str, variance: str, axes: Tuple[Optional[str], ...]) -> str:
+        """Bound tensor of partial derivatives of ``g_{ab}`` (down) or ``g^{ab}`` (up).
+
+        ``axes`` lists the derivatives applied: a coordinate name fixes that
+        derivative to one axis, ``None`` leaves a free down slot. Slot order is
+        the free derivative slots, then the two metric slots.
+        """
+        key = (space, variance, tuple(axes))
+        if key in self._metric_derivative_names:
+            return self._metric_derivative_names[key]
+        import sympy
+
+        metric, inverse, symbols = self._metric_sympy(space)
+        spec = self.index_spaces[space]
+        base = metric if variance == "down" else inverse
+        free_slots = sum(axis is None for axis in axes)
+        slots = ((space, "down"),) * free_slots + ((space, variance),) * 2
+        suffix = "".join("x" + _identifier(axis) if axis else "f" for axis in axes)
+        name = f"{_identifier(spec.metric_name)}D{len(axes)}{'u' if variance == 'up' else 'd'}{suffix}"
+        while name in self.tensor_specs:
+            name += "D"
+        n = spec.dimension
+        components = []
+        for free_values in itertools.product(range(n), repeat=free_slots):
+            wrt, cursor = [], 0
+            for axis in axes:
+                if axis is None:
+                    wrt.append(symbols[free_values[cursor]])
+                    cursor += 1
+                else:
+                    wrt.append(symbols[spec.coordinates.index(axis)])
+            for a in range(n):
+                for b in range(n):
+                    components.append(self._sympy_component(sympy.diff(base[a, b], *wrt)))
+        self.add_tensor(name, slots, conventions={"metric_derivative": space})
+        self.bind_components(name, components)
+        self._metric_derivative_names[key] = name
+        return name
+
     def _fresh_index_label(self, space: str) -> str:
         used = self._index_names[space]
         for label in "abcdefghijklnopqrstuvwxyz":
@@ -510,29 +712,110 @@ class CadabraTensorContext:
             # declaration made by an earlier context is already in force.
             if "already has" not in str(error):
                 raise
+            if name == "Coordinate" and "Indices" in str(error):
+                raise ValueError(
+                    f"Coordinate {pattern!r} is already bound as an index label in this "
+                    "process, so Cadabra would not treat it as a coordinate value; "
+                    "rename the coordinate or the index label."
+                ) from error
         self._declared_properties.add(key)
+
+    @staticmethod
+    def _space_values(spec: TensorIndexSpaceSpec) -> Tuple[str, ...]:
+        return tuple(spec.coordinates) or tuple(str(i) for i in range(spec.dimension))
+
+    def _dummy_label(self, space: str, ordinal: int) -> str:
+        """Library-owned dummy label, named per value set so spaces never share one."""
+        return f"{_dummy_prefix(self._space_values(self.index_spaces[space]))}{ordinal}"
+
+    def _slot_labels(self, spec: TensorFieldSpec) -> Tuple[str, ...]:
+        """Pattern labels for the slots of ``spec``, one pool per value set."""
+        used: Dict[str, int] = {}
+        labels = []
+        for space, _ in spec.slots:
+            prefix = _dummy_prefix(self._space_values(self.index_spaces[space]))
+            labels.append(f"{prefix}{used.get(prefix, 0)}")
+            used[prefix] = used.get(prefix, 0) + 1
+        return tuple(labels)
+
+    def _cl(self, label: str) -> str:
+        """The name Cadabra knows ``label`` by in this context."""
+        return self._label_alias.get(label, label)
+
+    def _alias_for(self, values: Tuple[str, ...]) -> str:
+        """A fresh label in the reserved family of ``values`` (``j10``, ``j11``...)."""
+        taken = set(_DECLARED_LABELS)
+        for names in self._index_names.values():
+            taken.update(names)
+        taken.update(self.tensor_specs)
+        taken.update(c for spec in self.index_spaces.values() for c in spec.coordinates)
+        prefix = _dummy_prefix(values)
+        for ordinal in itertools.count(10):
+            alias = f"{prefix}{ordinal}"
+            if alias not in taken:
+                return alias
+
+    def _bind_index_labels(self, space: str, labels: Iterable[str]):
+        """Declare ``labels`` as Cadabra indices of ``space``, once per process.
+
+        A label already bound to the same values is reused. A label bound to
+        different values by an earlier context is renamed for this one, and a
+        label that this context itself uses for two different value sets is
+        an error, because Cadabra would silently keep the first.
+        """
+        values = self._space_values(self.index_spaces[space])
+        fresh = []
+        # ``rename_dummies`` renames into the first declared label of a set, so
+        # keep user-style lowercase labels ahead of the library's capital families.
+        for label in sorted(labels, key=lambda text: (text[:1].isupper(), text)):
+            known = self._label_values.get(label)
+            if known is not None and known != values:
+                raise ValueError(
+                    f"Index label {label!r} is used in index spaces that enumerate different "
+                    f"values ({known!r} and {values!r}); use distinct labels per space."
+                )
+            self._label_values[label] = values
+            resolved = self._cl(label)
+            bound = _FAMILY_VALUES.get(_label_family(resolved))
+            if bound is not None and bound != values:
+                resolved = self._label_alias[label] = self._alias_for(values)
+                self._index_names[space].add(resolved)
+                self._label_values[resolved] = values
+            _FAMILY_VALUES.setdefault(_label_family(resolved), values)
+            if resolved not in _DECLARED_LABELS:
+                _DECLARED_LABELS.add(resolved)
+                fresh.append(resolved)
+        if fresh:
+            # Cadabra rejects a one-element list, so repeat a lone label.
+            names = fresh if len(fresh) > 1 else fresh * 2
+            # ``name`` keeps the value sets apart: without it ``rename_dummies``
+            # renames every dummy into the first set that was ever declared.
+            options = (
+                f"name=Space{_dummy_prefix(values)}, "
+                "values={" + ",".join(values) + "}, position=independent"
+            )
+            self._cadabra.Indices(self._cadabra.Ex("{" + ",".join(names) + "}"), self._cadabra.Ex(options))
 
     def _declare_properties(self):
         cadabra = self._cadabra
         for name, spec in self.index_spaces.items():
             if spec.metric_name:
-                self._index_names[name].update(("i0", "i1"))
+                self._index_names[name].update((self._dummy_label(name, 0), self._dummy_label(name, 1)))
+        for tensor in self.tensor_specs.values():
+            for (space, _), label in zip(tensor.slots, self._slot_labels(tensor)):
+                self._index_names[space].add(label)
         for name, spec in self.index_spaces.items():
             # A coordinate name used as an explicit component (``A^{y}``) is a
             # value, not an abstract index label; Cadabra gives it its own
             # Coordinate property, which cannot also be an Indices label.
             labels = self._index_names[name] - set(spec.coordinates)
             if labels:
-                values = spec.coordinates or tuple(str(i) for i in range(spec.dimension))
                 for coordinate in spec.coordinates:
                     self._property(cadabra, "Coordinate", coordinate)
-                self._property(
-                    cadabra, "Indices", "{" + ",".join(sorted(labels)) + "}",
-                    "values={" + ",".join(map(str, values)) + "}, position=independent",
-                )
+                self._bind_index_labels(name, labels)
         for name, spec in self.tensor_specs.items():
-            labels = {index: f"i{index}" for index in range(len(spec.slots))}
-            pattern = self._render_tensor(name, spec, tuple(labels[i] for i in range(len(spec.slots))))
+            labels = tuple(self._cl(label) for label in self._slot_labels(spec))
+            pattern = self._render_tensor(name, spec, labels)
             if spec.symmetry in ("symmetric", "antisymmetric"):
                 prop = "Symmetric" if spec.symmetry == "symmetric" else "AntiSymmetric"
                 self._property(cadabra, prop, pattern)
@@ -543,10 +826,11 @@ class CadabraTensorContext:
             for prop, options in (spec.conventions or {}).get("cadabra_properties", ()):
                 pattern = f"{name}_{{#}}" if prop == "GammaMatrix" else name
                 self._property(cadabra, prop, pattern, options)
-        for spec in self.index_spaces.values():
+        for name, spec in self.index_spaces.items():
             if spec.metric_name:
-                self._property(cadabra, "Metric", f"{spec.metric_name}_{{i0 i1}}")
-                self._property(cadabra, "InverseMetric", f"{spec.metric_name}^{{i0 i1}}")
+                lower, upper = (self._cl(self._dummy_label(name, k)) for k in (0, 1))
+                self._property(cadabra, "Metric", f"{spec.metric_name}_{{{lower} {upper}}}")
+                self._property(cadabra, "InverseMetric", f"{spec.metric_name}^{{{lower} {upper}}}")
 
     def _collect_index_names(self, source: str):
         aliases = _field_aliases(self)
@@ -565,7 +849,7 @@ class CadabraTensorContext:
         self._cadabra = self._load_cadabra()
         self._collect_index_names(source)
         self._declare_properties()
-        return self._cadabra.Ex(source)
+        return self._cadabra.Ex(_alias_index_labels(source, self._label_alias))
 
     def free_indices(self, expression) -> Tuple[CadabraIndex, ...]:
         term_indices = []
@@ -617,12 +901,15 @@ class CadabraTensorContext:
         if not sources or any(not isinstance(item, str) or not item.strip() for item in sources):
             raise ValueError("equations must be a non-empty LaTeX equation or sequence of equations.")
         prepared = []
-        connection_map = dict(connections or {})
+        connection_map = self._resolve_connections(connections)
         for source in sources:
             normalized = _normalize_equation(source)
             if normalized.count("=") != 1:
                 raise ValueError(f"Each tensor equation must contain exactly one '=': {source!r}.")
             left, right = normalized.split("=", 1)
+            if self.raise_lower_indices:
+                left = _conform_variances(left, self)
+                right = _conform_variances(right, self)
             self._collect_index_names(left + " " + right)
             left = _rewrite_derivatives(left, self, connection_map)
             right = _rewrite_derivatives(right, self, connection_map)
@@ -634,6 +921,187 @@ class CadabraTensorContext:
 
     def parse_equations(self, equations: str | Sequence[str]):
         return tuple(item[2] for item in self._prepare_sources(equations))
+
+
+_OPERATOR_BEFORE = re.compile(
+    r"\\(partial|nabla)\s*_\s*(?:\{[^{}]+\}|\\[A-Za-z]+|[A-Za-z])\s*$"
+)
+
+
+def _dummy_labels(context, space: str, taken: set, count: int):
+    """Choose index labels for metric contractions that clash with nothing.
+
+    Labels must not appear in the equation, must not be coordinate names and
+    must not already belong to a different index space.
+    """
+    coordinates = {c for spec in context.index_spaces.values() for c in spec.coordinates}
+    foreign = {
+        label for other, labels in context._index_names.items() if other != space
+        for label in labels
+    }
+    values = context._space_values(context.index_spaces[space])
+    # A letter that an earlier context bound to other values would be renamed
+    # by the alias machinery; picking a compatible one keeps the labels as written.
+    elsewhere = {family for family, bound in _FAMILY_VALUES.items() if bound != values}
+    chosen = []
+    for letter in "abcdefghijklmnopqrstuvwxyz":
+        if letter in taken or letter in coordinates or letter in foreign or letter in elsewhere:
+            continue
+        taken.add(letter)
+        chosen.append(letter)
+        if len(chosen) == count:
+            return chosen
+    raise ValueError("Ran out of dummy index labels while raising/lowering indices.")
+
+
+def _conform_variances(source: str, context):
+    """Raise/lower indices through the space metric where variances differ.
+
+    A tensor declared with slots ``(down, down)`` may be written ``F^{mu nu}``;
+    it is rewritten as ``(g^{mu a} g^{nu b} F_{a b})``. Mismatching references
+    are read positionally (slot k <- k-th written index). A reference whose
+    variances already match the declaration is left untouched.
+
+    ``\\nabla`` directly applied to a mismatching tensor commutes with the
+    metric (true for ``connections="levi-civita"``), so the metric factors are
+    pulled outside the derivative chain. ``\\partial`` does not commute with the
+    metric, so a chain of partial derivatives is expanded with the Leibniz
+    rule: each derivative lands on the tensor or on one metric factor, and
+    metric derivatives come from bound helper tensors computed with sympy from
+    the space's ``metric_components``. Mixing ``\\partial`` and ``\\nabla`` in
+    one chain on a re-indexed tensor is rejected rather than silently wrong.
+    """
+    aliases = [(a, s) for a, s in _field_aliases(context) if s.slots]
+    if not aliases:
+        return source
+    names = "|".join(re.escape(alias) for alias, _ in aliases)
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9_\\])(?P<name>" + names + r")"
+        r"(?P<groups>(?:\s*[_^]\s*(?:\{[^{}]*\}|\\[A-Za-z]+|[A-Za-z]))+)"
+    )
+    spec_by_alias = dict(aliases)
+    used = set()
+    for match in re.finditer(r"[_^]\s*(\{[^{}]*\}|\\[A-Za-z]+|[A-Za-z])", source):
+        group, _ = _latex_group(source, match.start(1))
+        try:
+            used.update(_index_labels(group, allow_numeric=True))
+        except ValueError:
+            pass
+    pieces, pos = [], 0
+    for match in pattern.finditer(source):
+        spec = spec_by_alias[match.group("name")]
+        written = _read_slot_groups(match.group("groups"))
+        if len(written) != len(spec.slots):
+            continue  # let the strict parser report the rank error
+        if sorted(v for v, _ in written) == sorted(v for _, v in spec.slots):
+            continue  # same multiset of variances: existing behaviour
+        mismatched = [k for k, ((v, _), (_, d)) in enumerate(zip(written, spec.slots)) if v != d]
+        factors, labels, factors_info = [], [], []
+        for k, ((variance, label), (space, declared)) in enumerate(zip(written, spec.slots)):
+            if variance == declared:
+                labels.append(label)
+                continue
+            metric = context.index_spaces[space].metric_name
+            if not metric:
+                raise ValueError(
+                    f"Tensor {spec.name!r} is written with a different index variance than "
+                    f"declared, but index space {space!r} has no metric to raise/lower with."
+                )
+            (dummy,) = _dummy_labels(context, space, used, 1)
+            factors.append(f"{metric}{'^' if variance == 'up' else '_'}{{{label} {dummy}}}")
+            factors_info.append((space, variance, label, dummy))
+            labels.append(dummy)
+        text = CadabraTensorContext._render_tensor(spec.name, spec, labels)
+        start = match.start()
+        # Collect the derivative operators applied directly to this tensor.
+        chain_start, kinds = start, []
+        while True:
+            prefix = source[pos:chain_start]
+            op = _OPERATOR_BEFORE.search(prefix)
+            if not op:
+                break
+            kinds.append(op.group(1))
+            chain_start = pos + op.start()
+        partial_chain = None
+        if "partial" in kinds:
+            if set(kinds) != {"partial"}:
+                raise ValueError(
+                    f"\\partial and \\nabla cannot be mixed in one derivative chain on {spec.name!r} "
+                    "written with a different index variance than declared. Declare the tensor with "
+                    "that variance, or apply one kind of derivative."
+                )
+            partial_chain = _leibniz_chain(context, text, factors_info, source[chain_start:start])
+        pieces.append(source[pos:chain_start])
+        chain = source[chain_start:start]
+        if partial_chain is not None:
+            pieces.append(partial_chain)
+        else:
+            pieces.append("(" + " ".join(factors) + " " + chain + text + ")")
+        pos = match.end()
+        del mismatched
+    pieces.append(source[pos:])
+    return "".join(pieces)
+
+
+def _leibniz_chain(context, text, factors_info, chain_text):
+    """Expand ``\\partial_{c1} ... \\partial_{cm} (g.. T)`` with the Leibniz rule.
+
+    ``factors_info`` holds ``(space, variance, label, dummy)`` per metric
+    factor and ``text`` is the tensor in its declared form. Each derivative
+    lands on the tensor or on exactly one metric factor; derivatives of a
+    constant metric vanish and are dropped.
+    """
+    labels = []
+    for match in re.finditer(r"\\partial\s*_\s*(\{[^{}]+\}|\\[A-Za-z]+|[A-Za-z])", chain_text):
+        group, _ = _latex_group(chain_text, match.start(1))
+        found = _index_labels(group)
+        if len(found) != 1:
+            raise ValueError("A derivative operator must carry exactly one index.")
+        labels.append(found[0])
+    count = len(factors_info)
+    constant = {}
+    for space, *_ in factors_info:
+        if space not in constant:
+            constant[space] = context._metric_is_constant(space)
+    terms = []
+    for targets in itertools.product(range(count + 1), repeat=len(labels)):
+        pieces, skip = [], False
+        for index, (space, variance, label, dummy) in enumerate(factors_info):
+            assigned = [labels[j] for j, target in enumerate(targets) if target == index]
+            marker = "^" if variance == "up" else "_"
+            metric = context.index_spaces[space].metric_name
+            if not assigned:
+                pieces.append(f"{metric}{marker}{{{label} {dummy}}}")
+                continue
+            if constant[space]:
+                skip = True
+                break
+            axes = []
+            for derivative in assigned:
+                owner = next(
+                    (sp for sp, sp_spec in context.index_spaces.items() if derivative in sp_spec.coordinates),
+                    None,
+                )
+                if owner is not None and owner != space:
+                    raise ValueError(
+                        f"Derivative coordinate {derivative!r} does not belong to index space {space!r}."
+                    )
+                axes.append(derivative if owner else None)
+            name = context._metric_derivative_tensor(space, variance, tuple(axes))
+            free = [derivative for derivative, axis in zip(assigned, axes) if axis is None]
+            pieces.append(
+                CadabraTensorContext._render_tensor(
+                    name, context.tensor_specs[name], [*free, label, dummy],
+                )
+            )
+        if skip:
+            continue
+        rest = [labels[j] for j, target in enumerate(targets) if target == count]
+        pieces.append("".join(rf"\partial_{{{derivative}}}" for derivative in rest) + text)
+        terms.append(" ".join(pieces))
+    if not terms:
+        raise ValueError("Leibniz expansion produced no terms.")
+    return "(" + " + ".join(terms) + ")"
 
 
 def _read_slot_groups(groups: str):
@@ -684,6 +1152,7 @@ def _field_reference_at(source: str, start: int, context: CadabraTensorContext):
         end = start + len(alias)
         groups = []
         pos = end
+        consumed = end  # end of the reference itself, excluding trailing whitespace
         while pos < len(source):
             while pos < len(source) and source[pos].isspace():
                 pos += 1
@@ -691,9 +1160,10 @@ def _field_reference_at(source: str, start: int, context: CadabraTensorContext):
                 break
             marker = source[pos]
             value, pos = _latex_group(source, pos + 1)
-            groups.extend((("up" if marker == "^" else "down"), label) for label in _index_labels(value))
+            consumed = pos
+            groups.extend(("up" if marker == "^" else "down", label) for label in _index_labels(value))
         ordered = _order_slot_groups(groups, spec)
-        return spec, ordered, pos
+        return spec, ordered, consumed
     raise ValueError(f"Expected a declared tensor field near {source[start:start + 32]!r}.")
 
 
@@ -838,8 +1308,17 @@ def _covariant_derivative_text(context, field_spec, groups, derivative_label, de
 def _apply_component_rules_exactly(text: str, rules) -> str:
     for lhs, rhs in rules:
         pieces = [re.escape(piece) for piece in re.split(r"\s+", lhs.strip())]
-        pattern = r"(?<![A-Za-z0-9_\\])" + r"\s*".join(pieces) + r"(?![A-Za-z0-9_])"
-        text = re.sub(pattern, lambda _match, value=rhs: value, text)
+        # A digit run directly before the name is a numeric coefficient
+        # (Cadabra prints ``2 Du0`` as ``2Du0``) unless it ends another
+        # identifier (``a2Du0``), so only reject letters, ``_`` and ``\`` here.
+        pattern = r"(?<![A-Za-z_\\])" + r"\s*".join(pieces) + r"(?![A-Za-z0-9_])"
+
+        def substitute(match, value=rhs):
+            before = match.string[:match.start()]
+            glued = re.search(r"[A-Za-z_]\d+$", before)
+            return match.group(0) if glued else value
+
+        text = re.sub(pattern, substitute, text)
     return text
 
 
@@ -874,6 +1353,59 @@ def _inverse_matrix(matrix):
     return [row[size:] for row in augmented]
 
 
+def _is_plain_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _sympy_metric_entry(entry, coordinate_symbols):
+    """Convert a metric entry (number, scalar string, callable or sympy) to sympy."""
+    import sympy
+
+    if isinstance(entry, sympy.Basic):
+        return entry
+    if _is_plain_number(entry):
+        return sympy.Rational(repr(entry)) if isinstance(entry, float) else sympy.Integer(entry)
+    if callable(entry):
+        return sympy.sympify(entry(*coordinate_symbols))
+    if isinstance(entry, str):
+        tree = _validate_scalar_ast(entry)
+        namespace = {
+            "sin": sympy.sin, "cos": sympy.cos, "tan": sympy.tan, "tanh": sympy.tanh,
+            "exp": sympy.exp, "log": sympy.log, "sqrt": sympy.sqrt, "abs": sympy.Abs,
+            "pi": sympy.pi, "E": sympy.E,
+        }
+        for name in _ast_names(tree):
+            namespace.setdefault(name, sympy.Symbol(name))
+        return sympy.sympify(ast.unparse(tree), locals=namespace)
+    raise TypeError(
+        "Metric components must be real numbers, scalar LaTeX/Python strings of the "
+        "coordinates, callables of the coordinates, or sympy expressions."
+    )
+
+
+def _symbolic_metric_pair(matrix, spec):
+    """Return ``(metric, inverse)`` entries as scalar strings for a coordinate-dependent metric."""
+    try:
+        import sympy
+    except ImportError as exc:
+        raise ImportError(
+            "Coordinate-dependent metric components need sympy. "
+            "Install `physai[legacy-symbolic-tensors]` or `pip install sympy`."
+        ) from exc
+    if callable(next((e for row in matrix for e in row if callable(e)), None)) and not spec.coordinates:
+        raise ValueError("Callable metric components require declared coordinates.")
+    symbols = [sympy.Symbol(name) for name in spec.coordinates]
+    entries = [[_sympy_metric_entry(e, symbols) for e in row] for row in matrix]
+    metric = sympy.Matrix(entries)
+    if metric.det().simplify() == 0:
+        raise ValueError("Metric component array is singular.")
+    inverse = metric.inv(method="LU").applyfunc(sympy.simplify)
+    return (
+        [[sympy.sstr(metric[i, j]) for j in range(metric.cols)] for i in range(metric.rows)],
+        [[sympy.sstr(inverse[i, j]) for j in range(inverse.cols)] for i in range(inverse.rows)],
+    )
+
+
 def _metric_rules(context):
     rules = []
     for space, matrix in context._metric_components.items():
@@ -881,12 +1413,19 @@ def _metric_rules(context):
         if hasattr(matrix, "tolist"):
             matrix = matrix.tolist()
         matrix = [list(row) for row in matrix]
-        inverse = _inverse_matrix(matrix)
+        if any(len(row) != spec.dimension for row in matrix) or len(matrix) != spec.dimension:
+            raise ValueError("Metric component arrays must be square and match the space dimension.")
+        if all(_is_plain_number(entry) for row in matrix for entry in row):
+            lower, upper = matrix, _inverse_matrix(matrix)
+            render = repr
+        else:
+            lower, upper = _symbolic_metric_pair(matrix, spec)
+            render = lambda text: _ast_to_cadabra(_validate_scalar_ast(text))
         coordinates = spec.coordinates or tuple(str(i) for i in range(spec.dimension))
         for i in range(spec.dimension):
             for j in range(spec.dimension):
-                rules.append((f"{spec.metric_name}_{{{coordinates[i]} {coordinates[j]}}}", repr(matrix[i][j])))
-                rules.append((f"{spec.metric_name}^{{{coordinates[i]} {coordinates[j]}}}", repr(inverse[i][j])))
+                rules.append((f"{spec.metric_name}_{{{coordinates[i]} {coordinates[j]}}}", render(lower[i][j])))
+                rules.append((f"{spec.metric_name}^{{{coordinates[i]} {coordinates[j]}}}", render(upper[i][j])))
     return rules
 
 
@@ -975,12 +1514,267 @@ def _inverse_index(index, shape):
     return tuple(result)
 
 
-class CadabraTensorResidual(PDEResidual):
-    """Compile Cadabra component expansions into a backend PDE residual."""
+def _permutation_sign(values) -> int:
+    sign, values = 1, list(values)
+    for i in range(len(values)):
+        for j in range(i + 1, len(values)):
+            if values[i] > values[j]:
+                sign = -sign
+    return sign
 
-    def __init__(self, context, equations, backend, *, parameters=None, connections=None, diff_mode="reverse"):
+
+def _canonical_component(symmetry, indices):
+    """Return ``(canonical_indices, sign)``, or ``None`` if identically zero."""
+    indices = tuple(indices)
+    if symmetry == "symmetric":
+        return tuple(sorted(indices)), 1
+    if symmetry == "antisymmetric":
+        if len(set(indices)) != len(indices):
+            return None
+        return tuple(sorted(indices)), _permutation_sign(indices)
+    if symmetry == "riemann":
+        a, b, c, d = indices
+        if a == b or c == d:
+            return None
+        sign = 1
+        if a > b:
+            a, b, sign = b, a, -sign
+        if c > d:
+            c, d, sign = d, c, -sign
+        if (c, d) < (a, b):
+            a, b, c, d = c, d, a, b
+        return (a, b, c, d), sign
+    return indices, 1
+
+
+def _pack_tensor(spec, shape, enabled: bool = True, cyclic: bool = False):
+    """Independent-channel layout of one tensor field.
+
+    Returns ``(entries, representatives)``: ``entries[flat] = (channel, sign)``
+    (``channel`` is ``None`` for an identically-zero component) and
+    ``representatives[channel]`` holds the canonical index tuple. Symmetric
+    and antisymmetric tensors (all slots in one index space) and Riemann-type
+    tensors (pair antisymmetry plus pair exchange) are compressed.
+
+    With ``cyclic=True`` a Riemann-type tensor also satisfies the first Bianchi
+    (cyclic) identity ``R_{abcd} = R_{acbd} - R_{adbc}`` for four distinct
+    indices, which removes one channel per 4-subset of indices (21 -> 20 in
+    4D). The eliminated component's entry is then
+    ``(("combo", canonical_key, ((channel, coefficient), ...)), sign)``: its
+    value is that linear combination of independent channels. Opt-in because it
+    changes the channel layout again.
+    """
+    total = math.prod(shape) if shape else 1
+    packable = (
+        enabled
+        and spec.symmetry in ("symmetric", "antisymmetric", "riemann")
+        and len(shape) >= 2
+        and len({space for space, _ in spec.slots}) == 1
+    )
+    if packable:
+        canonicals = [
+            _canonical_component(spec.symmetry, _inverse_index(flat, shape))
+            for flat in range(total)
+        ]
+        eliminated = set()
+        if cyclic and spec.symmetry == "riemann":
+            eliminated = {
+                item[0] for item in canonicals
+                if item is not None and len(set(item[0])) == 4 and tuple(item[0]) == tuple(sorted(item[0]))
+            }
+        channels, representatives = {}, []
+        for canonical in canonicals:
+            if canonical is None:
+                continue
+            key = canonical[0]
+            if key not in channels and key not in eliminated:
+                channels[key] = len(channels)
+                representatives.append(key)
+        entries = []
+        for canonical in canonicals:
+            if canonical is None:
+                entries.append((None, 0))
+                continue
+            key, sign = canonical
+            if key in eliminated:
+                a, b, c, d = key
+                combo = ((channels[(a, c, b, d)], 1), (channels[(a, d, b, c)], -1))
+                entries.append((("combo", key, combo), sign))
+            else:
+                entries.append((channels[key], sign))
+        if representatives:
+            return tuple(entries), tuple(representatives)
+    return (
+        tuple((flat, 1) for flat in range(total)),
+        tuple(_inverse_index(flat, shape) for flat in range(total)),
+    )
+
+
+def _is_zero_constant(node) -> bool:
+    return isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and node.value == 0
+
+
+def _constant_value(node):
+    """Numeric value of a constant-only expression (``1/3``, ``-2``), else ``None``."""
+    if isinstance(node, ast.Constant):
+        ok = isinstance(node.value, (int, float)) and not isinstance(node.value, bool)
+        return node.value if ok else None
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        inner = _constant_value(node.operand)
+        return None if inner is None else (-inner if isinstance(node.op, ast.USub) else inner)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)):
+        left, right = _constant_value(node.left), _constant_value(node.right)
+        if left is None or right is None:
+            return None
+        if isinstance(node.op, ast.Add):
+            return left + right
+        if isinstance(node.op, ast.Sub):
+            return left - right
+        if isinstance(node.op, ast.Mult):
+            return left * right
+        return None if right == 0 else left / right
+    return None
+
+
+def _additive_signature(node):
+    """Order- and sign-insensitive description of a scalar expression.
+
+    Flattens sums/differences/negations into ``{term: coefficient}`` with
+    numeric factors pulled out of products and factors sorted. Equal
+    signatures (or negated ones) denote the same equation up to sign; an empty
+    signature is identically zero. It never expands products, so it only
+    merges expressions that are certainly equal.
+    """
+    terms: Dict[Any, float] = {}
+
+    def add(item, coeff):
+        if isinstance(item, ast.UnaryOp) and isinstance(item.op, (ast.USub, ast.UAdd)):
+            return add(item.operand, -coeff if isinstance(item.op, ast.USub) else coeff)
+        if isinstance(item, ast.BinOp) and isinstance(item.op, (ast.Add, ast.Sub)):
+            add(item.left, coeff)
+            return add(item.right, coeff if isinstance(item.op, ast.Add) else -coeff)
+        if (
+            isinstance(item, ast.BinOp) and isinstance(item.op, ast.Div)
+            and isinstance(item.right, ast.Constant)
+            and isinstance(item.right.value, (int, float)) and item.right.value != 0
+        ):
+            return add(item.left, coeff / item.right.value)  # division by a constant
+        factors = []
+
+        def collect(factor):
+            if isinstance(factor, ast.BinOp) and isinstance(factor.op, ast.Mult):
+                collect(factor.left)
+                collect(factor.right)
+            elif isinstance(factor, ast.UnaryOp) and isinstance(factor.op, ast.USub):
+                factors.append(ast.Constant(-1.0))
+                collect(factor.operand)
+            else:
+                factors.append(factor)
+
+        collect(item)
+        scale, rest = coeff, []
+        for factor in factors:
+            number = _constant_value(factor)
+            if number is not None:
+                scale *= number
+            else:
+                rest.append(ast.dump(factor))
+        key = tuple(sorted(rest))
+        terms[key] = terms.get(key, 0.0) + scale
+
+    add(node, 1.0)
+    return frozenset(
+        (key, round(value, 12)) for key, value in terms.items() if abs(value) > 1e-12
+    )
+
+
+def _negate_signature(signature):
+    return frozenset((key, -value) for key, value in signature)
+
+
+def _proportional_signature(signature):
+    """Scale-free form of an additive signature (``None`` when it is zero).
+
+    Equations that differ only by a nonzero constant factor (``E``, ``2 E``,
+    ``-E / 3``) share this form, so the duplicates can be dropped.
+    """
+    if not signature:
+        return None
+    ordered = sorted(signature, key=lambda item: repr(item[0]))
+    scale = ordered[0][1]
+    return frozenset((key, round(value / scale, 10)) for key, value in ordered)
+
+
+def _depends_on(node, fields) -> bool:
+    return bool(_ast_names(node) & fields)
+
+
+def _ast_is_nonlinear(node, fields) -> bool:
+    """True when the expression is nonlinear in the field-dependent symbols."""
+    for item in ast.walk(node):
+        if isinstance(item, ast.BinOp):
+            if isinstance(item.op, ast.Mult):
+                if _depends_on(item.left, fields) and _depends_on(item.right, fields):
+                    return True
+            elif isinstance(item.op, ast.Div):
+                if _depends_on(item.right, fields):
+                    return True
+            elif isinstance(item.op, ast.Pow):
+                if _depends_on(item.right, fields):
+                    return True
+                if _depends_on(item.left, fields) and not (
+                    isinstance(item.right, ast.Constant) and item.right.value == 1
+                ):
+                    return True
+        elif isinstance(item, ast.Call) and any(_depends_on(arg, fields) for arg in item.args):
+            return True
+    return False
+
+
+class CadabraTensorResidual(PDEResidual):
+    """Compile Cadabra component expansions into a backend PDE residual.
+
+    Parameters beyond the equations:
+
+    ``pack_symmetries`` -- allocate only independent network channels for
+        symmetric / antisymmetric / Riemann tensor fields (default True).
+    ``prune_trivial`` -- drop components that simplify to ``0`` and components
+        that repeat another one up to a nonzero constant factor (sign, ``2x``,
+        ``-x/3``; default True).
+    ``eliminate_cyclic`` -- for ``riemann`` fields also solve the cyclic
+        (first Bianchi) identity so 4D uses 20 channels instead of 21. Needs
+        ``pack_symmetries``; off by default because it changes the channel
+        layout (default False).
+    ``point_columns`` -- coordinate names in the order they appear in the
+        ``points`` columns, if that differs from the declaration order
+        (e.g. ``("x", "y", "z", "t")`` for solvers that put time last).
+    ``time_coordinate`` -- shortcut for ``point_columns``: keep the declared
+        order but move this coordinate to the last column.
+    """
+
+    # Read-only fallbacks so a residual assembled without ``__init__`` (as the
+    # helper tests do) keeps the identity channel layout and declared order.
+    _field_packing: Dict[str, Any] = {}
+    _point_columns = None
+
+    @property
+    def point_columns(self):
+        return self._point_columns if self._point_columns else self.coordinates
+
+    @point_columns.setter
+    def point_columns(self, value):
+        self._point_columns = tuple(value)
+
+    def __init__(
+        self, context, equations, backend, *, parameters=None, connections=None,
+        diff_mode="reverse", pack_symmetries=True, prune_trivial=True,
+        point_columns=None, time_coordinate=None, eliminate_cyclic=False,
+    ):
         super().__init__(backend, diff_mode=diff_mode)
         self.context = context
+        self.pack_symmetries = bool(pack_symmetries)
+        self.eliminate_cyclic = bool(eliminate_cyclic)
+        self.prune_trivial = bool(prune_trivial)
         self.parameters = dict(parameters or {})
         self.coordinates = tuple(dict.fromkeys(
             coordinate for spec in context.index_spaces.values() for coordinate in spec.coordinates
@@ -994,18 +1788,36 @@ class CadabraTensorResidual(PDEResidual):
                 raise ValueError(f"Parameter {name!r} must be a finite real number.")
         if set(self.parameters).intersection(self.coordinates):
             raise ValueError("Parameter names cannot overlap declared coordinate names.")
+        if point_columns is None and time_coordinate is not None:
+            if time_coordinate not in self.coordinates:
+                raise ValueError(f"time_coordinate {time_coordinate!r} is not a declared coordinate.")
+            point_columns = tuple(c for c in self.coordinates if c != time_coordinate) + (time_coordinate,)
+        if point_columns is None:
+            self.point_columns = self.coordinates
+        else:
+            self.point_columns = tuple(point_columns)
+            if sorted(self.point_columns) != sorted(self.coordinates):
+                raise ValueError(
+                    f"point_columns {self.point_columns!r} must be a permutation of the declared "
+                    f"coordinates {self.coordinates!r}."
+                )
         prepared = context._prepare_sources(equations, connections)
         self.output_fields = tuple(
             name for name in context.tensor_specs
             if name not in context._derivative_specs and name not in context._bound_components
         )
         self._field_offsets = {}
+        self._field_packing = {}
         channels = 0
         for name in self.output_fields:
             spec = context.tensor_specs[name]
             shape = tuple(context.index_spaces[space].dimension for space, _ in spec.slots)
-            count = math.prod(shape) if shape else 1
+            entries, representatives = _pack_tensor(
+                spec, shape, self.pack_symmetries, cyclic=self.eliminate_cyclic,
+            )
+            count = len(representatives)
             self._field_offsets[name] = channels, shape, count
+            self._field_packing[name] = (entries, representatives)
             channels += count
         self.n_components = channels
         self._component_symbols = {}
@@ -1013,6 +1825,8 @@ class CadabraTensorResidual(PDEResidual):
         self._bound_component_asts = {}
         self._prepare_bound_components()
         cadabra = context._cadabra
+        seen_signatures = set()
+        pruned = 0
         for left, right, expression in prepared:
             free = context.free_indices(expression)
             free_values = [
@@ -1048,15 +1862,42 @@ class CadabraTensorResidual(PDEResidual):
                         references[symbol] = ("parameter", symbol)
                     elif symbol not in _SCALAR_FUNCTIONS and symbol not in ("pi", "E"):
                         raise ValueError(f"Unbound symbol {symbol!r} in Cadabra tensor residual.")
+                if self.prune_trivial:
+                    signature = _additive_signature(scalar_ast)
+                    if not signature:
+                        pruned += 1  # identically zero: 0 = 0
+                        continue
+                    scale_free = _proportional_signature(signature)
+                    if scale_free in seen_signatures:
+                        pruned += 1  # repeats an earlier component up to a constant factor
+                        continue
+                    seen_signatures.add(scale_free)
                 self._compiled_components.append((scalar_ast, references))
         if not self._compiled_components:
+            if pruned:
+                raise ValueError(
+                    "Every component of the Cadabra tensor equations is identically zero "
+                    f"({pruned} trivial component(s) pruned)."
+                )
             raise ValueError("Cadabra tensor equations produced no residual components.")
+        self.pruned_components = pruned
         self.output_components = len(self._compiled_components)
+        # Derive order / nonlinearity from the components that are actually
+        # used, not from every derivative the shared context ever declared.
+        used_fields = {
+            symbol: reference
+            for _, references in self._compiled_components
+            for symbol, reference in references.items()
+            if reference[0] == "field"
+        }
         self.order = max(
-            (self._derivative_depth(name) for name in context._derivative_specs),
+            (self._derivative_depth(reference[1]) for reference in used_fields.values()),
             default=0,
         )
-        self.nonlinear = True
+        field_symbols = set(used_fields)
+        self.nonlinear = any(
+            _ast_is_nonlinear(node, field_symbols) for node, _ in self._compiled_components
+        )
 
     def _prepare_bound_components(self):
         for name, raw in self.context._bound_components.items():
@@ -1091,12 +1932,68 @@ class CadabraTensorResidual(PDEResidual):
                         rhs = repr(value)
                     else:
                         rhs = _ast_to_cadabra(value)
+                elif name in self._field_packing:
+                    channel, sign = self._field_packing[name][0][flat]
+                    if channel is None:
+                        rhs = "0"
+                    elif isinstance(channel, tuple):
+                        parts = []
+                        for part, coefficient in channel[2]:
+                            symbol = "physai" + _identifier(name) + "c" + str(part)
+                            self._component_symbols[symbol] = (name, self._field_packing[name][1][part])
+                            parts.append(f"({coefficient})*{symbol}")
+                        combination = "(" + " + ".join(parts) + ")"
+                        rhs = combination if sign > 0 else "(-" + combination + ")"
+                    else:
+                        symbol = "physai" + _identifier(name) + "c" + str(channel)
+                        self._component_symbols[symbol] = (name, self._field_packing[name][1][channel])
+                        rhs = symbol if sign > 0 else "(-" + symbol + ")"
+                elif name in self.context._derivative_specs:
+                    # A derivative inherits the source field's packed symmetry
+                    # in the source slots, so symmetry-related (or zero)
+                    # derivative components collapse onto one symbol.
+                    canonical = self._canonical_slot_indices(name, indices)
+                    if canonical is None:
+                        rhs = "0"
+                    else:
+                        canon, sign = canonical
+                        canon_flat = 0
+                        for index, size in zip(canon, shape):
+                            canon_flat = canon_flat * size + index
+                        symbol = "physai" + _identifier(name) + "c" + str(canon_flat)
+                        self._component_symbols[symbol] = (name, canon)
+                        rhs = symbol if sign > 0 else "(-" + symbol + ")"
                 else:
                     symbol = "physai" + _identifier(name) + "c" + str(flat)
                     self._component_symbols[symbol] = (name, indices)
                     rhs = symbol
                 rules.append((lhs, rhs))
         return rules
+
+    def _canonical_slot_indices(self, name, indices):
+        """Canonical indices and sign of a (derivative) component, or ``None`` if zero."""
+        indices = tuple(indices)
+        if name in self.context._derivative_specs:
+            source, _space, axis = self.context._derivative_specs[name]
+            keep = len(indices) - (1 if axis is None else 0)
+            inner = self._canonical_slot_indices(source, indices[:keep])
+            if inner is None:
+                return None
+            canon, sign = inner
+            return canon + indices[keep:], sign
+        packing = self._field_packing.get(name)
+        if packing is None:
+            return indices, 1
+        shape = self._field_offsets[name][1]
+        flat = 0
+        for index, size in zip(indices, shape):
+            flat = flat * size + index
+        channel, sign = packing[0][flat]
+        if channel is None:
+            return None
+        if isinstance(channel, tuple):  # cyclic-eliminated component, keyed by its own indices
+            return channel[1], sign
+        return packing[1][channel], sign
 
     def _derivative_depth(self, name):
         depth, current = 0, name
@@ -1105,7 +2002,23 @@ class CadabraTensorResidual(PDEResidual):
             current = self.context._derivative_specs[current][0]
         return depth
 
+    def _is_identically_zero(self, name, indices):
+        """True for components fixed to zero by a packed symmetry (and their derivatives)."""
+        if name in self.context._derivative_specs:
+            source, _space, axis = self.context._derivative_specs[name]
+            return self._is_identically_zero(source, indices if axis is not None else indices[:-1])
+        packing = self._field_packing.get(name)
+        if packing is None:
+            return False
+        shape = self._field_offsets[name][1]
+        flat = 0
+        for index, size in zip(indices, shape):
+            flat = flat * size + index
+        return packing[0][flat][0] is None
+
     def _field_value(self, model_fn, points, name, indices):
+        if self._is_identically_zero(name, indices):
+            return self.backend.ones(points.shape[:-1]) * 0.0
         if name in self.context._derivative_specs:
             source, coordinate_space, coordinate_axis = self.context._derivative_specs[name]
             if coordinate_axis is None:
@@ -1125,7 +2038,7 @@ class CadabraTensorResidual(PDEResidual):
             else:
                 value = self._eval_ast(
                     component, {},
-                    {axis: points[..., i] for i, axis in enumerate(self.coordinates)},
+                    {axis: points[..., i] for i, axis in enumerate(self.point_columns)},
                     {},
                 )
             return value if hasattr(value, "shape") else self.backend.ones(points.shape[:-1]) * value
@@ -1133,6 +2046,8 @@ class CadabraTensorResidual(PDEResidual):
         flat = 0
         for index, size in zip(indices, shape):
             flat = flat * size + index
+        packing = self._field_packing.get(name)
+        channel, sign = packing[0][flat] if packing else (flat, 1)
         prediction = model_fn(points)
         if self.n_components == 1 and prediction.ndim == 1:
             return prediction
@@ -1140,10 +2055,14 @@ class CadabraTensorResidual(PDEResidual):
             raise ValueError(
                 f"model_fn must return {self.n_components} flattened tensor channels; received {prediction.shape}."
             )
-        return prediction[..., offset + flat]
+        if isinstance(channel, tuple):
+            value = sum(coefficient * prediction[..., offset + part] for part, coefficient in channel[2])
+        else:
+            value = prediction[..., offset + channel]
+        return value if sign > 0 else -value
 
     def _differentiate_component(self, model_fn, points, field, indices, coordinate):
-        axis = self.coordinates.index(coordinate)
+        axis = self.point_columns.index(coordinate)
         current = lambda query: self._field_value(model_fn, query, field, indices)
         gradient = self.backend.grad(
             lambda query: self.backend.sum(current(query)),
@@ -1197,7 +2116,7 @@ class CadabraTensorResidual(PDEResidual):
             raise ValueError(
                 f"Tensor context declares {len(self.coordinates)} coordinates; received {points.shape[-1]} columns."
             )
-        coordinate_values = {name: points[..., i] for i, name in enumerate(self.coordinates)}
+        coordinate_values = {name: points[..., i] for i, name in enumerate(self.point_columns)}
         residuals = []
         for node, references in self._compiled_components:
             fields = {}
@@ -1210,6 +2129,27 @@ class CadabraTensorResidual(PDEResidual):
             value = self._eval_ast(node, fields, coordinate_values, parameters)
             residuals.append(value if hasattr(value, "shape") else self.backend.ones(points.shape[:-1]) * value)
         return residuals[0] if len(residuals) == 1 else self.backend.stack(residuals, axis=-1)
+
+
+def _alias_index_labels(source: str, aliases: Mapping[str, str]) -> str:
+    """Rename aliased labels inside index groups, leaving everything else as written."""
+    if not aliases:
+        return source
+    pieces, pos = [], 0
+    pattern = re.compile(r"([_^])\s*(\{[^{}]*\}|\\[A-Za-z]+|[A-Za-z])")
+    for match in pattern.finditer(source):
+        try:
+            group, _ = _latex_group(source, match.start(2))
+            labels = _index_labels(group, allow_numeric=True)
+        except ValueError:
+            continue  # not an index group (a power such as ``u^{2}`` for example)
+        if not any(label in aliases for label in labels):
+            continue
+        pieces.append(source[pos:match.start()])
+        pieces.append(match.group(1) + "{" + " ".join(aliases.get(label, label) for label in labels) + "}")
+        pos = match.end()
+    pieces.append(source[pos:])
+    return "".join(pieces)
 
 
 def _replace_index_labels(source: str, substitutions: Mapping[str, str]):
@@ -1231,6 +2171,11 @@ def _ast_to_cadabra(node):
         return repr(node.value)
     if isinstance(node, ast.Name):
         return node.id
+    if (
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        and node.func.id in _SCALAR_FUNCTIONS and len(node.args) == 1 and not node.keywords
+    ):
+        return "(\\" + _SCALAR_FUNCTIONS[node.func.id] + "{" + _ast_to_cadabra(node.args[0]) + "})"
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
         return "-" + _ast_to_cadabra(node.operand)
     if isinstance(node, ast.BinOp):
@@ -1239,6 +2184,10 @@ def _ast_to_cadabra(node):
             ast.Pow: "^",
         }
         symbol = next((value for kind, value in operators.items() if isinstance(node.op, kind)), None)
+        simple_exponent = isinstance(node.right, ast.Constant) and node.right.value >= 0
+        if isinstance(node.op, ast.Pow) and not simple_exponent:
+            # Cadabra cannot parse ``r^-2``; parenthesise any other exponent.
+            return "(" + _ast_to_cadabra(node.left) + "**(" + _ast_to_cadabra(node.right) + "))"
         if symbol is not None:
             return "(" + _ast_to_cadabra(node.left) + symbol + _ast_to_cadabra(node.right) + ")"
     raise ValueError("Unsupported bound-component scalar expression.")
@@ -1275,13 +2224,29 @@ def build_tensor_latex_residual(
     parameters: Optional[Mapping[str, float]] = None,
     connections: Optional[Mapping[str, str]] = None,
     diff_mode: str = "reverse",
+    pack_symmetries: bool = True,
+    prune_trivial: bool = True,
+    point_columns: Optional[Sequence[str]] = None,
+    time_coordinate: Optional[str] = None,
+    eliminate_cyclic: bool = False,
 ) -> CadabraTensorResidual:
-    """Compile Cadabra tensor equations into a PhysAI backend residual."""
+    """Compile Cadabra tensor equations into a PhysAI backend residual.
+
+    See :class:`CadabraTensorResidual` for ``pack_symmetries``,
+    ``prune_trivial``, ``eliminate_cyclic``, ``point_columns`` and
+    ``time_coordinate``. ``pack_symmetries=False, prune_trivial=False``
+    reproduces the channel and equation layout of releases before 5.7
+    (see CHANGELOG.md). ``connections`` may be ``"levi-civita"`` to derive the
+    connection from the metric components.
+    """
     if not isinstance(context, CadabraTensorContext):
         raise TypeError("Tensor residual compilation requires a CadabraTensorContext.")
     return CadabraTensorResidual(
         context, equations, backend, parameters=parameters,
         connections=connections, diff_mode=diff_mode,
+        pack_symmetries=pack_symmetries, prune_trivial=prune_trivial,
+        point_columns=point_columns, time_coordinate=time_coordinate,
+        eliminate_cyclic=eliminate_cyclic,
     )
 
 
@@ -1295,8 +2260,18 @@ def register_tensor_latex_pde(
     meta: Any = None,
     aliases: Sequence[str] = (),
     overwrite: bool = False,
+    pack_symmetries: bool = True,
+    prune_trivial: bool = True,
+    point_columns: Optional[Sequence[str]] = None,
+    time_coordinate: Optional[str] = None,
+    eliminate_cyclic: bool = False,
 ):
-    """Register Cadabra tensor equations in PhysAI's PDE registry."""
+    """Register Cadabra tensor equations in PhysAI's PDE registry.
+
+    When ``meta`` is omitted, ``order``, ``nonlinear`` and ``n_components`` are
+    derived from the compiled residual (falling back to conservative values
+    only if the equations cannot be compiled yet, e.g. components not bound).
+    """
     defaults = dict(parameters or {})
     sources = (equations,) if isinstance(equations, str) else tuple(equations)
     context._prepare_sources(sources, connections)
@@ -1311,6 +2286,9 @@ def register_tensor_latex_pde(
                 sources, backend, context=context,
                 parameters={**defaults, **overrides},
                 connections=connections, diff_mode=diff_mode,
+                pack_symmetries=pack_symmetries, prune_trivial=prune_trivial,
+                point_columns=point_columns, time_coordinate=time_coordinate,
+                eliminate_cyclic=eliminate_cyclic,
             )
             self.order = self._compiled.order
             self.nonlinear = self._compiled.nonlinear
@@ -1322,16 +2300,32 @@ def register_tensor_latex_pde(
     RegisteredCadabraTensorResidual.__name__ = "RegisteredCadabraTensorResidual"
     RegisteredCadabraTensorResidual.__qualname__ = f"{name}_CadabraTensorResidual"
     if meta is None:
-        meta = {
-            "order": 1,
-            "nonlinear": True,
-            "n_components": sum(
-                math.prod(context.index_spaces[space].dimension for space, _ in spec.slots)
-                if spec.slots else 1
-                for field, spec in context.tensor_specs.items()
-                if field not in context._derivative_specs and field not in context._bound_components
-            ),
-        }
+        try:
+            probe = build_tensor_latex_residual(
+                sources, None, context=context, parameters=defaults,
+                connections=connections, pack_symmetries=pack_symmetries,
+                prune_trivial=prune_trivial, point_columns=point_columns,
+                time_coordinate=time_coordinate, eliminate_cyclic=eliminate_cyclic,
+            )
+            meta = {
+                "order": max(1, probe.order),
+                "nonlinear": probe.nonlinear,
+                "n_components": probe.n_components,
+            }
+        except Exception as exc:  # equations may be completed (bound) after registration
+            import warnings
+            warnings.warn(
+                f"Could not derive PDE metadata for {name!r} from the compiled residual "
+                f"({exc}); using conservative defaults (order 1, nonlinear).",
+                RuntimeWarning, stacklevel=2,
+            )
+            channels = 0
+            for field_name, spec in context.tensor_specs.items():
+                if field_name in context._derivative_specs or field_name in context._bound_components:
+                    continue
+                shape = tuple(context.index_spaces[space].dimension for space, _ in spec.slots)
+                channels += len(_pack_tensor(spec, shape, pack_symmetries, cyclic=eliminate_cyclic)[1])
+            meta = {"order": 1, "nonlinear": True, "n_components": channels}
     return register_pde(name, RegisteredCadabraTensorResidual, meta=meta, aliases=aliases, overwrite=overwrite)
 
 

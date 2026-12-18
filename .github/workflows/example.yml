@@ -74,6 +74,22 @@ jobs:
             name: Dirac equation
             script: examples/dirac_eqn.py
             arguments: ""
+          - id: gravitational-waves-tensor
+            name: Gravitational waves (tensor notation)
+            script: examples/gravitational_waves_tensor.py
+            arguments: ""
+          - id: gnn-graph-diffusion
+            name: Graph neural network diffusion
+            script: examples/gnn_graph_diffusion.py
+            arguments: ""
+          - id: deeponet-antiderivative
+            name: DeepONet antiderivative operator
+            script: examples/deeponet_antiderivative.py
+            arguments: ""
+          - id: volterra-integro-differential
+            name: Volterra integro-differential equation
+            script: examples/volterra_integro_differential.py
+            arguments: ""
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,10 +107,10 @@ jobs:
             pyproject.toml
             requirements.txt
 
-      - name: Install CPU PyTorch, PhysAI, and dashboard extra
+      - name: Install CPU PyTorch, PhysAI, and dashboard and field-theory extras
         run: |
           uv pip install --system torch --index-url https://download.pytorch.org/whl/cpu
-          uv pip install --system -e ".[dashboard]"
+          uv pip install --system -e ".[dashboard,field-theory]"
 
       - name: Run example with a five-hour limit
         run: >-
@@ -140,5 +156,5 @@ jobs:
         run: >-
           python .github/summarize_workloads.py
           --title "Example workflow"
-          --expected heat-equation,custom-pde,inverse-heat-diffusivity,deep-ritz-poisson,hamiltonian-dynamics,lagrangian-dynamics,maxwell-animation,maxwell-latex,schwarzschild-residual,wave-cross-validation,dirac-equation
+          --expected heat-equation,custom-pde,inverse-heat-diffusivity,deep-ritz-poisson,hamiltonian-dynamics,lagrangian-dynamics,maxwell-animation,maxwell-latex,schwarzschild-residual,wave-cross-validation,dirac-equation,gravitational-waves-tensor,gnn-graph-diffusion,deeponet-antiderivative,volterra-integro-differential
           --result-dir run-results

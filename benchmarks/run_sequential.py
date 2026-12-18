@@ -1,4 +1,4 @@
-"""Install benchmark dependencies and run the nine benchmark scripts in order."""
+"""Install benchmark dependencies and run the ten benchmark scripts in order."""
 from __future__ import annotations
 
 import argparse
@@ -48,6 +48,8 @@ WORKLOADS = (
      "benchmarks/ide_classical.py", ["--steps", "800"]),
     ("knn-graph-build", "kNN graph build / NumPy",
      "benchmarks/knn_graph_build.py", ["--steps", "20"]),
+    ("gravitational-waves", "Gravitational waves tensor PINN / Torch",
+     "benchmarks/gravitational_waves.py", ["--steps", "3500"]),
 )
 
 

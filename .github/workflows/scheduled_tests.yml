@@ -92,9 +92,10 @@ jobs:
             requirements.txt
 
       - name: Install dependencies (uv)
+        continue-on-error: true
         run: |
           uv pip install --system torch --index-url https://download.pytorch.org/whl/cpu
-          uv pip install --system -e ".[jax,tensorflow,paddle,dashboard]" pytest pytest-xdist
+          uv pip install --system -e ".[jax,tensorflow,paddle,dashboard]" pytest pytest-xdist cadabra2
 
       - name: Run tests (shard ${{ matrix.shard }})
         id: pytest

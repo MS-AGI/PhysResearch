@@ -65,6 +65,36 @@ jobs:
             extra: ""
             script: benchmarks/hamiltonian_oscillator.py
             arguments: --steps 3500
+          - id: ide-classical
+            name: IDE Classical / Torch / 3500 steps
+            extra: ""
+            script: benchmarks/ide_classical.py
+            arguments: --steps 3500
+          - id: integro-pinn
+            name: Integro-PINN / Torch / 3500 steps
+            extra: ""
+            script: benchmarks/integro_pinn.py
+            arguments: --steps 3500
+          - id: deeponet-operator
+            name: DeepONet Operator / Torch / 3500 steps
+            extra: ""
+            script: benchmarks/deeponet_operator.py
+            arguments: --steps 3500
+          - id: gnn-diffusion
+            name: GNN Diffusion / Torch / 3500 steps
+            extra: ""
+            script: benchmarks/gnn_diffusion.py
+            arguments: --steps 3500
+          - id: knn-graph-build
+            name: KNN Graph Build / Torch / 3500 steps
+            extra: ""
+            script: benchmarks/knn_graph_build.py
+            arguments: --steps 3500
+          - id: gravitational-waves
+            name: Gravitational waves tensor PINN / Torch / 3500 steps
+            extra: field-theory
+            script: benchmarks/gravitational_waves.py
+            arguments: --steps 3500
     steps:
       - uses: actions/checkout@v4
         with:
@@ -136,5 +166,5 @@ jobs:
         run: >-
           python .github/summarize_workloads.py
           --title "Benchmark workflow"
-          --expected fno-torch,fno-jax,fno-tensorflow,fno-paddle,useno-jax,deep-ritz-poisson,hamiltonian-oscillator
+          --expected fno-torch,fno-jax,fno-tensorflow,fno-paddle,useno-jax,deep-ritz-poisson,hamiltonian-oscillator,ide-classical,integro-pinn,deeponet-operator,gnn-diffusion,knn-graph-build,gravitational-waves
           --result-dir run-results

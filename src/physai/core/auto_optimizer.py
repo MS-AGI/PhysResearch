@@ -358,8 +358,11 @@ class ProblemSpec:
     max_epochs     : hard stop
     use_lbfgs_phase: whether to run L-BFGS fine-tuning after Adam warm-up
     extra_params   : any PDE-specific parameters forwarded to residual
-    field_shape    : optional semantic output shape for Deep Ritz or field-LNN
-                     vectors, tensors, spinors, or other structured fields
+    field_shape    : optional semantic output shape for vectors, tensors,
+                     spinors, or other structured fields. Deep Ritz and
+                     field-LNN keep the shape; pinn / fno / deeponet /
+                     spectral_element use ``prod(field_shape)`` flat output
+                     channels. Not applicable to the scalar-output hnn / lnn.
     loss_strategy  : "auto" | "fixed" | "grad_norm" | "softmax_temp" |
                      "relobralo" | "uncertainty" — how PDE/BC/IC/data loss
                      terms are balanced. "auto" picks gradient-norm
@@ -397,8 +400,10 @@ class ProblemSpec:
                 for size in shape
             ):
                 raise ValueError("ProblemSpec.field_shape must contain positive integer dimensions.")
-            if self.model_arch.lower() not in {"deep_ritz", "field_lnn", "auto"}:
-                raise ValueError("ProblemSpec.field_shape applies to 'deep_ritz' and 'field_lnn'.")
+            if self.model_arch.lower() in {"hnn", "lnn"}:
+                raise ValueError(
+                    "ProblemSpec.field_shape does not apply to the scalar-output 'hnn' and 'lnn' models."
+                )
             self.field_shape = shape
 
 
@@ -795,14 +800,17 @@ def _build_model_config(
     n_components = _resolve_n_components(pde_name, meta, domain)
     # Preserve a registered system equation's output count by default; users
     # can provide a structured shape (for example, (2, 2) for a tensor).
+    structured_arch = arch in {"deep_ritz", "field_lnn"}
     resolved_field_shape = (
         (n_components,)
-        if arch in {"deep_ritz", "field_lnn"} and field_shape is None
+        if structured_arch and field_shape is None
         else field_shape
     )
+    # A requested field_shape fixes the channel count for every architecture;
+    # only deep_ritz / field_lnn additionally keep the shape in ModelConfig.
     n_out = (
         1 if arch in {"hnn", "lnn"}
-        else math.prod(resolved_field_shape) if arch in {"deep_ritz", "field_lnn"}
+        else math.prod(resolved_field_shape) if resolved_field_shape is not None
         else n_components
     )
 
@@ -873,7 +881,7 @@ def _build_model_config(
         layer_sizes=layer_sizes,
         activation=activation,
         use_residual=use_residual,
-        field_shape=resolved_field_shape if arch in {"deep_ritz", "field_lnn"} else None,
+        field_shape=resolved_field_shape if structured_arch else None,
     )
 
 

@@ -307,7 +307,7 @@ def test_field_reference_parsing_and_rendering():
     spec, groups, end = tc._field_reference_at("  A^{\\mu} + 0", 0, context)
     assert spec.name == "A"
     assert groups == [("up", "mu")]
-    assert end == 10
+    assert end == 9  # trailing whitespace is not part of the reference
     assert tc._render_reference("A", spec, groups) == r"A^{mu}"
     with pytest.raises(ValueError, match="declared tensor field"):
         tc._field_reference_at("unknown", 0, context)
@@ -687,3 +687,64 @@ def test_residual_compilation_rejects_unknown_symbol(cadabra):
     context.add_tensor("u")
     with pytest.raises(ValueError, match="Unbound symbol"):
         tc.CadabraTensorResidual(context, "u=unknown", _ArrayBackend())
+
+
+def _contraction_context(space, coordinates, lower, upper, *, metric=True):
+    context = tc.CadabraTensorContext()
+    options = {} if metric else {"metric_name": None, "metric_symmetry": None}
+    context.add_index_space(space, len(coordinates), coordinates=coordinates, **options)
+    context.add_tensor(lower, ((space, "down"),))
+    context.add_tensor(upper, ((space, "up"),))
+    return context
+
+
+def _contraction_terms(context, equation):
+    residual = tc.CadabraTensorResidual(context, equation, _ArrayBackend())
+    (node, _), = residual._compiled_components
+    return sum(isinstance(item, ast.Mult) for item in ast.walk(node))
+
+
+@pytest.mark.parametrize("label", ["a", "i", r"\mu"])
+@pytest.mark.parametrize("wide_first", [True, False])
+def test_index_label_is_not_bound_to_the_first_space_that_used_it(cadabra, label, wide_first):
+    # Cadabra binds a label to the values of the first space that declared it
+    # and ignores later declarations, so a contraction in a differently shaped
+    # space used to expand over the wrong values (or to zero).
+    wide = _contraction_context("lkwide", ("lkax", "lkay", "lkaz"), "LkV", "LkW")
+    narrow = _contraction_context("lknarrow", ("lkbx", "lkby"), "LkA", "LkB")
+    for context, lower, upper, dimension in (
+        ((wide, "LkV", "LkW", 3), (narrow, "LkA", "LkB", 2))
+        if wide_first else
+        ((narrow, "LkA", "LkB", 2), (wide, "LkV", "LkW", 3))
+    ):
+        equation = f"{lower}_{{{label}}} {upper}^{{{label}}} = 0"
+        assert _contraction_terms(context, equation) == dimension
+
+
+def test_dummy_labels_are_named_per_value_set(cadabra):
+    first = _contraction_context("lkone", ("lkcx", "lkcy"), "LkC", "LkD")
+    second = _contraction_context("lktwo", ("lkdx", "lkdy", "lkdz"), "LkE", "LkF")
+    first.add_tensor("LkS", (("lkone", "down"), ("lkone", "down")), symmetry="symmetric")
+    second.add_tensor("LkT", (("lktwo", "down"), ("lktwo", "down")), symmetry="symmetric")
+    first.expression("LkC_{a}")
+    second.expression("LkE_{a}")
+    assert first._dummy_label("lkone", 0) != second._dummy_label("lktwo", 0)
+    assert tc._FAMILY_VALUES[tc._label_family(first._dummy_label("lkone", 0))] == ("lkcx", "lkcy")
+    # a clashing user label is renamed for the context that needs other values
+    assert first._cl("a") != second._cl("a")
+
+
+def test_single_label_index_space_is_declared(cadabra):
+    context = _contraction_context("lksingle", ("lkex", "lkey"), "LkG", "LkH", metric=False)
+    context.add_tensor("LkI", (("lksingle", "down"),))
+    assert tc.CadabraTensorResidual(context, r"LkG_{\sigma} = LkI_{\sigma}", _ArrayBackend())
+
+
+def test_coordinate_cannot_reuse_a_bound_index_label(cadabra):
+    first = _contraction_context("lkfirst", ("lkfx", "lkfy"), "LkJ", "LkK")
+    first.expression("LkJ_{zeta} LkK^{zeta}")
+    clash = tc.CadabraTensorContext()
+    clash.add_index_space("lkclash", 1, coordinates=("zeta",), metric_name=None, metric_symmetry=None)
+    clash.add_tensor("LkL", (("lkclash", "down"),))
+    with pytest.raises(ValueError, match="already bound as an index label"):
+        clash.expression("LkL_{b}")

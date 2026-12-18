@@ -165,8 +165,12 @@ divergence = build_tensor_latex_residual(
 
 Cadabra handles dummy indices, symmetries, Clifford products and Fierz
 identities; PhysAI expands the components and differentiates them with the
-backend. Metrics, gamma matrices, tetrads and connections stay explicit data
-that you supply.
+backend. Symmetric, antisymmetric and Riemann tensors are packed into their
+independent channels, `connections="levi-civita"` derives the Christoffel symbols
+from the metric, and `time_coordinate="t"` matches the solvers' point order;
+see [`gravitational_waves_tensor.py`](examples/gravitational_waves_tensor.py)
+for linearized gravity on a symmetric `h_{mu nu}`. Gamma matrices, tetrads and
+other connections stay explicit data that you supply.
 
 **3. A short Python residual.** Subclass `PDEResidual`, return the residual
 components, and register it with a few hints for `AutoOptimizer`:
@@ -921,7 +925,7 @@ divergence = build_tensor_latex_residual(
 # model_fn(points) returns the vector components in declaration order.
 ```
 
-Model fields use flattened real channels in declaration order. Bound components accept numeric arrays or scalar LaTeX strings in declared coordinates. Supply metric components when contractions need concrete metric values. `cadabra_geometry(ctx, "space")` builds Cadabra expressions for the metric, Levi-Civita connection equation, Riemann tensor, and Ricci contraction from the declarations; it does not invent a metric or coordinate chart.
+Model fields use flattened real channels in declaration order. Bound components accept numeric arrays or scalar LaTeX strings in declared coordinates. Supply metric components when contractions need concrete metric values. `cadabra_geometry(ctx, "space")` builds Cadabra expressions for the metric, Levi-Civita connection equation, Riemann tensor, and Ricci contraction from the declarations; it does not invent a metric or coordinate chart. Pass `connections="levi-civita"` (or call `ctx.add_levi_civita(space)`) to bind the Christoffel symbols computed from `metric_components`. Symmetric, antisymmetric and `riemann` fields use only their independent channels (`pack_symmetries`, `eliminate_cyclic` for the Riemann cyclic identity), trivial or proportional components are pruned (`prune_trivial`), and `time_coordinate` or `point_columns` set the point-column order.
 
 `cadabra_simplify(expression, context=...)` runs Cadabra directly. Select algorithm sequences such as `("join_gamma", "distribute", "eliminate_kronecker", "canonicalise")` for Clifford expressions. Cadabra is optional; install the `field-theory` extra where supported, or install Cadabra from its [official packages](https://cadabra.science/download.html).
 

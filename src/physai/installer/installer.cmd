@@ -70,34 +70,39 @@ echo.
 pause
 exit /b 0
 
+@echo off
+setlocal
+
+echo ==================================================
+echo PhysAI Cadabra2 Windows Installer
+echo ==================================================
+
 :install_windows_cadabra
 echo.
+set "PS_CMD="
+if exist "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" (
+    set "PS_CMD=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+) else (
+    where powershell.exe >nul 2>nul && set "PS_CMD=powershell.exe"
+    if not defined PS_CMD (
+        where pwsh.exe >nul 2>nul && set "PS_CMD=pwsh.exe"
+    )
+)
+
+if not defined PS_CMD (
+    echo [-] PowerShell was not found on this Windows installation.
+    echo Please download the Cadabra2 Windows .msi installer manually from:
+    echo    https://github.com/kpeeters/cadabra2/releases
+    pause
+    exit /b 1
+)
+
 echo [*] Searching GitHub for the latest Cadabra2 Windows installer...
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-    "$ErrorActionPreference = 'Stop';" ^
-    "$arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x86_64' };" ^
-    "$headers = @{ 'User-Agent' = 'PhysAI-Installer' };" ^
-    "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/kpeeters/cadabra2/releases?per_page=10' -Headers $headers;" ^
-    "$asset = $null;" ^
-    "foreach ($rel in $releases) {" ^
-    "    $asset = $rel.assets | Where-Object { $_.name -match ('windows-' + $arch + '\.msi$') } | Select-Object -First 1;" ^
-    "    if ($asset) { break }" ^
-    "}" ^
-    "if (-not $asset) {" ^
-    "    Write-Host '[-] Could not find a matching Windows .msi release on GitHub.' -ForegroundColor Red;" ^
-    "    exit 1;" ^
-    "}" ^
-    "$outFile = Join-Path $env:TEMP $asset.name;" ^
-    "Write-Host ('[*] Downloading ' + $asset.name + ' (' + [math]::Round($asset.size / 1MB, 1) + ' MB)...');" ^
-    "Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $outFile -UseBasicParsing;" ^
-    "Write-Host '[*] Launching Windows Installer (check taskbar if a UAC prompt appears)...';" ^
-    "$proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList ('/i \"' + $outFile + '\"') -Wait -PassThru;" ^
-    "if ($proc.ExitCode -eq 0) {" ^
-    "    Write-Host '[+] Cadabra2 installed successfully! Look for cadabra2-gtk in your installation folder.' -ForegroundColor Green;" ^
-    "} else {" ^
-    "    Write-Host ('[!] Installer exited with code: ' + $proc.ExitCode) -ForegroundColor Yellow;" ^
-    "}"
-goto :eof
+set "PS_B64=JABFAHIAcgBvAHIAQQBjAHQAaQBvAG4AUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAFMAdABvAHAAJwAKAFsATgBlAHQALgBTAGUAcgB2AGkAYwBlAFAAbwBpAG4AdABNAGEAbgBhAGcAZQByAF0AOgA6AFMAZQBjAHUAcgBpAHQAeQBQAHIAbwB0AG8AYwBvAGwAIAA9ACAAWwBOAGUAdAAuAFMAZQBjAHUAcgBpAHQAeQBQAHIAbwB0AG8AYwBvAGwAVAB5AHAAZQBdADoAOgBUAGwAcwAxADIACgAkAGEAcgBjAGgAIAA9ACAAaQBmACAAKAAkAGUAbgB2ADoAUABSAE8AQwBFAFMAUwBPAFIAXwBBAFIAQwBIAEkAVABFAEMAVABVAFIARQAgAC0AZQBxACAAJwBBAFIATQA2ADQAJwApACAAewAgACcAYQByAG0ANgA0ACcAIAB9ACAAZQBsAHMAZQAgAHsAIAAnAHgAOAA2AF8ANgA0ACcAIAB9AAoAJABwAGEAdAB0AGUAcgBuACAAPQAgAGkAZgAgACgAJABhAHIAYwBoACAALQBlAHEAIAAnAGEAcgBtADYANAAnACkAIAB7ACAAJwB3AGkAbgBkAG8AdwBzAC0AYQByAG0ANgA0AFwALgBtAHMAaQAkACcAIAB9ACAAZQBsAHMAZQAgAHsAIAAnACgAdwBpAG4AZABvAHcAcwAtAHgAOAA2AF8ANgA0AHwAdwBpAG4ANgA0ACkAXAAuAG0AcwBpACQAJwAgAH0ACgAkAGgAZQBhAGQAZQByAHMAIAA9ACAAQAB7ACAAJwBVAHMAZQByAC0AQQBnAGUAbgB0ACcAIAA9ACAAJwBQAGgAeQBzAEEASQAtAEkAbgBzAHQAYQBsAGwAZQByACcAIAB9AAoAJAByAGUAbABlAGEAcwBlAHMAIAA9ACAASQBuAHYAbwBrAGUALQBSAGUAcwB0AE0AZQB0AGgAbwBkACAALQBVAHIAaQAgACcAaAB0AHQAcABzADoALwAvAGEAcABpAC4AZwBpAHQAaAB1AGIALgBjAG8AbQAvAHIAZQBwAG8AcwAvAGsAcABlAGUAdABlAHIAcwAvAGMAYQBkAGEAYgByAGEAMgAvAHIAZQBsAGUAYQBzAGUAcwA/AHAAZQByAF8AcABhAGcAZQA9ADEAMAAnACAALQBIAGUAYQBkAGUAcgBzACAAJABoAGUAYQBkAGUAcgBzAAoAJABhAHMAcwBlAHQAIAA9ACAAJABuAHUAbABsAAoAZgBvAHIAZQBhAGMAaAAgACgAJAByAGUAbAAgAGkAbgAgAEAAKAAkAHIAZQBsAGUAYQBzAGUAcwApACkAIAB7AAoAIAAgACAAIAAkAGEAcwBzAGUAdAAgAD0AIAAkAHIAZQBsAC4AYQBzAHMAZQB0AHMAIAB8ACAAVwBoAGUAcgBlAC0ATwBiAGoAZQBjAHQAIAB7ACAAJABfAC4AbgBhAG0AZQAgAC0AbQBhAHQAYwBoACAAJABwAGEAdAB0AGUAcgBuACAAfQAgAHwAIABTAGUAbABlAGMAdAAtAE8AYgBqAGUAYwB0ACAALQBGAGkAcgBzAHQAIAAxAAoAIAAgACAAIABpAGYAIAAoACQAYQBzAHMAZQB0ACkAIAB7ACAAYgByAGUAYQBrACAAfQAKAH0ACgBpAGYAIAAoAC0AbgBvAHQAIAAkAGEAcwBzAGUAdAApACAAewAKACAAIAAgACAAVwByAGkAdABlAC0ASABvAHMAdAAgACcAWwAtAF0AIABDAG8AdQBsAGQAIABuAG8AdAAgAGYAaQBuAGQAIABhACAAbQBhAHQAYwBoAGkAbgBnACAAVwBpAG4AZABvAHcAcwAgAC4AbQBzAGkAIAByAGUAbABlAGEAcwBlACAAbwBuACAARwBpAHQASAB1AGIALgAnACAALQBGAG8AcgBlAGcAcgBvAHUAbgBkAEMAbwBsAG8AcgAgAFIAZQBkAAoAIAAgACAAIABlAHgAaQB0ACAAMQAKAH0ACgAkAG8AdQB0AEYAaQBsAGUAIAA9ACAASgBvAGkAbgAtAFAAYQB0AGgAIAAkAGUAbgB2ADoAVABFAE0AUAAgACQAYQBzAHMAZQB0AC4AbgBhAG0AZQAKAFcAcgBpAHQAZQAtAEgAbwBzAHQAIAAoACcAWwAqAF0AIABEAG8AdwBuAGwAbwBhAGQAaQBuAGcAIAAnACAAKwAgACQAYQBzAHMAZQB0AC4AbgBhAG0AZQAgACsAIAAnACAAKAAnACAAKwAgAFsAbQBhAHQAaABdADoAOgBSAG8AdQBuAGQAKAAkAGEAcwBzAGUAdAAuAHMAaQB6AGUAIAAvACAAMQBNAEIALAAgADEAKQAgACsAIAAnACAATQBCACkALgAuAC4AJwApAAoASQBuAHYAbwBrAGUALQBXAGUAYgBSAGUAcQB1AGUAcwB0ACAALQBVAHIAaQAgACQAYQBzAHMAZQB0AC4AYgByAG8AdwBzAGUAcgBfAGQAbwB3AG4AbABvAGEAZABfAHUAcgBsACAALQBPAHUAdABGAGkAbABlACAAJABvAHUAdABGAGkAbABlACAALQBVAHMAZQBCAGEAcwBpAGMAUABhAHIAcwBpAG4AZwAKAFcAcgBpAHQAZQAtAEgAbwBzAHQAIAAnAFsAKgBdACAATABhAHUAbgBjAGgAaQBuAGcAIABXAGkAbgBkAG8AdwBzACAASQBuAHMAdABhAGwAbABlAHIAIAAoAGMAaABlAGMAawAgAHQAYQBzAGsAYgBhAHIAIABpAGYAIABhACAAVQBBAEMAIABwAHIAbwBtAHAAdAAgAGEAcABwAGUAYQByAHMAKQAuAC4ALgAnAAoAJABwAHIAbwBjACAAPQAgAFMAdABhAHIAdAAtAFAAcgBvAGMAZQBzAHMAIAAtAEYAaQBsAGUAUABhAHQAaAAgACcAbQBzAGkAZQB4AGUAYwAuAGUAeABlACcAIAAtAEEAcgBnAHUAbQBlAG4AdABMAGkAcwB0ACAAKAAnAC8AaQAgACIAJwAgACsAIAAkAG8AdQB0AEYAaQBsAGUAIAArACAAJwAiACcAKQAgAC0AVwBhAGkAdAAgAC0AUABhAHMAcwBUAGgAcgB1AAoAaQBmACAAKAAkAHAAcgBvAGMALgBFAHgAaQB0AEMAbwBkAGUAIAAtAGUAcQAgADAAKQAgAHsACgAgACAAIAAgAFcAcgBpAHQAZQAtAEgAbwBzAHQAIAAnAFsAKwBdACAAQwBhAGQAYQBiAHIAYQAyACAAaQBuAHMAdABhAGwAbABlAGQAIABzAHUAYwBjAGUAcwBzAGYAdQBsAGwAeQAuACAATABvAG8AawAgAGYAbwByACAAYwBhAGQAYQBiAHIAYQAyAC0AZwB0AGsAIABpAG4AIAB5AG8AdQByACAAaQBuAHMAdABhAGwAbABhAHQAaQBvAG4AIABmAG8AbABkAGUAcgAuACcAIAAtAEYAbwByAGUAZwByAG8AdQBuAGQAQwBvAGwAbwByACAARwByAGUAZQBuAAoAfQAgAGUAbABzAGUAIAB7AAoAIAAgACAAIABXAHIAaQB0AGUALQBIAG8AcwB0ACAAKAAnAFsAPwBdACAASQBuAHMAdABhAGwAbABlAHIAIABlAHgAaQB0AGUAZAAgAHcAaQB0AGgAIABjAG8AZABlADoAIAAnACAAKwAgACQAcAByAG8AYwAuAEUAeABpAHQAQwBvAGQAZQApACAALQBGAG8AcgBlAGcAcgBvAHUAbgBkAEMAbwBsAG8AcgAgAFkAZQBsAGwAbwB3AAoAfQA="
+"%PS_CMD%" -NoProfile -ExecutionPolicy Bypass -EncodedCommand "%PS_B64%"
+echo.
+pause
+exit /b 0
 ::CMDLITERAL
 
 #!/usr/bin/env bash

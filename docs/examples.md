@@ -3,7 +3,7 @@
 These scripts are runnable demonstrations of PhysAI features. Run commands
 from the repository root after installing PhysAI and its required dependencies.
 The manually triggered [Examples workflow](https://github.com/MS-AGI/PhysAI/blob/main/.github/workflows/example.yml)
-runs the 11 training examples below, excludes the simulated live-dashboard
+runs the 12 training examples in the first table and the three in the second, excludes the simulated live-dashboard
 demo, and caps the inverse-heat example at 3000 epochs. The example's normal
 command-line default remains 5000 epochs.
 
@@ -19,16 +19,17 @@ command-line default remains 5000 epochs.
 | [Maxwell from LaTeX](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_latex_register.py) | Register Maxwell component equations from LaTeX and train a 3-D model | 3000 epochs | `python examples/maxwell_latex_register.py` |
 | [Schwarzschild Einstein residual](https://github.com/MS-AGI/PhysAI/blob/main/examples/schwarzschild_einstein_residual.py) | Fit the vacuum Einstein residual to a Schwarzschild exterior metric | 25 epochs | `python examples/schwarzschild_einstein_residual.py` |
 | [Wave cross-validation](https://github.com/MS-AGI/PhysAI/blob/main/examples/wave_cross_validation.py) | Compare a first-order wave PINN with AutoSolve; `--reference solve-box` selects Dedalus | 2500 epochs | `python examples/wave_cross_validation.py` |
+| [Gravitational waves](https://github.com/MS-AGI/PhysAI/blob/main/examples/gravitational_waves_tensor.py) | Linearized gravity in tensor notation: symmetric `h_{mu nu}` packed to 10 channels, trained against an exact plane wave | 2000 epochs | `python examples/gravitational_waves_tensor.py` |
 | [Dirac equation](https://github.com/MS-AGI/PhysAI/blob/main/examples/dirac_eqn.py) | Train a 3+1-D Dirac-equation PINN | 1000 epochs | `python examples/dirac_eqn.py` |
 | [Live dashboard demo](https://github.com/MS-AGI/PhysAI/blob/main/examples/live_dashboard_demo.py) | Simulated training metrics and chat in the dashboard | 2 steps in this command | `pip install "physai[dashboard]"` then `python examples/live_dashboard_demo.py --steps 2 --delay 0` |
 
-The wave example uses AutoSolve by default. Its `solve-box` option requires the
+The gravitational-wave example needs Cadabra (`pip install "physai[field-theory]"`). The wave example uses AutoSolve by default. Its `solve-box` option requires the
 optional Dedalus solver environment. The dashboard demo uses simulated data
 and writes `physai_dashboard_demo.pdf` in the current directory.
 
 ## Graph, operator and integral-equation examples
 
-All three use the Torch backend by default; pass `--backend jax`, `tensorflow` or `paddle` to switch. The Examples workflow does not run them yet.
+All three use the Torch backend by default; pass `--backend jax`, `tensorflow` or `paddle` to switch.
 
 | Example | What it demonstrates | Default training budget | Run |
 | --- | --- | --- | --- |

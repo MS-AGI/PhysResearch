@@ -1,7 +1,7 @@
 # Performance benchmarks
 
 The manually triggered [Benchmarks workflow](https://github.com/MS-AGI/PhysAI/blob/main/.github/workflows/benchmark.yml)
-runs the first four scripts below (the five newer ones are local only). It runs independent jobs in parallel on CPU
+runs every script below. It runs independent jobs in parallel on CPU
 GitHub-hosted runners and reports per-job runtime; timings include Python
 startup and model setup but exclude dependency installation.
 
@@ -13,12 +13,14 @@ startup and model setup but exclude dependency installation.
 | [`hamiltonian_oscillator.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/hamiltonian_oscillator.py) | HNN and SympNet on Torch | 3,500 updates for each model on the one-dimensional harmonic oscillator; reports held-out HNN loss and the SympNet symplectic residual. |
 | [`gnn_diffusion.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/gnn_diffusion.py) | GNN on Torch | 200 epochs of graph diffusion; rollout MSE and relative L2 on a held-out trajectory. |
 | [`deeponet_operator.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/deeponet_operator.py) | DeepONet on Torch | 3,500 updates; relative L2 on unseen input functions. |
+| [`gravitational_waves.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/gravitational_waves.py) | PINN on Torch, tensor notation | 3,500 updates of linearized gravitational waves written with abstract indices on a symmetric `h_{mu nu}` (Cadabra, `field-theory` extra); relative L2 against the exact plane wave. |
 | [`integro_pinn.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/integro_pinn.py) | PINN on Torch | 3,500 updates of a Volterra integro-differential equation; relative L2 against `cos t`. |
 | [`ide_classical.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/ide_classical.py) | NumPy/SciPy | Maximum error of the Volterra and Fredholm solvers against exact solutions. |
 | [`knn_graph_build.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/knn_graph_build.py) | NumPy | 20 builds of a 2,000-node, 8-neighbour graph with edge features. |
 
-The GNN, DeepONet and integro PINN scripts take `--backend torch|jax|tensorflow|paddle`
-(default `torch`). The five newer scripts have no recorded results yet.
+The GNN, DeepONet, integro PINN and gravitational-wave scripts take `--backend torch|jax|tensorflow|paddle`
+(default `torch`). The six newer scripts have no recorded results yet; the gravitational-wave script
+needs `pip install "physai[field-theory]"`.
 
 The Burgers workload uses FNO, which the PDE registry recommends for operator
 learning.
@@ -37,7 +39,7 @@ before the artifact could be uploaded. The 11 examples are run separately by
 the [Examples workflow](https://github.com/MS-AGI/PhysAI/blob/main/.github/workflows/example.yml), capped at 3,000
 epochs each.
 
-To install the dependencies and run all nine workloads one after another from
+To install the dependencies and run all ten workloads one after another from
 the repository root:
 
 ```bash
@@ -45,9 +47,10 @@ python benchmarks/run_sequential.py
 ```
 
 The sequential runner installs the base Torch dependency and the JAX extra
-needed by its fixed benchmark configurations. It runs the FNO/Torch, USENO/JAX,
+needed by its fixed benchmark configurations (install `field-theory` too for the
+gravitational-wave script). It runs the FNO/Torch, USENO/JAX,
 Deep Ritz/Torch, and Hamiltonian/Torch configurations, then the GNN, DeepONet,
-integro PINN, classical solver and kNN graph scripts. The workflow
+integro PINN, classical solver, kNN graph and gravitational-wave scripts. The workflow
 additionally runs FNO on TensorFlow and Paddle. Logs and a checkpointed
 `report.json` are written under `benchmark-results/`; each workload's status is
 saved before and after execution so completed work remains visible if a later

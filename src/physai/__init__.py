@@ -1,57 +1,121 @@
-from .models.pinn import *
-from .models.fno import *
-from .models.deeponet import *
-from .models.spectral_element import *
-from .models.spectralpinn import *
-from .models.hnn import *
-from .models.lnn import *
-from .models.sympnet import *
-from .models.gnn import *
-from .models.deep_ritz import *
-from .solvers import *
-from .integro import *
-from .core.losses import *
-from .core.auto_optimizer import *
-from .core.pde_residual import *
-from .core.inverse import *
-from .core.latex_pde import *
-from .core.tensor_calculus import *
-from .trainer import *
-from .visualization import *
-from .visualization_nd import *
-from .chat_setup import set_chat_enabled, reset_chat_consent, ensure_chat_consent
-from .solver_setup import (
-    install_solver_dependencies,
-    missing_solver_dependencies,
-    is_dedalus_installed,
-    set_solver_notice_enabled,
-    reset_solver_notice,
-    install_dedalus,
-    set_dedalus_notice_enabled,
-    reset_dedalus_notice,
-)
-from .geometry import *
-from .utils import *
-from .hardware import (
-    DeviceInfo,
-    HardwareProfile,
-    detect_hardware,
-    calibrate_hardware,
-    recommended_device,
-    apply_runtime_settings,
-    apply_precision,
-)
-from .simulator import *
+from .auto_optimizer import AutoOptimizer as AutoOptimizer, DomainSpec as DomainSpec, ModelConfig as ModelConfig, PDEMeta as PDEMeta, ProblemSpec as ProblemSpec, RuntimeConfig as RuntimeConfig, SchedulerConfig as SchedulerConfig, TrainingConfig as TrainingConfig
+from .losses import LossTerm as LossTerm, WeightedLossComposite as WeightedLossComposite, data_loss as data_loss, dirichlet_loss as dirichlet_loss, gradient_penalty as gradient_penalty, huber_loss as huber_loss, log_cosh_loss as log_cosh_loss, mae_loss as mae_loss, mse_loss as mse_loss, neumann_loss as neumann_loss, periodic_loss as periodic_loss, robin_loss as robin_loss, sobolev_loss as sobolev_loss, spectral_energy_loss as spectral_energy_loss
+from .pde_residual import PoissonResidual as PoissonResidual, HeatResidual as HeatResidual, WaveResidual as WaveResidual, BurgersResidual as BurgersResidual, NavierStokesResidual as NavierStokesResidual, AdvectionResidual as AdvectionResidual, HelmholtzResidual as HelmholtzResidual, AllenCahnResidual as AllenCahnResidual, CahnHilliardResidual as CahnHilliardResidual, SchrodingerResidual as SchrodingerResidual, KleinGordonResidual as KleinGordonResidual, ReactionDiffusionResidual as ReactionDiffusionResidual, EikonalResidual as EikonalResidual, DarcyResidual as DarcyResidual, EulerResidual as EulerResidual, BiharmonicResidual as BiharmonicResidual, StokesResidual as StokesResidual, NLSResidual as NLSResidual, KdVResidual as KdVResidual, FokkerPlanckResidual as FokkerPlanckResidual, NonlinearSchrodinger2DResidual as NonlinearSchrodinger2DResidual, SineGordon2DResidual as SineGordon2DResidual, FisherKPPResidual as FisherKPPResidual, KleinGordonNonlinear2DResidual as KleinGordonNonlinear2DResidual, FitzHughNagumoResidual as FitzHughNagumoResidual, CahnHilliard2DResidual as CahnHilliard2DResidual, KuramotoSivashinskyResidual as KuramotoSivashinskyResidual, KadomtsevPetviashviliResidual as KadomtsevPetviashviliResidual, PorousMediumResidual as PorousMediumResidual, BiharmonicSteadyResidual as BiharmonicSteadyResidual, BoussinesqWaveResidual as BoussinesqWaveResidual, EulerTricomiResidual as EulerTricomiResidual, FokkerPlanck2DResidual as FokkerPlanck2DResidual, SwiftHohenbergResidual as SwiftHohenbergResidual, BlackScholes2DResidual as BlackScholes2DResidual, RegularisedLongWaveResidual as RegularisedLongWaveResidual, GiererMeinhardtResidual as GiererMeinhardtResidual, GrayScottResidual as GrayScottResidual, ViscousWaveResidual as ViscousWaveResidual, RadhakrishnanKunduLakshmananResidual as RadhakrishnanKunduLakshmananResidual, ComplexGinzburgLandau2DResidual as ComplexGinzburgLandau2DResidual, DriftDiffusionPoissonResidual as DriftDiffusionPoissonResidual, ShallowWater2DResidual as ShallowWater2DResidual, HestonVolatilityResidual as HestonVolatilityResidual, PhaseFieldCrystalResidual as PhaseFieldCrystalResidual, BrinkmanDarcyFlowResidual as BrinkmanDarcyFlowResidual, PeronaMalikResidual as PeronaMalikResidual, Burgers2DResidual as Burgers2DResidual, BoussinesqConvectionResidual as BoussinesqConvectionResidual, DendriticSolidificationResidual as DendriticSolidificationResidual, RelativisticFluidCoreResidual as RelativisticFluidCoreResidual, EinsteinFieldResidual as EinsteinFieldResidual, PhononResidual as PhononResidual, DiracResidual as DiracResidual, BoseEinsteinCondensateResidual as BoseEinsteinCondensateResidual, FermiGasResidual as FermiGasResidual, QuantumRelativisticFluidResidual as QuantumRelativisticFluidResidual, PDEResidual as PDEResidual, MixedResidual as MixedResidual, PDE_REGISTRY as PDE_REGISTRY, build_residual as build_residual
 
-# Non-blocking check for optional classical solver dependencies.
-# Never raises, never prompts/installs anything in CI/headless/cloud contexts —
-# see physai/solver_setup.py for the full policy.
-from .solver_setup import notify_solver_status as _notify_solver_status
+from .pde_residual import register_pde as register_pde, unregister_pde as unregister_pde
+from .latex_pde import FieldComponent as FieldComponent, LatexPDEResidual as LatexPDEResidual, build_latex_residual as build_latex_residual, register_latex_pde as register_latex_pde
+from .tensor_calculus import TensorIndexSpaceSpec as TensorIndexSpaceSpec, TensorFieldSpec as TensorFieldSpec, CadabraIndex as CadabraIndex, CadabraTensorContext as CadabraTensorContext, CadabraTensorResidual as CadabraTensorResidual, parse_tensor_latex_equations as parse_tensor_latex_equations, build_tensor_latex_residual as build_tensor_latex_residual, register_tensor_latex_pde as register_tensor_latex_pde, cadabra_simplify as cadabra_simplify, cadabra_geometry as cadabra_geometry
+from .auto_optimizer import PDE_META_DEFAULTS as PDE_META_DEFAULTS, get_pde_meta as get_pde_meta, register_pde_meta as register_pde_meta, unregister_pde_meta as unregister_pde_meta
+from .inverse import CoefficientSet as CoefficientSet, InverseResidual as InverseResidual, TrainableCoefficient as TrainableCoefficient, TrainableField as TrainableField
 
-from .setup_notice import notify_setup_status as _notify_setup_status
-
-# An empty install gets the "choose at least one" notice; otherwise the usual
-# solver notice. Both stay silent outside interactive/verbose sessions.
-if not _notify_setup_status():
-    _notify_solver_status()
-del _notify_solver_status, _notify_setup_status
+__all__ = [
+    "PDEMeta",
+    "DomainSpec",
+    "ProblemSpec",
+    "RuntimeConfig",
+    "ModelConfig",
+    "TrainingConfig",
+    "SchedulerConfig",
+    "AutoOptimizer",
+    "PDEResidual",
+    "MixedResidual",
+    "PoissonResidual",
+    "HeatResidual",
+    "WaveResidual",
+    "BurgersResidual",
+    "NavierStokesResidual",
+    "AdvectionResidual",
+    "HelmholtzResidual",
+    "AllenCahnResidual",
+    "CahnHilliardResidual",
+    "SchrodingerResidual",
+    "KleinGordonResidual",
+    "ReactionDiffusionResidual",
+    "EikonalResidual",
+    "DarcyResidual",
+    "EulerResidual",
+    "BiharmonicResidual",
+    "StokesResidual",
+    "NLSResidual",
+    "KdVResidual",
+    "FokkerPlanckResidual",
+    
+    # New Suite: Advanced Research & Industrial Systems
+    "NonlinearSchrodinger2DResidual",
+    "SineGordon2DResidual",
+    "FisherKPPResidual",
+    "KleinGordonNonlinear2DResidual",
+    "FitzHughNagumoResidual",
+    "CahnHilliard2DResidual",
+    "KuramotoSivashinskyResidual",
+    "KadomtsevPetviashviliResidual",
+    "PorousMediumResidual",
+    "BiharmonicSteadyResidual",
+    "BoussinesqWaveResidual",
+    "EulerTricomiResidual",
+    "FokkerPlanck2DResidual",
+    "SwiftHohenbergResidual",
+    "BlackScholes2DResidual",
+    "RegularisedLongWaveResidual",
+    "GiererMeinhardtResidual",
+    "GrayScottResidual",
+    "ViscousWaveResidual",
+    "RadhakrishnanKunduLakshmananResidual",
+    "ComplexGinzburgLandau2DResidual",
+    "DriftDiffusionPoissonResidual",
+    "ShallowWater2DResidual",
+    "HestonVolatilityResidual",
+    "PhaseFieldCrystalResidual",
+    "BrinkmanDarcyFlowResidual",
+    "PeronaMalikResidual",
+    "Burgers2DResidual",
+    "BoussinesqConvectionResidual",
+    "DendriticSolidificationResidual",
+    "RelativisticFluidCoreResidual",
+    "EinsteinFieldResidual",
+    "PhononResidual",
+    "DiracResidual",
+    "BoseEinsteinCondensateResidual",
+    "FermiGasResidual",
+    "QuantumRelativisticFluidResidual",
+    "PDE_REGISTRY",
+    "register_pde",
+    "unregister_pde",
+    "LatexPDEResidual",
+    "FieldComponent",
+    "TensorIndexSpaceSpec",
+    "TensorFieldSpec",
+    "CadabraIndex",
+    "CadabraTensorContext",
+    "CadabraTensorResidual",
+    "parse_tensor_latex_equations",
+    "build_tensor_latex_residual",
+    "register_tensor_latex_pde",
+    "cadabra_simplify",
+    "cadabra_geometry",
+    "build_latex_residual",
+    "register_latex_pde",
+    "PDE_META_DEFAULTS",
+    "get_pde_meta",
+    "register_pde_meta",
+    "unregister_pde_meta",
+    "TrainableCoefficient",
+    "TrainableField",
+    "CoefficientSet",
+    "InverseResidual",
+    "build_residual",
+    "mse_loss",
+    "mae_loss",
+    "log_cosh_loss",
+    "huber_loss",
+    "dirichlet_loss",
+    "neumann_loss",
+    "robin_loss",
+    "periodic_loss",
+    "data_loss",
+    "sobolev_loss",
+    "gradient_penalty",
+    "spectral_energy_loss",
+    "WeightedLossComposite",
+    "LossTerm",
+    ]

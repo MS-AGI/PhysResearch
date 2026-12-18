@@ -133,8 +133,32 @@ with the backend. `cadabra_geometry(ctx, "space")` builds the metric,
 Levi-Civita connection, Riemann and Ricci expressions from your declarations,
 and `cadabra_simplify` runs Cadabra's algorithms directly.
 
-Metrics, charts, gamma-matrix conventions, tetrads and spin connections stay
-explicit data that you supply; the library does not guess them. The engine is
+Short forms for common structure:
+
+* **Symmetries become fewer channels.** A `symmetric`, `antisymmetric` or
+  `riemann` tensor is packed into its independent components (a 4-D symmetric
+  `h` uses 10 network outputs, not 16; Riemann uses 21, or 20 with
+  `eliminate_cyclic=True`), and components that simplify to zero or repeat
+  another one are pruned (`pack_symmetries`, `prune_trivial`).
+* **Metric-derived connection.** With `metric_components` given (numbers,
+  strings such as `"r^2"`, or callables), `connections="levi-civita"` derives
+  the Christoffel symbols with sympy so `\nabla` is metric compatible;
+  `ctx.add_levi_civita(space)` does the same explicitly. Indices are raised and
+  lowered with the metric when `CadabraTensorContext(raise_lower_indices=True)`.
+* **Solver column order.** `time_coordinate="t"` makes the residual read points
+  as `(x, y, z, t)`, the order the solvers use, whatever the declaration order.
+* **Metadata is derived.** `register_tensor_latex_pde` fills in order,
+  nonlinearity and component count from the compiled residual.
+* **Structured outputs.** `ProblemSpec(field_shape=(4, 4))` sets the output
+  channels for PINN, FNO, DeepONet and spectral-element models too.
+
+[`gravitational_waves_tensor.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/gravitational_waves_tensor.py) uses these: linearized gravity in
+Lorenz gauge is three index equations on a symmetric `h_{mu nu}`, trained
+against an exact plane wave in about thirty lines.
+
+Charts, gamma-matrix conventions, tetrads and spin connections stay explicit
+data that you supply; the library does not guess them (the Levi-Civita
+connection is derived only when you ask for it and give the metric). The engine is
 optional: `pip install "physai[field-theory]"` (Cadabra, Linux wheels).
 
 ### Two lighter routes, no Cadabra needed
