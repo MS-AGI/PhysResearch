@@ -5,40 +5,23 @@ separately when the optional Cadabra package is installed.
 """
 
 import ast
+import importlib.util
 
 import numpy as np
 import pytest
 
+from physai.backends import get_backend
 from physai.core import tensor_calculus as tc
 
+@pytest.fixture(
+    params=("torch", "jax", "tensorflow", "paddle"),
+    ids=("torch", "jax", "tensorflow", "paddle"),
+)
+def _ArrayBackend(request):
+    if importlib.util.find_spec(request.param) is None:
+        pytest.skip(f"{request.param} framework is not installed")
+    return get_backend(request.param)
 
-class _ArrayBackend:
-    def ones(self, shape):
-        return np.ones(shape, dtype=np.float64)
-
-    def sum(self, value):
-        return np.sum(value)
-
-    def stack(self, values, axis=-1):
-        return np.stack(values, axis=axis)
-
-    def grad(self, function, mode="reverse"):
-        return lambda points: np.ones_like(points, dtype=np.float64)
-
-    def sin(self, value):
-        return np.sin(value)
-
-    def cos(self, value):
-        return np.cos(value)
-
-    def exp(self, value):
-        return np.exp(value)
-
-    def sqrt(self, value):
-        return np.sqrt(value)
-
-    def abs(self, value):
-        return np.abs(value)
 
 
 def _context(coordinates=("x", "y"), dimension=None):

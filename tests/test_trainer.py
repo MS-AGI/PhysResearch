@@ -32,9 +32,11 @@ Run with: pytest tests/test_trainer.py -v
 from __future__ import annotations
 
 import dataclasses
+import importlib.util
 import warnings
 
 import numpy as np
+from physai.backends import get_backend
 import pytest
 torch = pytest.importorskip("torch", reason="PyTorch is required for trainer tests")
 
@@ -58,7 +60,14 @@ from physai.trainer import (
     _clip_gradients,
 )
 
-backend = TorchBackend()
+@pytest.fixture(
+    params=("torch", "jax", "tensorflow", "paddle"),
+    ids=("torch", "jax", "tensorflow", "paddle"),
+)
+def backend(request):
+    if importlib.util.find_spec(request.param) is None:
+        pytest.skip(f"{request.param} framework is not installed")
+    return get_backend(request.param)
 
 
 # ---------------------------------------------------------------------------

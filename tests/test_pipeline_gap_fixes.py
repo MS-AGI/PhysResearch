@@ -120,17 +120,24 @@ def test_cyclic_elimination_removes_one_riemann_channel_per_index_quadruple():
     ],
 )
 def test_proportional_components_are_recognised_as_duplicates(first, second, proportional):
+    import sympy as sp
     tc = tensor_calculus_module
-    sig = lambda text: tc._additive_signature(ast.parse(text, mode="eval").body)
-    assert (tc._proportional_signature(sig(first)) == tc._proportional_signature(sig(second))) is proportional
+    x, y = sp.symbols("x y")
+    env = {"u": sp.Function("u")(x, y), "D": lambda f, v: sp.Derivative(f, v), "x": x, "y": y}
+    key = lambda text: tc.CadabraTensorResidual._proportional_key(
+        sp, sp.expand(eval(text, {"__builtins__": {}}, env)))
+    assert (key(first) == key(second)) is proportional
 
 
 def test_constant_value_folds_numeric_expressions_only():
+    import sympy as sp
     tc = tensor_calculus_module
-    value = lambda text: tc._constant_value(ast.parse(text, mode="eval").body)
-    assert value("-1/4") == pytest.approx(-0.25)
-    assert value("2 * 3") == pytest.approx(6.0)
-    assert value("x * 3") is None
+    value = lambda text: tc._to_sympy(text, {})
+    assert float(value("-1/4")) == pytest.approx(-0.25)
+    assert float(value("2 * 3")) == pytest.approx(6.0)
+    with pytest.raises(ValueError, match="Unbound symbol"):
+        value("x * 3")
+    assert value("x * 3") if False else tc._to_sympy("x * 3", {"x": sp.Symbol("x")}).free_symbols
 
 
 def _polar_context():
@@ -165,8 +172,13 @@ def test_connection_shorthand_is_validated():
         ctx._resolve_connections("christoffel")
     bare = tensor_calculus_module.CadabraTensorContext()
     bare.add_index_space("bare", 2, coordinates=("u", "v"))
-    with pytest.raises(ValueError, match="metric_components"):
-        bare._resolve_connections("levi-civita")
+    # a space with the default metric is flat: the connection is derived and zero
+    name = bare._resolve_connections("levi-civita")["bare"]
+    assert set(bare._bound_components[name]) == {0.0}
+    nometric = tensor_calculus_module.CadabraTensorContext()
+    nometric.add_index_space("nm", 2, metric_name=None, metric_symmetry=None, coordinates=("u", "v"))
+    with pytest.raises(ValueError, match="metric"):
+        nometric._resolve_connections("levi-civita")
 
 
 # --------------------------------------------------------------------------
