@@ -35,7 +35,6 @@ env:
 
 jobs:
   plan:
-    if: github.repository == 'MS-AGI/PhysAI'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -207,7 +206,7 @@ jobs:
 
   keepalive:
     # GitHub disables scheduled workflows after 60 days of repo inactivity; this resets the timer.
-    if: always() && github.event_name == 'schedule' && github.repository == 'MS-AGI/PhysAI'
+    if: always() && github.event_name == 'schedule'
     needs: report
     runs-on: ubuntu-latest
     timeout-minutes: 5
