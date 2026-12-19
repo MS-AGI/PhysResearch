@@ -266,12 +266,15 @@ def test_cadabra_geometry_builds_declared_curvature_equations():
         return "".join(expression.input_form().split())
 
     assert "Gamma" in canonical(geometry["connection"])
+    # Cadabra labels are per process: if an earlier test bound ``a`` to another index space,
+    # this context knows it under an alias, so build the expected text from that name.
+    up = context._cl("a")
     assert canonical(geometry["riemann"]) == "".join((
         "R^{a}_{b c d} - \\partial_{c} \\Gamma^{a}_{d b} "
         "+ \\partial_{d} \\Gamma^{a}_{c b} "
         "- \\Gamma^{a}_{c e} \\Gamma^{e}_{d b} "
         "+ \\Gamma^{a}_{d e} \\Gamma^{e}_{c b}"
-    ).split())
+    ).replace("^{a}", "^{" + up + "}").split())
 
 
 def test_cadabra_simplifier_when_installed():

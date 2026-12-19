@@ -37,6 +37,8 @@ def register():
     ctx.add_index_space("st", 4, metric_name="g", coordinates=("t", "x", "y", "z"),
                         signature=(-1, 1, 1, 1), metric_components=np.diag([-1.0, 1.0, 1.0, 1.0]))
     ctx.add_tensor("h", (("st", "down"), ("st", "down")), symmetry="symmetric")
+    for label in ("mu", "nu", "alpha", "beta"):  # lets \partial_{\alpha}, \partial_{\beta} resolve to "st"
+        ctx.index(label, "st")
     register_tensor_latex_pde(
         "gw_tt",
         [r"g^{\alpha \beta} \partial_{\alpha}\partial_{\beta} h_{\mu \nu} = 0",  # wave equation

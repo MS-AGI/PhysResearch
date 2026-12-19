@@ -382,7 +382,7 @@ def test_variance_mismatch_stays_strict_unless_enabled():
     relaxed.add_index_space("flat", 2, coordinates=("x", "y"), metric_components=[[1, 0], [0, 1]])
     relaxed.add_tensor("Av", (("flat", "down"),))
     assert tc.parse_tensor_latex_equations(r"Av^{\mu} = 0", relaxed)
-    with pytest.raises(ValueError, match="partial derivative cannot be applied"):
+    with pytest.raises(ValueError, match="Cannot resolve derivative index"):
         tc.parse_tensor_latex_equations(r"\partial_{\mu} Av^{\mu} = 0", relaxed)
 
 
@@ -449,36 +449,46 @@ def test_levi_civita_covariant_divergence_in_polar_coordinates():
     assert result.returncode == 0 and "OK" in result.stdout, result.stderr[-1500:]
 
 
+_GW_SCRIPT = """
+import sys
+sys.path.insert(0, EXAMPLES)
+import numpy as np
+import jax.numpy as jnp
+from physai.backends.jax_backend import JAXBackend
+from physai.core.pde_residual import build_residual
+import gravitational_waves_tensor as gw
+
+gw.register()
+residual = build_residual("gw_tt", JAXBackend())
+assert (residual.order, residual.nonlinear, residual.n_components) == (2, False, 10)
+
+def wave(speed):
+    def model(p):
+        phase = gw.OMEGA * (p[..., 3] - speed * p[..., 2])
+        channels = [jnp.zeros_like(phase)] * 10
+        channels[gw.XX], channels[gw.YY] = gw.PLUS * jnp.cos(phase), -gw.PLUS * jnp.cos(phase)
+        channels[gw.XY] = gw.CROSS * jnp.sin(phase)
+        return jnp.stack(channels, axis=-1)
+    return model
+
+points = jnp.array([[0.1, -0.2, 0.3, 0.4], [-0.7, 0.5, -0.6, 0.9]])
+# (x, y, z, t) columns: a wave along z at the speed of light solves every equation ...
+np.testing.assert_allclose(np.asarray(residual(wave(1.0), points)), 0.0, atol=1e-3)
+# ... and one at the wrong speed violates the wave equation
+assert np.abs(np.asarray(residual(wave(2.0), points))).max() > 1.0
+# the numpy reference used for the supervised slices matches the model above
+reference = gw.exact(np.asarray(points, dtype=np.float64))
+np.testing.assert_allclose(reference, np.asarray(wave(1.0)(points)), atol=1e-6)
+print("OK")
+"""
+
+
 @pytestmark_cadabra
-def test_gravitational_wave_example_registers_a_consistent_plane_wave(backend):
+def test_gravitational_wave_example_registers_a_consistent_plane_wave():
     pytest.importorskip("torch")  # the example imports the shared training helpers
-    import jax.numpy as jnp
-
-    from physai.core.pde_residual import build_residual
-
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
-    try:
-        import gravitational_waves_tensor as gw
-    finally:
-        sys.path.pop(0)
-    gw.register()
-    residual = build_residual("gw_tt", backend)
-    assert (residual.order, residual.nonlinear, residual.n_components) == (2, False, 10)
-
-    def wave(speed):
-        def model(p):
-            phase = gw.OMEGA * (p[..., 3] - speed * p[..., 2])
-            channels = [jnp.zeros_like(phase)] * 10
-            channels[gw.XX], channels[gw.YY] = gw.PLUS * jnp.cos(phase), -gw.PLUS * jnp.cos(phase)
-            channels[gw.XY] = gw.CROSS * jnp.sin(phase)
-            return jnp.stack(channels, axis=-1)
-        return model
-
-    points = jnp.array([[0.1, -0.2, 0.3, 0.4], [-0.7, 0.5, -0.6, 0.9]])
-    # (x, y, z, t) columns: a wave along z at the speed of light solves every equation ...
-    np.testing.assert_allclose(np.asarray(residual(wave(1.0), points)), 0.0, atol=1e-3)
-    # ... and one at the wrong speed violates the wave equation
-    assert np.abs(np.asarray(residual(wave(2.0), points))).max() > 1.0
-    # the numpy reference used for the supervised slices matches the model above
-    reference = gw.exact(np.asarray(points, dtype=np.float64))
-    np.testing.assert_allclose(reference, np.asarray(wave(1.0)(points)), atol=1e-6)
+    # Fresh interpreter: the 4-D "st" space and its index labels would otherwise clash with the
+    # 2-D "st" space other tests in this module declare in Cadabra's process-global state.
+    examples = str(Path(__file__).resolve().parents[1] / "examples")
+    result = subprocess.run([sys.executable, "-c", _GW_SCRIPT.replace("EXAMPLES", repr(examples))],
+                            capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0 and "OK" in result.stdout, result.stderr[-1500:]

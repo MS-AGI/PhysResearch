@@ -197,13 +197,18 @@ _DOMAIN_RESTRICTED_KEYS = {
 # and a dedicated Tier-2-style stress entry below.
 EIKONAL_CONFIG = (2, 1, {})
 
-ALL_REGISTRY_KEYS = sorted((set(PDE_REGISTRY) | {"eikonal"}) - _DOMAIN_RESTRICTED_KEYS)
+# Registered when ``physai.integro`` is imported (``import physai`` does that). The residual is
+# built from a user-supplied kernel, so it has no default-parameter form for the generic tiers
+# below; tests/test_integro.py covers it.
+_INTEGRO_KEYS = {"integro_differential", "ide", "pide"}
+
+ALL_REGISTRY_KEYS = sorted((set(PDE_REGISTRY) | {"eikonal"}) - _DOMAIN_RESTRICTED_KEYS - _INTEGRO_KEYS)
 
 
 def test_every_registry_key_has_a_test_config():
     """Guards against silently skipping coverage if a new PDE is added to
     PDE_REGISTRY without a matching entry here."""
-    configured = set(CONFIGS) | {"eikonal"} | _DOMAIN_RESTRICTED_KEYS
+    configured = set(CONFIGS) | {"eikonal"} | _DOMAIN_RESTRICTED_KEYS | _INTEGRO_KEYS
     missing = set(PDE_REGISTRY) - configured
     assert not missing, (
         f"PDE_REGISTRY has keys with no test configuration: {sorted(missing)}. "
@@ -1291,6 +1296,7 @@ def test_registry_has_no_duplicate_unintended_aliases():
             {"dirac", "dirac_equation"},
             {"bose_einstein", "gross_pitaevskii"},
             {"fermi_gas", "fermi_dirac"},
+            {"integro_differential", "ide", "pide"},
         )
     }
     assert not unexpected_dupes, f"Unexpected duplicate registry entries: {unexpected_dupes}"

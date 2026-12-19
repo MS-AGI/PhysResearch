@@ -200,7 +200,13 @@ def test_field_lnn_trains_with_residual_based_trainer():
 def test_auto_optimizer_rejects_structured_field_shape_for_scalar_architectures():
     domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
 
-    with pytest.raises(ValueError, match="field_lnn"):
-        ProblemSpec(
-            pde_name="poisson", domain=domain, model_arch="pinn", field_shape=(2, 2),
-        )
+    # pinn, fno, deeponet and spectral_element take field_shape as flat output channels ...
+    assert ProblemSpec(
+        pde_name="poisson", domain=domain, model_arch="pinn", field_shape=(2, 2),
+    ).field_shape == (2, 2)
+    # ... only the scalar-output hnn / lnn models reject it.
+    for arch in ("hnn", "lnn"):
+        with pytest.raises(ValueError, match="scalar-output"):
+            ProblemSpec(
+                pde_name="poisson", domain=domain, model_arch=arch, field_shape=(2, 2),
+            )
