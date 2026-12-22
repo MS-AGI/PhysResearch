@@ -484,6 +484,10 @@ class Solver:
         while solver.proceed:
             solver.step(dt)
 
+        # Stepping can leave fields on the dealiased (2x) grid; return them on
+        # the same scale-1 grid as ``grid_out``.
+        for var in variables:
+            local_env[var].change_scales(1)
         output_profiles = {var: local_env[var]['g'].copy() for var in variables}
         grid_out = grids[0] if dims == 1 else grids
         return grid_out, output_profiles

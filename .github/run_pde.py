@@ -10,6 +10,9 @@ import sys
 TESTS = "tests/test_pde_everything.py"
 
 
+HEAVY = ("[efe-", "[einstein_field-", "[dirac-", "[dirac_equation-", "[maxwell-")
+
+
 def total_gib():
     return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024 ** 3
 
@@ -25,10 +28,13 @@ def main(job):
 
     env = dict(os.environ, PHYSAI_HARD_GEOMETRY_INLINE="1")
     failed = False
-    for number, start in enumerate(range(0, len(ids), size)):
+    light = [i for i in ids if not any(h in i for h in HEAVY)]
+    batches = [light[s:s + size] for s in range(0, len(light), size)]
+    batches += [[i] for i in ids if any(h in i for h in HEAVY)]  # one process each
+    for number, batch in enumerate(batches):
         report = f"report-{job}-{number:02d}.xml"
         code = subprocess.run(
-            [sys.executable, "-m", "pytest", *ids[start:start + size], "-n", "auto", "-ra", "--tb=short", "-v", "--durations=10",
+            [sys.executable, "-m", "pytest", *batch, "-n", "auto", "-ra", "--tb=short", "-v", "--durations=10",
              "--cov=physai", "--cov-config=.github/coveragerc", "--cov-report=", "--cov-append",
              f"--junitxml={report}"], env=env).returncode
         failed |= code != 0

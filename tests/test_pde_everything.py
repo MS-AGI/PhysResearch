@@ -432,6 +432,7 @@ def build_and_train(
     override_ic=None,
     override_domain=None,
     override_source=None,
+    initial_velocity=None,
 ):
     """
     Run the complete AutoOptimizer -> PINN -> Trainer pipeline for one
@@ -443,6 +444,13 @@ def build_and_train(
     selection) and the actual execution backend agree.
     """
     spatial_dims, has_time, n_out, kwargs = PDE_CONFIG[pde_name]
+    # 3-D systems with many fields (efe, dirac, maxwell) need very large
+    # autodiff graphs, slow and memory-hungry on JAX, TensorFlow and Paddle:
+    # keep their batches small and their runs short.
+    if backend.name in ("jax", "tensorflow", "paddle") and spatial_dims == 3 and n_out >= 6:
+        n_collocation = min(n_collocation, 16)
+        n_bc_points = min(n_bc_points, 16)
+        epochs = min(epochs, 3)
     domain, bcs, ic_sampler = geometries(spatial_dims, has_time, n_out)
  
     if override_domain is not None:
@@ -516,6 +524,18 @@ def build_and_train(
     # instance (i.e. once per build_and_train call), before train().
     if backend.name == "jax":
         trainer.init_jax(coll[:1])
+
+    if initial_velocity is not None:
+        # u(x, t0) alone does not determine a second-order-in-time solution.
+        v_pts_np, v_np = initial_velocity(n_bc_points)
+        v_pts, v_true = backend.tensor(v_pts_np), backend.tensor(v_np)
+
+        def velocity_loss():
+            u_sum = lambda x: backend.sum(trainer.model.model_fn(x))  # noqa: E731
+            u_t = backend.grad(u_sum)(v_pts)[..., -1]
+            return backend.mean((u_t - v_true) ** 2)
+
+        trainer.add_loss_term("initial_velocity", velocity_loss, 5.0)
  
     history = trainer.train()
     return trainer, history
@@ -924,7 +944,8 @@ def _hard_bcs_from_analytic(analytic_fn, domain: DomainSpec) -> BoundaryConditio
 _TIER_B_EPOCHS_OVERRIDE = os.environ.get("PHYSAI_TIER_B_EPOCHS", "").strip()
 
 
-def _train_against_analytic(pde_name, analytic_fn, domain, kwargs, backend, epochs=400, n_test=200):
+def _train_against_analytic(pde_name, analytic_fn, domain, kwargs, backend, epochs=400, n_test=200,
+                            velocity_fn=None):
     if _TIER_B_EPOCHS_OVERRIDE:
         epochs = int(_TIER_B_EPOCHS_OVERRIDE)
     """
@@ -956,10 +977,16 @@ def _train_against_analytic(pde_name, analytic_fn, domain, kwargs, backend, epoc
             vals = analytic_fn(pts).astype(np.float32)
             return pts, vals
 
+    initial_velocity = None
+    if velocity_fn is not None:
+        def initial_velocity(n):
+            pts, _ = ic_sampler(n)
+            return pts, velocity_fn(pts).astype(np.float32)
+
     trainer, history = build_and_train(
         pde_name, backend, epochs=epochs, n_collocation=512, n_bc_points=128,
         override_bcs=bcs, override_ic=ic_sampler, override_domain=domain,
-        override_source=kwargs,
+        override_source=kwargs, initial_velocity=initial_velocity,
     )
 
     # Test points sampled from the *actual* domain.bounds, not a hardcoded
@@ -1027,7 +1054,8 @@ def test_tier_b_wave_quadratic_in_time(backend_name):
     domain = _hard_domain(spatial_dims=2, has_time=True)
     analytic = lambda x: (x[:, -1] ** 2).reshape(-1, 1)  # noqa: E731
     kwargs = {"c": 1.0, "source_fn": lambda x: 2.0 * backend.ones(x.shape[:-1])}
-    err, _ = _train_against_analytic("wave", analytic, domain, kwargs, backend)
+    err, _ = _train_against_analytic("wave", analytic, domain, kwargs, backend,
+                                     velocity_fn=lambda x: 2.0 * x[:, -1])
     assert err < _TIER_B_TOLERANCE, f"wave [{backend_name}] relative L2 error too high: {err:.3f}"
 
 
@@ -1059,7 +1087,8 @@ def test_tier_b_klein_gordon_massless_traveling_wave(backend_name):
     domain = _hard_domain(spatial_dims=1, has_time=True)
     analytic = lambda x: np.cos(x[:, 0] - x[:, -1]).reshape(-1, 1)  # noqa: E731
     kwargs = {"c": 1.0, "m": 0.0}
-    err, _ = _train_against_analytic("klein_gordon", analytic, domain, kwargs, backend)
+    err, _ = _train_against_analytic("klein_gordon", analytic, domain, kwargs, backend,
+                                     velocity_fn=lambda x: np.sin(x[:, 0] - x[:, -1]))
     assert err < _TIER_B_TOLERANCE, f"klein_gordon [{backend_name}] relative L2 error too high: {err:.3f}"
 
 
@@ -1234,6 +1263,7 @@ def test_tier_c_wave_matches_dedalus(backend_name):
 
     trainer, _ = build_and_train(
         "wave", backend, epochs=2000, n_collocation=1024, n_bc_points=128,
+        initial_velocity=lambda n: (ic_sampler(n)[0], np.zeros(n, dtype=np.float32)),
         override_bcs=bcs, override_ic=ic_sampler, override_domain=domain,
         override_source={"c": c},
     )

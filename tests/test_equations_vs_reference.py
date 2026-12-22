@@ -877,9 +877,10 @@ def _quantum_relativistic_fluid():
     X, h, u, raw = _relativistic_fields(1.0)
     hbar, m = 0.9, 1.3
     # Bohm potential Q = -(hbar^2/2m) (sqrt h)_xx / sqrt h, entering the pressure: p_tot = h/3 + Q
+    h_s = sp.sqrt(h ** 2 + sp.Float(1e-6))  # the library's smooth |h|
     def ref(P):
-        Q = -(P["hbar"] ** 2 / (2 * P["mass"])) * D(sp.sqrt(h), x, 2) / sp.sqrt(h)
-        return _rel_energy_momentum(h, u, P["speed_of_light"], sp.Float(0.333) * h + Q)
+        Q = -(P["hbar"] ** 2 / (2 * P["mass"])) * D(sp.sqrt(h_s), x, 2) / sp.sqrt(h_s)
+        return _rel_energy_momentum(h_s, u, P["speed_of_light"], sp.Float(0.333) * h_s + Q)
     return Case("quantum_relativistic_fluid", X, [h, raw],
                 {"speed_of_light": 1.0, "mass": m, "hbar": hbar}, ref)
 
@@ -888,11 +889,12 @@ def _quantum_relativistic_fluid():
 def _fermi_gas_m1():
     X = (x, t)
     n, u = pos(X, 0.8), gen(X, amp=0.5)
+    n_s = sp.sqrt(n ** 2 + sp.Float(1e-6))  # the library's smooth |n|
     def ref(P):
         K = (P["hbar"] ** 2 / (5 * P["mass"])) * (6 * sp.pi ** 2 / P["spin_degeneracy"]) ** sp.Rational(2, 3)
-        pr = K * n ** sp.Rational(5, 3)          # P = (2/5) n E_F ; E_F = hbar^2/(2m) (6 pi^2 n/g_s)^(2/3)
+        pr = K * n_s ** sp.Rational(5, 3)          # P = (2/5) n E_F ; E_F = hbar^2/(2m) (6 pi^2 n/g_s)^(2/3)
         # n_t + (n u)_x = 0 ;  m n (u_t + u u_x) = -P_x  ->  (n u)_t + (n u^2 + P/m)_x = 0
-        return [D(n, t) + D(n * u, x), D(n * u, t) + D(n * u ** 2 + pr / P["mass"], x)]
+        return [D(n_s, t) + D(n_s * u, x), D(n_s * u, t) + D(n_s * u ** 2 + pr / P["mass"], x)]
     return Case("fermi_gas", X, [n, u], {"mass": 1.0, "hbar": 0.8, "spin_degeneracy": 2.0}, ref, tag="m=1")
 
 
@@ -900,10 +902,11 @@ def _fermi_gas_m1():
 def _fermi_gas_m():
     X = (x, t)
     n, u = pos(X, 0.8), gen(X, amp=0.5)
+    n_s = sp.sqrt(n ** 2 + sp.Float(1e-6))  # the library's smooth |n|
     def ref(P):
         K = (P["hbar"] ** 2 / (5 * P["mass"])) * (6 * sp.pi ** 2 / P["spin_degeneracy"]) ** sp.Rational(2, 3)
-        pr = K * n ** sp.Rational(5, 3)
-        return [D(n, t) + D(n * u, x), D(n * u, t) + D(n * u ** 2 + pr / P["mass"], x)]
+        pr = K * n_s ** sp.Rational(5, 3)
+        return [D(n_s, t) + D(n_s * u, x), D(n_s * u, t) + D(n_s * u ** 2 + pr / P["mass"], x)]
     return Case("fermi_gas", X, [n, u], {"mass": 1.7, "hbar": 0.8, "spin_degeneracy": 2.0}, ref, tag="m=1.7")
 
 

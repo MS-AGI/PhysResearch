@@ -105,12 +105,11 @@ class TestTrainerPaddle:
             history = trainer.train()
         assert np.isfinite(history.total_loss[-1])
 
-    def test_compile_true_warns_unsupported_and_falls_back(self, paddle_backend):
+    def test_compile_true_uses_compiled_step(self, paddle_backend):
         trainer = _build_backend_trainer(paddle_backend, max_epochs=1)
         trainer._compile = True
-        with pytest.warns(UserWarning, match="has no meaningful effect"):
-            fn = trainer._get_composite_fn()
-        assert fn is trainer._composite
+        fn = trainer._get_composite_fn()
+        assert fn is not trainer._composite
 
 if __name__ == "__main__":
     import sys

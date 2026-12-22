@@ -251,6 +251,14 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      # 8 GB runners have too little memory for the heaviest residuals on TF/Paddle.
+      - name: Add swap
+        run: |
+          sudo fallocate -l 8G /physai.swap
+          sudo chmod 600 /physai.swap
+          sudo mkswap /physai.swap
+          sudo swapon /physai.swap
+
       - uses: mamba-org/setup-micromamba@v2
         with:
           environment-name: physai
