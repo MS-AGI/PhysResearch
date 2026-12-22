@@ -18,7 +18,13 @@ def build_matrix(mode: str, shard_count: int) -> tuple[dict[str, list[dict]], li
     if shard_count < 1:
         raise ValueError("num_shards must be a positive integer")
 
-    excluded = {"test_pde_everything.py"} if mode == "partial" else set()
+    # These have dedicated jobs in scheduled_tests.yml (isolated solver stacks,
+    # one PDE sweep per backend), so they never go into the general shards.
+    excluded = {
+        "test_pde_everything.py",
+        "test_solver_adapters.py",
+        "test_solver_setup.py",
+    }
     files = sorted(
         path
         for path in Path("tests").rglob("*.py")

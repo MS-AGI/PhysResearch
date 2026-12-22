@@ -139,6 +139,26 @@ Registration makes the discovered equation available as a residual; it does
 not add boundary or initial conditions, and it does not make the fitted
 coefficients universal physical constants.
 
+## Time series: `discover_ode`
+
+When the data depend on time only, `discover_ode` finds a sparse polynomial
+ODE system with the same machinery (sparse regression, blocked cross-validation,
+block-bootstrap stability selection). It needs only NumPy and SciPy.
+
+```python
+from physai.core.discovery_ode import discover_ode
+
+result = discover_ode({"x": x, "y": y, "z": z}, t, max_power=2)
+print(result.summary())
+trajectory = result.simulate([1.0, 1.0, 1.0], t_eval)   # roll the model out
+```
+
+`time_order=1` fits `x' = f(x)`; `time_order=2` fits `x'' = f(x, x')` for
+oscillators. Limits: one trajectory per call on a strictly increasing time grid;
+terms are polynomial in the state (so `sin(x)` is not searched); derivatives are
+estimated numerically, and the reported coefficient spreads are bootstrap
+estimates, not guarantees.
+
 ## Workbench availability
 
 Choose **Discover an equation from field data** in Workbench's **Task** menu.

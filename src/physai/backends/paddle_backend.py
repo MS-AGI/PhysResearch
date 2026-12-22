@@ -262,6 +262,7 @@ class PaddleBackend(AbstractBackend):
                 self.device = "gpu" if paddle.device.is_compiled_with_cuda() and paddle.device.cuda.device_count() > 0 else "cpu"
         except Exception:  # pragma: no cover
             self.device = "cpu"
+        self._jvp_unavailable = False
         paddle.seed(seed)
 
     # ------------------------------------------------------------------
@@ -344,7 +345,8 @@ class PaddleBackend(AbstractBackend):
         return paddle.sqrt(tensor)
 
     def square(self, tensor: paddle.Tensor) -> paddle.Tensor:
-        return paddle.square(tensor)
+        # paddle.square has no second-order gradient; a product does.
+        return tensor * tensor
 
     def exp(self, tensor: paddle.Tensor) -> paddle.Tensor:
         return paddle.exp(tensor)
@@ -454,6 +456,48 @@ class PaddleBackend(AbstractBackend):
             raise
         return value, jvp_out
 
+    def _forward_jacobian(self, f: Callable[..., paddle.Tensor], x: paddle.Tensor) -> paddle.Tensor:
+        """Full Jacobian ``f(x).shape + x.shape`` (the ``jacfwd`` contract).
+
+        Sweeps one JVP per element of ``x`` (not just per last-axis column: a
+        scalar objective over an (N, d) batch must return an (N, d) gradient,
+        like reverse mode and the torch/jax/tensorflow backends). If this
+        Paddle build cannot run JVPs (see ``jvp``), falls back to an exact
+        Jacobian assembled row by row with reverse mode, which has the same
+        value and shape at ``out.size`` backward passes.
+        """
+        from ._forward_ad import jacobian_from_jvp, one_hot_like_numpy
+        import numpy as _np
+
+        if not getattr(self, "_jvp_unavailable", False):
+            try:
+                return jacobian_from_jvp(
+                    lambda xi, t: self.jvp(f, xi, t),
+                    x,
+                    shape_of=lambda t: tuple(t.shape),
+                    basis=lambda xi, i: paddle.to_tensor(
+                        one_hot_like_numpy(tuple(xi.shape), i, _np.float64), dtype=xi.dtype),
+                    stack=lambda cols, axis: paddle.stack(cols, axis=axis),
+                    reshape=lambda t, shape: paddle.reshape(t, list(shape)),
+                )
+            except NotImplementedError:
+                self._jvp_unavailable = True      # do not retry (and re-print) every call
+        return self._reverse_rows_jacobian(f, x)
+
+    def _reverse_rows_jacobian(self, f: Callable[..., paddle.Tensor], x: paddle.Tensor) -> paddle.Tensor:
+        x.stop_gradient = False
+        out = f(x)
+        flat = paddle.reshape(out, [-1])
+        n_out = int(flat.shape[0])
+        out_shape = () if n_out == 1 else tuple(out.shape)
+        rows = []
+        for i in range(n_out):
+            g = paddle.grad(outputs=flat[i], inputs=x, create_graph=True,
+                            retain_graph=True, allow_unused=True)[0]
+            rows.append(paddle.zeros_like(x) if g is None else g)
+        jac = paddle.stack(rows, axis=0)                      # (n_out, *x.shape)
+        return paddle.reshape(jac, list(out_shape) + list(x.shape))
+
     def grad(
         self,
         func: Callable[..., paddle.Tensor],
@@ -467,16 +511,14 @@ class PaddleBackend(AbstractBackend):
         points), same as the jax/torch backends' default.
 
         ``mode="forward"``: Paddle has no native ``jacfwd``. Emulated by
-        sweeping one-hot tangents through ``self.jvp`` above, one column
-        of the Jacobian per input dimension — functionally equivalent to
-        jacfwd but at reverse-mode cost per column (no free lunch
-        without a native forward primitive; this is intentionally not
-        hidden behind a fake "cheap" label). NOTE: as of the installed
-        Paddle build this raises ``NotImplementedError`` in practice —
-        see ``jvp``'s docstring above for why (an upstream Paddle
-        double-backward kernel gap, confirmed via Paddle's own official
-        ``incubate.autograd.functional.jvp`` failing the same way, not a
-        physai bug).
+        sweeping one-hot tangents through ``self.jvp`` above, one per
+        *element* of the input, and returns the full Jacobian of shape
+        ``f(x).shape + x.shape`` (so a scalar objective over an (N, d)
+        batch gives an (N, d) gradient, as in reverse mode). Cost is
+        reverse-mode per tangent; no free lunch without a native forward
+        primitive. On Paddle builds where ``jvp`` fails (upstream
+        double-backward kernel gap, see ``jvp``), the Jacobian is built
+        row by row with reverse mode instead: same value and shape.
 
         ``mode="taylor"``: not implemented. JAX's taylor mode relies on
         ``jax.experimental.jet``, a genuinely forward-mode Taylor-series
@@ -493,13 +535,20 @@ class PaddleBackend(AbstractBackend):
                 args = list(args)
                 for idx in argnums_list:
                     args[idx].stop_gradient = False
-                out = func(*args, **kwargs)
-                grads = paddle.grad(
-                    outputs=out,
-                    inputs=[args[idx] for idx in argnums_list],
-                    create_graph=True,
-                    retain_graph=True,
-                )
+                with paddle.enable_grad():  # robust to outer no_grad (RAR)
+                    out = func(*args, **kwargs)
+                    inputs = [args[idx] for idx in argnums_list]
+                    grads = paddle.grad(
+                        outputs=out,
+                        inputs=inputs,
+                        create_graph=True,
+                        retain_graph=True,
+                        allow_unused=True,
+                    )
+                    grads = [
+                        g if g is not None else paddle.zeros_like(inp)
+                        for g, inp in zip(grads, inputs)
+                    ]
                 return grads[0] if len(grads) == 1 else tuple(grads)
             return reverse_grad
 
@@ -507,21 +556,12 @@ class PaddleBackend(AbstractBackend):
             def forward_grad(*args: Any, **kwargs: Any) -> Any:
                 outs = []
                 for idx in argnums_list:
-                    x = args[idx]
-                    n_dims = x.shape[-1]
-                    cols = []
-                    for d in range(n_dims):
-                        tangent = paddle.zeros_like(x)
-                        tangent[..., d] = 1.0
+                    def f_single(xi, _idx=idx):
+                        call_args = list(args)
+                        call_args[_idx] = xi
+                        return func(*call_args, **kwargs)
 
-                        def f_single(xi):
-                            call_args = list(args)
-                            call_args[idx] = xi
-                            return func(*call_args, **kwargs)
-
-                        _, col = self.jvp(f_single, x, tangent)
-                        cols.append(col[..., None] if col.ndim == x.ndim - 1 else col)
-                    outs.append(paddle.concat(cols, axis=-1) if cols[0].ndim else paddle.stack(cols, axis=-1))
+                    outs.append(self._forward_jacobian(f_single, args[idx]))
                 return outs[0] if len(outs) == 1 else tuple(outs)
             return forward_grad
 
@@ -546,13 +586,14 @@ class PaddleBackend(AbstractBackend):
             args = list(args)
             for idx in argnums_list:
                 args[idx].stop_gradient = False
-            value = func(*args, **kwargs)
-            grads = paddle.grad(
-                outputs=value,
-                inputs=[args[idx] for idx in argnums_list],
-                create_graph=True,
-                retain_graph=True,
-            )
+            with paddle.enable_grad():  # robust to outer no_grad (RAR)
+                value = func(*args, **kwargs)
+                grads = paddle.grad(
+                    outputs=value,
+                    inputs=[args[idx] for idx in argnums_list],
+                    create_graph=True,
+                    retain_graph=True,
+                )
             grad_out = grads[0] if len(grads) == 1 else tuple(grads)
             return value, grad_out
         return value_and_grad_fn
@@ -563,10 +604,11 @@ class PaddleBackend(AbstractBackend):
         inputs: paddle.Tensor,
     ) -> paddle.Tensor:
         from paddle.incubate.autograd import Jacobian
-        x = inputs
-        x.stop_gradient = False
-        J = Jacobian(func, x)
-        return J[:]
+        with paddle.enable_grad():  # robust to outer paddle.no_grad() (e.g. RAR)
+            x = inputs.detach()
+            x.stop_gradient = False
+            J = Jacobian(func, x)
+            return J[:]
 
     def hessian(
         self,
@@ -574,10 +616,17 @@ class PaddleBackend(AbstractBackend):
         inputs: paddle.Tensor,
     ) -> paddle.Tensor:
         from paddle.incubate.autograd import Hessian
-        x = inputs
-        x.stop_gradient = False
-        H = Hessian(func, x)
-        return H[:]
+        # Callers such as AutoOptimizer.rar_resample score residuals inside
+        # ``paddle.no_grad()``; derivatives must still be tracked there (the
+        # torch backend does the same with ``torch.enable_grad()``). Without
+        # this, ``func(x)`` is a constant and paddle.grad raises "There is no
+        # grad op for inputs". Both the Hessian construction *and* its lazy
+        # evaluation (``H[:]``) must run with grad enabled.
+        with paddle.enable_grad():
+            x = inputs.detach()
+            x.stop_gradient = False
+            H = Hessian(func, x)
+            return H[:]
 
     # ------------------------------------------------------------------
     # Neural-network model interface
@@ -688,8 +737,16 @@ class PaddleBackend(AbstractBackend):
         return self.device
 
     def to_device(self, tensor: paddle.Tensor, device: str) -> paddle.Tensor:
-        place = paddle.CUDAPlace(0) if device in ("gpu", "cuda") else paddle.CPUPlace()
-        return paddle.to_tensor(tensor.numpy(), place=place)
+        """Move to ``"cpu"``, ``"gpu"``/``"cuda"`` or an indexed device such as ``"gpu:1"``."""
+        d = str(device).lower()
+        if d.startswith("cpu"):
+            place = paddle.CPUPlace()
+        elif d.startswith(("gpu", "cuda")):
+            tail = d.split(":", 1)[1] if ":" in d else "0"
+            place = paddle.CUDAPlace(int(tail) if tail.isdigit() else 0)
+        else:
+            raise ValueError(f"unsupported Paddle device {device!r}; use 'cpu', 'gpu' or 'gpu:<index>'")
+        return paddle.to_tensor(tensor.numpy(), place=place, dtype=tensor.dtype)
 
     # ------------------------------------------------------------------
     # Miscellaneous
@@ -700,6 +757,15 @@ class PaddleBackend(AbstractBackend):
             self._dtype = kwargs["dtype"]
         if "device" in kwargs:
             paddle.set_device(kwargs["device"])
+            # keep the reported device in step with what Paddle was told
+            self.device = "cpu" if str(kwargs["device"]).lower().startswith("cpu") else "gpu"
+        if "enable_tf32" in kwargs:
+            # TF32 tensor-op math for cuBLAS matmuls (the counterpart of
+            # torch.backends.cuda.matmul.allow_tf32); a no-op without CUDA.
+            try:
+                paddle.set_flags({"FLAGS_enable_cublas_tensor_op_math": bool(kwargs["enable_tf32"])})
+            except Exception:  # pragma: no cover - flag absent in some builds
+                pass
 
     def seed(self, value: int) -> None:
         paddle.seed(value)

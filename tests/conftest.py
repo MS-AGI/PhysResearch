@@ -7,7 +7,10 @@ sibling of `src/` at the repo root (i.e. `<repo_root>/tests/conftest.py`,
 `<repo_root>/src/physai/...`), or adjust SRC_DIR below to match your
 layout.
 """
-
+try:
+    import torch  # noqa: F401  # load before paddle: Windows DLL conflict
+except Exception:
+    pass
 import os
 import sys
 
@@ -15,7 +18,7 @@ import sys
 _GIB = 1024 ** 3
 # Each worker can import several large dependency packages while running the
 # deprecated API source scan, and Python keeps those modules resident.
-_TEST_WORKER_MEMORY = 8 * _GIB
+_TEST_WORKER_MEMORY = int(os.environ.get("PHYSAI_TEST_WORKER_GIB", "8")) * _GIB
 _TEST_MEMORY_RESERVE = 2 * _GIB
 
 
@@ -135,6 +138,7 @@ def _set_thread_budget(workers):
 
 def pytest_configure(config):
     """Choose a resource-aware xdist count for framework-heavy tests."""
+    config.addinivalue_line("markers", "torch_only: runs on the torch backend only")
     if not hasattr(config.option, "numprocesses"):
         _set_thread_budget(workers=1)
         return  # pytest-xdist is optional
@@ -152,6 +156,22 @@ def pytest_configure(config):
         workers = min(int(requested), safe_count)
         config.option.numprocesses = workers
     _set_thread_budget(workers)
+
+
+def pytest_collection_modifyitems(config, items):
+    """Deselect non-torch variants of ``torch_only`` tests."""
+    def not_applicable(item):
+        callspec = getattr(item, "callspec", None)
+        return (
+            item.get_closest_marker("torch_only") is not None
+            and callspec is not None
+            and callspec.params.get("_each_backend", "torch") != "torch"
+        )
+
+    removed = [item for item in items if not_applicable(item)]
+    if removed:
+        config.hook.pytest_deselected(items=removed)
+        items[:] = [item for item in items if not not_applicable(item)]
 
 
 # ---------------------------------------------------------------------------

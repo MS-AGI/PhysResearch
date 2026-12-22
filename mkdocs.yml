@@ -70,12 +70,14 @@ nav:
       - Data-to-PDE Discovery: discovery.md
       - Validating a Solution: guide_val.md
       - Hardware-Aware Training: hardware.md
+      - Domain Toolkits: domains.md
   - Reference:
       - Equation Reference: reference.md
       - Built-in Equations Table: equations.md
       - Performance Benchmarks: benchmarks.md
       - Glossary: glossary.md
       - Troubleshooting: troubleshooting.md
+  - More Tools: tools.md
   - API Reference:
       - Top-Level Package: api/physai.md
       - Core & AutoOptimizer: api/core.md
@@ -83,6 +85,11 @@ nav:
       - Backends: api/backends.md
       - Integral Equations: api/integro.md
       - Classical Solvers: api/solvers.md
+      - Verification: api/verification.md
+      - Domain Toolkits: api/domains.md
+      - Units: api/units.md
+      - Uncertainty Quantification: api/uq.md
+      - Experiments: api/experiment.md
 
 copyright: >
   Copyright &copy; 2026 Mankrit Singh

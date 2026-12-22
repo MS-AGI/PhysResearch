@@ -29,6 +29,7 @@ Pipeline
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -334,6 +335,26 @@ def _backend_precision(backend) -> float:
     return 2.3e-16 if "64" in dtype else 1.2e-7
 
 
+@contextmanager
+def _double_precision(backend):
+    """Enable JAX float64 for one solve, then restore the caller's setting.
+
+    JAX defaults to float32, which loses most of the accuracy of the dense RBF system.
+    Other backends already give float64 tensors on request, so nothing changes for them.
+    """
+    if str(getattr(backend, "name", "")).lower() != "jax":
+        yield
+        return
+    import jax
+
+    previous = bool(jax.config.jax_enable_x64)
+    jax.config.update("jax_enable_x64", True)
+    try:
+        yield
+    finally:
+        jax.config.update("jax_enable_x64", previous)
+
+
 def _float64_dtype(backend):
     name = str(getattr(backend, "name", "")).lower()
     try:
@@ -630,6 +651,30 @@ class AutoSolver:
 
     # ------------------------------------------------------------------
     def solve(self) -> Dict[str, Any]:
+        with _double_precision(self.backend):
+            return self._solve()
+
+    def _compiled(self, cache: Dict[Any, Any], key: str, func, *args):
+        """Run ``func(*args)``, JIT-compiled on JAX (eager JAX is ~100x slower per call).
+
+        The cache key includes the residual attributes that continuation rewrites, so a
+        compiled function never holds a stale coefficient. Residuals that cannot be
+        traced fall back to eager evaluation.
+        """
+        if str(getattr(self.backend, "name", "")).lower() != "jax" or cache.get("eager"):
+            return func(*args)
+        names = sorted({k for stage in (getattr(self, "_cont_stages", None) or []) for k in stage})
+        full_key = (key,) + tuple(repr(getattr(self.residual, k, None)) for k in names)
+        try:
+            if full_key not in cache:
+                cache[full_key] = self.backend.jit(func)
+            return cache[full_key](*args)
+        except Exception:
+            out = func(*args)  # a genuine residual error is raised from here
+            cache["eager"] = True
+            return out
+
+    def _solve(self) -> Dict[str, Any]:
         backend = self.backend
         cfg = self.config
         rng = np.random.default_rng(self.seed)
@@ -759,8 +804,10 @@ class AutoSolver:
                 return mt(cs), mt(scales), mt(cs.reshape(1, n_cent, total_dims))
 
             ctx = {"centers_t": None}
+            compiled: Dict[Any, Any] = {}
 
             def bind():
+                compiled.clear()  # compiled closures capture the tensors below
                 ctx["centers_t"], ctx["scales_t"], ctx["centers3"] = tensors()
                 ctx["fit_t"] = state["make_tensor"](fp)
                 ctx["val_t"] = state["make_tensor"](vp)
@@ -781,7 +828,10 @@ class AutoSolver:
 
             def pde_res(coef: np.ndarray, which: str = "fit") -> np.ndarray:
                 points_t = ctx[{"fit": "fit_t", "val": "val_t", "both": "both_t"}[which]]
-                out = np.asarray(backend.to_numpy(self.residual(make_model(coef), points_t)), dtype=np.float64)
+                value = self._compiled(compiled, "residual-" + which,
+                                       lambda c, p: self.residual(make_model_t(c), p),
+                                       state["make_tensor"](coef), points_t)
+                out = np.asarray(backend.to_numpy(value), dtype=np.float64)
                 if not np.all(np.isfinite(out)):
                     raise FloatingPointError("PDE residual produced NaN or infinite values.")
                 return out.reshape(-1)
@@ -862,7 +912,8 @@ class AutoSolver:
 
             def autodiff_columns(zv, base, step_rel, which):
                 z_t = state["make_tensor"](zv)
-                J = backend.jacobian(lambda z: res_flat_t(z, which), z_t)
+                J = self._compiled(compiled, "jacobian-" + which,
+                                   lambda zz: backend.jacobian(lambda z: res_flat_t(z, which), zz), z_t)
                 return np.asarray(backend.to_numpy(J), dtype=np.float64).reshape(base.size, nz)
 
             def batched_columns(zv, base, step_rel, which):
@@ -877,7 +928,8 @@ class AutoSolver:
                     idx = np.arange(start, min(nz, start + chunk))
                     Z = np.tile(zv, (len(idx), 1))
                     Z[np.arange(len(idx)), idx] += steps[idx]
-                    out = np.asarray(backend.to_numpy(one(state["make_tensor"](Z))), dtype=np.float64)
+                    value = self._compiled(compiled, "batched-" + which, one, state["make_tensor"](Z))
+                    out = np.asarray(backend.to_numpy(value), dtype=np.float64)
                     cols[:, idx] = ((out.reshape(len(idx), rows) - base[None, :]) / steps[idx][:, None]).T
                 return cols
 
@@ -1184,11 +1236,19 @@ class AutoSolver:
         scales_final = make_tensor_final(scales)
         coef_final = make_tensor_final(best["coef"])
 
+        jax_backend = str(getattr(backend, "name", "")).lower() == "jax"
+        constants_np = (np.asarray(scales, dtype=np.float64),
+                        np.asarray(cs_best, dtype=np.float64).reshape(1, len(cs_best), total_dims),
+                        np.asarray(best["coef"], dtype=np.float64))
+
         def model_fn(query):
-            nq = query / scales_final
-            delta = backend.reshape(nq, (-1, 1, total_dims)) - centers3_t
+            if jax_backend:  # x64 is restored after the solve: follow the query's dtype
+                s_t, c_t, w_t = (backend.tensor(a, dtype=query.dtype) for a in constants_np)
+            else:
+                s_t, c_t, w_t = scales_final, centers3_t, coef_final
+            delta = backend.reshape(query / s_t, (-1, 1, total_dims)) - c_t
             r2 = backend.sum(backend.square(delta), axis=-1)
-            return backend.matmul(backend.exp(-r2 / (eps_best * eps_best)), coef_final)
+            return backend.matmul(backend.exp(-r2 / (eps_best * eps_best)), w_t)
 
         declared_names = getattr(self.residual, "fields", None)
         if declared_names is not None and len(declared_names) == self.n_output:

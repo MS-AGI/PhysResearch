@@ -20,8 +20,9 @@ Point coordinates are rows `[x₁, …, x_d, t]`: space first, **time last**. A
 residual is the left-hand side minus the right-hand side of your equation, so an
 exact solution has zero residual everywhere.
 
-PhysAI does not convert units. Choose one consistent system (or
-nondimensionalise) and keep to it; the [equation table](equations.md) lists
+Solvers and residuals take plain numbers. Choose one consistent system (or
+nondimensionalise, for which [`physai.units`](tools.md#units-and-dimensions)
+helps) and keep to it; the [equation table](equations.md) lists
 which equations carry fixed conventions, such as geometric units for the
 Einstein equations.
 
@@ -116,7 +117,8 @@ The complete list is in the [glossary](glossary.md).
 The optimiser behaves badly when variables span many orders of magnitude.
 Rescale lengths, times and fields so typical values are O(1). A heat problem
 with α = 10⁻⁶ m²/s on a 1 m domain should be run in rescaled time, not raw SI
-numbers.
+numbers. `physai.units.nondimensionalise` picks scales and reports the
+dimensionless groups for you.
 
 ### The loss value is not the error
 A small J means the *constraints you sampled* are nearly satisfied. It does not

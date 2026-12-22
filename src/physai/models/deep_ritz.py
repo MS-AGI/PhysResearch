@@ -497,13 +497,16 @@ class DeepRitzTrainer:
                 self._jax_all = optax.apply_updates(self._jax_all, updates)
                 self._jax_bind_all(self._jax_all)
             else:
+                # Hold the concrete parameters: ``objective`` rebinds the model to tracers.
+                current = self.model._init_params
+
                 def objective(params):
                     self.model.set_jax_params(params)
                     return self._objective(points, bx, by, weights)[0]
 
-                loss, grads = jax.value_and_grad(objective)(self.model._init_params)
-                updates, self._opt_state = self._optimizer.update(grads, self._opt_state, self.model._init_params)
-                self.model.set_jax_params(optax.apply_updates(self.model._init_params, updates))
+                loss, grads = jax.value_and_grad(objective)(current)
+                updates, self._opt_state = self._optimizer.update(grads, self._opt_state, current)
+                self.model.set_jax_params(optax.apply_updates(current, updates))
             values = self._objective(points, bx, by, weights)
         elif b.name == "tensorflow":
             import tensorflow as tf

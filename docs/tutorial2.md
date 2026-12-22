@@ -1,116 +1,134 @@
-# Tutorial 2: register your own equation
+# Tutorial 2: your own equation
 
-The built-in list ([equation reference](reference.md)) is a
-convenience, not a limit. Any equation you can write as "expression = 0" can be
-used, with `AutoOptimizer`, the trainer and the visualisation tools, once you
-register it. Here we do advection–diffusion with a drift velocity v:
+If an equation is not [built in](reference.md), write it as "expression = 0" and register it.
+We use advection-diffusion, a wave that moves and fades:
 
 ```
-∂u/∂t + v ∂u/∂x − D ∂²u/∂x² = 0,    x ∈ [0, 2π] periodic,   u(x, 0) = sin x
+u_t + v u_x - D u_xx = 0     x in [0, 2 pi] (periodic), t in [0, 1]
+u(x, 0) = sin x
+
+exact:  u(x, t) = exp(-D t) sin(x - v t)
 ```
 
-The exact solution is  u = e^(−Dt) sin(x − vt): a decaying travelling wave.
-Full script: [`examples/tutorial_custom_pde.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/tutorial_custom_pde.py).
+The code blocks below, in order, are the whole of
+[`examples/tutorial_custom_pde.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/tutorial_custom_pde.py).
 
-## 1. Write the residual
+```bash
+python examples/tutorial_custom_pde.py
+```
 
-A residual is a class with a `__call__(model_fn, points)` that returns the
-left-hand side minus the right-hand side at each point.
+## 1. Imports
+
+These are the same helpers as in [Tutorial 1](tutorial1.md), plus the registry and boundary tools.
 
 ```python
-from physai.core.pde_residual import PDEResidual
+import numpy as np
 
+from _common import MAX_EPOCHS, TARGET_LOSS, auto_setup, pinn_from_config, rel_l2, report_result, uniform_points
+from physai.core.auto_optimizer import DomainSpec, ProblemSpec
+from physai.core.pde_residual import PDEResidual, build_residual, register_pde
+from physai.geometry import BoundaryConditionSet, box, face_region
+from physai.trainer import Trainer
+```
+
+## 2. Write the residual
+
+A residual is a class whose `__call__` returns the left-hand side at every point. It should be zero for a true solution.
+
+```python
 class AdvectionDiffusion1D(PDEResidual):
-    """u_t + v u_x - D u_xx = 0.  points columns: [x, t]."""
+    """u_t + v u_x - D u_xx = 0, with point columns [x, t]."""
+
     def __init__(self, backend, v=1.0, D=0.1, *, diff_mode="reverse"):
         super().__init__(backend, v=v, D=D, diff_mode=diff_mode)
         self.v, self.D = v, D
 
     def __call__(self, model_fn, points):
         b = self.backend
-        grad_u = lambda q: b.grad(lambda z: b.sum(model_fn(z)[..., 0]), mode=self.diff_mode)(q)
-        g = grad_u(points)
-        u_x, u_t = g[..., 0], g[..., -1]
-        u_xx = b.grad(lambda q: b.sum(grad_u(q)[..., 0]), mode=self.diff_mode)(points)[..., 0]
+
+        def first_derivatives(q):  # columns: du/dx, du/dt
+            return b.grad(lambda z: b.sum(model_fn(z)[..., 0]), mode=self.diff_mode)(q)
+
+        du = first_derivatives(points)
+        u_x, u_t = du[..., 0], du[..., 1]
+        u_xx = b.grad(lambda q: b.sum(first_derivatives(q)[..., 0]), mode=self.diff_mode)(points)[..., 0]
         return u_t + self.v * u_x - self.D * u_xx
 ```
 
-How derivatives work: `b.grad(f)(points)` returns ∂f/∂(each input column).
-Summing the network output over points first (`b.sum(...)`) lets one backward
-pass give the derivative at every point, because each point only influences its
-own output. Column `0` is x and the last column is t. For a second derivative,
-differentiate the first derivative again, as `u_xx` does.
+Use `backend` functions such as `b.grad` and `b.sum`, not NumPy, so the same class works on every backend. For several equations, return them with `b.stack([...], axis=-1)`.
 
-Use `backend.*` operations (`b.sum`, `b.stack`, …), not NumPy or torch directly,
-so the same residual works on every backend.
+## 3. Register it
 
-**Several equations or fields.** Return `b.stack([eq1, eq2, …], axis=-1)`,
-and read field `j` as `model_fn(z)[..., j]`. See
-[`maxwell_animation.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_animation.py) (six fields, eight
-equations).
-
-## 2. Register it
+`meta` tells `AutoOptimizer` what kind of equation this is.
 
 ```python
-from physai.core.pde_residual import register_pde
-
 register_pde("advection_diffusion_1d", AdvectionDiffusion1D, meta={
     "order": 2, "nonlinear": False, "n_components": 1,
     "stiff": False, "spectral_bias": "mixed", "recommended_arch": "pinn"})
 ```
 
-`meta` is what `AutoOptimizer` uses to choose settings: the highest derivative
-order, whether the equation is nonlinear or stiff, the number of output
-fields, and the architecture to prefer. Be honest here; wrong metadata gives a
-badly tuned run, not an error.
+`order` is the highest derivative and `n_components` the number of unknown fields. Wrong values give a badly tuned run rather than an error.
 
-## 3. Use it like a built-in
+## 4. Describe the problem
+
+From here on your equation behaves like a built-in one.
 
 ```python
-domain = DomainSpec(spatial_dims=1, bounds=[(0.0, L)], time_domain=(0.0, T))
-spec = ProblemSpec(pde_name="advection_diffusion_1d", domain=domain,
-                   backend_name="torch", n_collocation=1024, n_bc_points=128,
-                   max_epochs=3000, use_lbfgs_phase=False)
-config = AutoOptimizer(backend, verbose=False).analyse(spec)
-model = build_pinn(backend, n_input=2, n_output=1, hidden_sizes=(64, 64, 64), use_fourier=True)
+L, T_END, v, D = 2 * np.pi, 1.0, 1.0, 0.1
+domain = DomainSpec(spatial_dims=1, bounds=[(0.0, L)], time_domain=(0.0, T_END))
+spec = ProblemSpec(pde_name="advection_diffusion_1d", domain=domain, model_arch="pinn",
+                   backend_name="torch", target_loss=TARGET_LOSS, max_epochs=MAX_EPOCHS)
+backend, config, dtype = auto_setup(spec)
+model = pinn_from_config(backend, config)
 residual = build_residual("advection_diffusion_1d", backend, v=v, D=D)
 ```
 
-`use_fourier=True` gives the network sine/cosine inputs, which helps with
-oscillatory solutions like this one.
+## 5. Points and boundary condition
 
-## 4. Periodic boundary, initial condition, train
+`periodic` means the value at the left end equals the value at the right end.
 
 ```python
+rng = np.random.default_rng(1)
+coll = uniform_points(rng, [(0, L), (0, T_END)], config.training.n_collocation, dtype)
+x0 = rng.uniform(0, L, config.training.n_bc_points).astype(dtype)
+ic_pts = np.column_stack([x0, np.zeros_like(x0)])
+ic_val = np.sin(x0)[:, None]
+
 periodic = BoundaryConditionSet(box(domain.bounds))
 periodic.add("periodic", region=face_region(axis=0, side="min"),
              pair_region=face_region(axis=0, side="max"),
              pair_map=lambda x: x + np.array([L]), name="periodic_x")
-
-T_ = backend.tensor
-trainer = Trainer(backend, config, model, residual, collocation_points=T_(coll),
-                  boundary_conditions=periodic, ic_points=T_(ic_pts), ic_values=T_(ic_val))
-trainer.train()
 ```
 
-The periodic condition is its own term in the log, `periodic_x=…`.
+## 6. Train
 
-## 5. Check against the exact solution
+The periodic condition appears in the log as `periodic_x`.
 
-The linked script prints the relative L2 error for its run. Treat this as a
-measured diagnostic, not a promised accuracy; if the loss is still falling,
-the training run has not established convergence. The example uses 3000
-epochs, but you may need a different budget or configuration for your problem.
+```python
+T = backend.tensor
+trainer = Trainer(backend, config, model, residual, collocation_points=T(coll),
+                  boundary_conditions=periodic, ic_points=T(ic_pts), ic_values=T(ic_val),
+                  log_every=500)
+history = trainer.train()
+```
 
-## Alternative: write the equation in LaTeX
+## 7. Check the answer
 
-For equations you would rather type than code, `register_latex_pde(...)` and
-`build_latex_residual(...)` turn LaTeX into a registered residual. See the
-"Register a PDE from LaTeX" section of the README and
-[`maxwell_latex_register.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_latex_register.py). Vector,
-tensor and spinor fields need
-explicit component shapes and integer indices, and the parser does not infer
-metrics or index conventions for you.
+```python
+xs, ts = np.meshgrid(np.linspace(0, L, 101), np.linspace(0, T_END, 51))
+pts = np.column_stack([xs.ravel(), ts.ravel()]).astype(dtype)
+pred = np.asarray(backend.to_numpy(model.model_fn(T(pts)))).reshape(-1)
+exact = np.exp(-D * pts[:, 1]) * np.sin(pts[:, 0] - v * pts[:, 1])
+print("final total loss:", history.total_loss[-1])
+print("relative L2 error:", rel_l2(pred, exact))
+report_result(history.total_loss[-1], rel_l2(pred, exact))
+```
 
-For the heat and custom-PDE scripts plus the rest of the runnable collection,
-see the [complete examples list](examples.md).
+This is a measurement of one run, not a promised accuracy.
+
+## Prefer LaTeX?
+
+`register_latex_pde(...)` turns a LaTeX equation into a registered residual. See
+[`maxwell_latex_register.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_latex_register.py).
+For Maxwell's equations you do not need to write anything: they are built in
+(see the [equation table](equations.md#maxwell-options)).

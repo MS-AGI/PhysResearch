@@ -1,2 +1,0 @@
-[PhysAI] Some optional classical solver packages are not installed (Dedalus, FiPy, classic FEniCS, FEniCSx, Meep, CuPy). Skipping setup prompt in this non-interactive environment. Install it later with the bundled Conda installer, or set PHYSAI_NO_SOLVER_NOTICE=1 to stop seeing this message.
-backend=jax workload=USENO-spectral-element-step steps=3500 seconds=818.870 steps_per_second=4.27 final_loss=253.728

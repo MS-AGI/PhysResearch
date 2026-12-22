@@ -38,6 +38,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 import numpy as np
 
 from physai.backends.base import AbstractBackend, Tensor
+# One definition of the causal-training rule, shared with ``physai.utils.causal_point_weights``.
+from physai.utils import causal_exponential_weights
 
 # ---------------------------------------------------------------------------
 # Small epsilon for numerical stability
@@ -492,13 +494,9 @@ def causal_weighted_loss(
 
     stacked = backend.stack(bucket_losses, axis=0)  # (n_buckets,)
     detached = backend.to_numpy(stacked)  # stop-gradient: plain host floats
-    cumulative = [0.0]
-    for i in range(n_buckets - 1):
-        cumulative.append(cumulative[-1] + float(detached[i]))
-
-    raw_weights = [math.exp(-causality_tol * c) for c in cumulative]
-    total_w = sum(raw_weights) + _EPS
-    weights = [w / total_w for w in raw_weights]
+    raw_weights = causal_exponential_weights(detached, causality_tol)
+    total_w = float(raw_weights.sum()) + _EPS
+    weights = [float(w) / total_w for w in raw_weights]
 
     weighted = backend.zeros(())
     for i in range(n_buckets):
@@ -715,6 +713,11 @@ class WeightedLossComposite:
         no-op); not needed in new code.
         """
         return []
+
+    @property
+    def terms(self) -> List[LossTerm]:
+        """The registered loss terms (read-only view; use :meth:`add` to register)."""
+        return list(self._terms)
 
     def __call__(self, params: Optional[Any] = None, record_history: bool = True) -> Tuple[Tensor, Dict[str, Tensor]]:
         """

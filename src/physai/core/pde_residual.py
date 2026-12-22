@@ -25,7 +25,7 @@ Equations implemented
 13. Eikonal                          (ray tracing / level sets)
 14. Darcy flow                       (porous media)
 15. Euler equations (compressible)   (inviscid gas dynamics)
-16. Maxwell (curl-curl form)         (electromagnetics)
+16. Maxwell (full system + reductions) (electromagnetics)
 17. Biharmonic                       (plate bending)
 18. Stokes                           (creeping flow)
 19. Nonlinear Schrödinger (NLS)      (nonlinear optics / BEC)
@@ -46,7 +46,7 @@ import math
 import re
 import threading
 from dataclasses import replace as _dc_replace
-from typing import Any, Callable, Dict, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from physai.backends.base import AbstractBackend, Tensor
 
@@ -446,7 +446,7 @@ class AdvectionResidual(PDEResidual):
 
         u_t  = g[..., -1]
         u_x  = g[..., :-1]
-        c    = b.tensor(list(self.velocity))
+        c    = b.tensor(list(self.velocity), dtype=g.dtype)
         conv = b.sum(u_x * c, axis=-1)
         return u_t + conv
 
@@ -1888,7 +1888,7 @@ class DriftDiffusionPoissonResidual(PDEResidual):
     Simulates charge carrier transport in semiconductors (Solar cells, Transistors).
     Equations:
         ∂n/∂t = ∇ · (D_n ∇n - μ_n n ∇ψ)
-        -Δψ = q/ε (n - p - C_d)
+        -Δψ = q/ε (p - n + C_d)   (Gauss's law, E = -∇ψ; implemented with p = C_d = 0)
 
     ``model_fn(xt)`` → [n, ψ] (Electron density, Electrostatic potential)
     ``points`` columns: [x, t]
@@ -1925,7 +1925,7 @@ class DriftDiffusionPoissonResidual(PDEResidual):
         drift_div = g_n * g_psi + n_fn(points)[..., 0] * lap_psi
         
         res_electron = n_t - (self.D_n * lap_n - self.mu_n * drift_div)
-        res_poisson = -lap_psi - self.scale * n_fn(points)[..., 0]  # Simplified intrinsic case (p=0, C_d=0)
+        res_poisson = -lap_psi + self.scale * n_fn(points)[..., 0]  # Gauss: -lap psi = (q/eps)(p - n + C_d); p=C_d=0
 
         return b.stack([res_electron, res_poisson], axis=-1)
 
@@ -2031,7 +2031,7 @@ class HestonVolatilityResidual(PDEResidual):
 class PhaseFieldCrystalResidual(PDEResidual):
     """
     Models crystal atomic density configurations over diffusive timelines.
-    ∂ϕ/∂t - Δ( ϕ³ - ϵϕ + 2Δϕ + Δ²ϕ ) = 0
+    ∂ϕ/∂t - Δ( ϕ³ + ((1+Δ)² - ϵ)ϕ ) = 0   i.e.  Δ( ϕ³ + (1-ϵ)ϕ + 2Δϕ + Δ²ϕ )
     
     ``points`` columns: [x, y, t]
     """
@@ -2052,9 +2052,9 @@ class PhaseFieldCrystalResidual(PDEResidual):
         lap2_phi = _laplacian(b, lap_fn, points, spatial_dims=n_dims, mode=self.diff_mode)
 
         # Internal chemical potential evaluation wrapper
-        # mu = phi^3 - epsilon*phi + 2*lap(phi) + lap2(phi)
+        # mu = phi^3 + (1 - epsilon)*phi + 2*lap(phi) + lap2(phi)  [= phi^3 + ((1+lap)^2 - eps) phi]
         mu_fn = lambda x: (
-            model_fn(x)[..., 0]**3 - self.epsilon * model_fn(x)[..., 0]
+            model_fn(x)[..., 0]**3 + (1.0 - self.epsilon) * model_fn(x)[..., 0]
             + 2.0 * _laplacian(b, lambda y: model_fn(y)[..., 0], x, spatial_dims=n_dims, mode=self.diff_mode)
             + _laplacian(
                 b,
@@ -2312,8 +2312,8 @@ class RelativisticFluidCoreResidual(PDEResidual):
     """
     Models plasma acceleration fields and high-energy astrophysic flows.
     Equations:
-        ∂t(γ h - p) + ∂x(γ² h u) = 0
-        ∂t(γ² h u) + ∂x(γ² h u² + p) = 0
+        ∂t(γ² h - p) + ∂x(γ² h u) = 0
+        ∂t(γ² h u / c²) + ∂x(γ² h u² / c² + p) = 0
         p = 0.333 h,   γ = (1 - u²/c²)^(-1/2)
 
     The implementation uses this stated closure and the two conservation
@@ -2358,32 +2358,27 @@ class RelativisticFluidCoreResidual(PDEResidual):
             p_val = 0.333 * h_val  # Ultra-relativistic equation of state ideal gas approximation
             return h_val, u_val, lorentz * h_val - p_val
 
-        # This is the implemented energy-density-like state gamma*h - p,
-        # not a mass density.
-        energy_density_fn = lambda pt: state_variables(pt)[2]
+        c_sq = self.c_sq
 
-        def momentum_density_fn(pt: Tensor) -> Tensor:
-            h_val = model_fn(pt)[..., 0]
+        def lorentz_sq_fn(pt: Tensor) -> Tensor:
             u_val = relative_velocity(pt)
-            lorentz_sq = 1.0 / (1.0 - (u_val**2 / self.c_sq))
-            return lorentz_sq * h_val * u_val
+            return 1.0 / (1.0 - (u_val**2 / c_sq))
 
-        def momentum_flux_fn(pt: Tensor) -> Tensor:
-            # Momentum flux = gamma^2 * h * u^2 + p
-            h_val = model_fn(pt)[..., 0]
-            u_val = relative_velocity(pt)
-            lorentz_sq = 1.0 / (1.0 - (u_val**2 / self.c_sq))
-            p_val = 0.333 * h_val
-            return lorentz_sq * h_val * u_val**2 + p_val
+        # Perfect-fluid T^{mu nu} = h u^mu u^nu / c^2 - p g^{mu nu}, h = e + p:
+        #   energy density   T^00 = gamma^2 h - p      energy flux      gamma^2 h u
+        #   momentum density gamma^2 h u / c^2         momentum flux    gamma^2 h u^2 / c^2 + p
+        def pressure_fn(pt: Tensor) -> Tensor:
+            return 0.333 * model_fn(pt)[..., 0]
 
-        # Energy-continuity equation: dD/dt + d(momentum_density)/dx = 0
+        energy_density_fn = lambda pt: lorentz_sq_fn(pt) * model_fn(pt)[..., 0] - pressure_fn(pt)
+        energy_flux_fn = lambda pt: lorentz_sq_fn(pt) * model_fn(pt)[..., 0] * relative_velocity(pt)
+        momentum_density_fn = lambda pt: energy_flux_fn(pt) / c_sq
+        momentum_flux_fn = lambda pt: energy_flux_fn(pt) * relative_velocity(pt) / c_sq + pressure_fn(pt)
+
         energy_t = _time_deriv(b, energy_density_fn, points, mode=self.diff_mode)
-        momentum_flux_x = b.grad(lambda x: b.sum(momentum_density_fn(x)), mode=self.diff_mode)(points)[..., 0]
-        res_energy = energy_t + momentum_flux_x
+        energy_flux_x = b.grad(lambda x: b.sum(energy_flux_fn(x)), mode=self.diff_mode)(points)[..., 0]
+        res_energy = energy_t + energy_flux_x
 
-        # Momentum equation: d(momentum_density)/dt + d(momentum_flux)/dx = 0
-        # Model outputs [h, u] (2 fields), so both the energy and momentum
-        # residual equations are returned to fully constrain the system.
         momentum_t = _time_deriv(b, momentum_density_fn, points, mode=self.diff_mode)
         stress_x = b.grad(lambda x: b.sum(momentum_flux_fn(x)), mode=self.diff_mode)(points)[..., 0]
         res_momentum = momentum_t + stress_x
@@ -2551,8 +2546,8 @@ class EinsteinFieldResidual(PDEResidual):
     second-derivative object, so evaluating it needs two nested levels of
     automatic differentiation over a 10-component (metric) then
     64-component (Christoffel) field. Expect O(few hundred) backend.grad
-    calls per residual evaluation. Prefer small collocation batches and/or
-    ``diff_mode="forward"`` for this residual specifically.
+    calls per residual evaluation. Prefer small collocation batches.
+    ``diff_mode`` defaults to "forward" on Torch and JAX, otherwise "reverse".
 
     Also, because ``g_{\mu\nu}`` must stay non-degenerate (invertible) and
     Lorentzian-signature to mean anything physically, a raw untrained MLP
@@ -2570,9 +2565,16 @@ class EinsteinFieldResidual(PDEResidual):
         cosmological_constant: float = 0.0,
         stress_energy_fn: Optional[Callable[[Tensor], Tensor]] = None,
         *,
-        diff_mode: str = "reverse",
+        diff_mode: Optional[str] = None,
         jacobian_method: str = "pointwise",
     ) -> None:
+        # Forward mode by default on Torch and JAX: 4 inputs against 10 metric and
+        # 64 Christoffel outputs. TensorFlow stays on reverse (backpropagating to
+        # the weights through its forward mode raises InternalError here), as does
+        # Paddle (no native forward mode). "full" keeps its old reverse default.
+        if diff_mode is None:
+            fast = backend.name in ("torch", "jax") and jacobian_method == "pointwise"
+            diff_mode = "forward" if fast else "reverse"
         super().__init__(
             backend,
             cosmological_constant=cosmological_constant,
@@ -3003,6 +3005,7 @@ class FermiGasResidual(PDEResidual):
         )
         self.m = mass
         self.hbar = hbar
+        self.mass = mass
         self.g_s = spin_degeneracy
         self.K = (hbar ** 2 / (5.0 * mass)) * (6.0 * math.pi ** 2 / spin_degeneracy) ** (2.0 / 3.0)
 
@@ -3025,7 +3028,8 @@ class FermiGasResidual(PDEResidual):
 
         def momentum_flux_fn(x: Tensor) -> Tensor:
             n_val, u_val = n_fn(x), u_fn(x)
-            return n_val * u_val ** 2 + self._pressure(n_val)
+            # n is the NUMBER density, rho = m n:  (n u)_t + (n u^2 + P/m)_x = 0
+            return n_val * u_val ** 2 + self._pressure(n_val) / self.mass
 
         n_t = _time_deriv(b, n_fn, points, mode=self.diff_mode)
         mom_x = b.grad(lambda x: b.sum(momentum_density_fn(x)), mode=self.diff_mode)(points)[..., 0]
@@ -3047,8 +3051,8 @@ class QuantumRelativisticFluidResidual(PDEResidual):
     Extends ``RelativisticFluidCoreResidual`` with the Madelung/Bohm
     quantum-potential correction to the pressure closure:
 
-        ∂t(γ h - p_total) + ∂x(γ² h u) = 0
-        ∂t(γ² h u) + ∂x(γ² h u² + p_total) = 0
+        ∂t(γ² h - p_total) + ∂x(γ² h u) = 0
+        ∂t(γ² h u / c²) + ∂x(γ² h u² / c² + p_total) = 0
         p_total(h, x) = p_classical(h) + Q(h),
         p_classical(h) = 0.333 h,
         Q(h) = -(hbar^2 / 2m) * d^2(sqrt(h)) / dx^2 / sqrt(h)
@@ -3106,37 +3110,223 @@ class QuantumRelativisticFluidResidual(PDEResidual):
             lap_sh = _laplacian(b, sqrt_h_fn, pt, spatial_dims=pt.shape[-1] - 1, mode=self.diff_mode)
             return -(self.hbar ** 2 / (2.0 * self.m)) * lap_sh / sqrt_h_fn(pt)
 
-        def state_variables(pt: Tensor) -> Tuple[Tensor, Tensor, Tensor]:
-            h_val = h_fn(pt)
-            u_val = relative_velocity(pt)
-            lorentz = 1.0 / b.sqrt(1.0 - (u_val ** 2 / self.c_sq))
-            p_total = 0.333 * h_val + quantum_potential_fn(pt)
-            return h_val, u_val, lorentz * h_val - p_total
+        c_sq = self.c_sq
 
-        energy_density_fn = lambda pt: state_variables(pt)[2]  # noqa: E731
-
-        def momentum_density_fn(pt: Tensor) -> Tensor:
-            h_val = h_fn(pt)
+        def lorentz_sq_fn(pt: Tensor) -> Tensor:
             u_val = relative_velocity(pt)
-            lorentz_sq = 1.0 / (1.0 - (u_val ** 2 / self.c_sq))
-            return lorentz_sq * h_val * u_val
+            return 1.0 / (1.0 - (u_val ** 2 / c_sq))
 
-        def momentum_flux_fn(pt: Tensor) -> Tensor:
-            h_val = h_fn(pt)
-            u_val = relative_velocity(pt)
-            lorentz_sq = 1.0 / (1.0 - (u_val ** 2 / self.c_sq))
-            p_total = 0.333 * h_val + quantum_potential_fn(pt)
-            return lorentz_sq * h_val * u_val ** 2 + p_total
+        def p_total_fn(pt: Tensor) -> Tensor:
+            return 0.333 * h_fn(pt) + quantum_potential_fn(pt)
+
+        energy_density_fn = lambda pt: lorentz_sq_fn(pt) * h_fn(pt) - p_total_fn(pt)  # noqa: E731
+        energy_flux_fn = lambda pt: lorentz_sq_fn(pt) * h_fn(pt) * relative_velocity(pt)  # noqa: E731
+        momentum_density_fn = lambda pt: energy_flux_fn(pt) / c_sq  # noqa: E731
+        momentum_flux_fn = lambda pt: energy_flux_fn(pt) * relative_velocity(pt) / c_sq + p_total_fn(pt)  # noqa: E731
 
         energy_t = _time_deriv(b, energy_density_fn, points, mode=self.diff_mode)
-        momentum_flux_x = b.grad(lambda x: b.sum(momentum_density_fn(x)), mode=self.diff_mode)(points)[..., 0]
-        res_energy = energy_t + momentum_flux_x
+        energy_flux_x = b.grad(lambda x: b.sum(energy_flux_fn(x)), mode=self.diff_mode)(points)[..., 0]
+        res_energy = energy_t + energy_flux_x
 
         momentum_t = _time_deriv(b, momentum_density_fn, points, mode=self.diff_mode)
         stress_x = b.grad(lambda x: b.sum(momentum_flux_fn(x)), mode=self.diff_mode)(points)[..., 0]
         res_momentum = momentum_t + stress_x
 
         return b.stack([res_energy, res_momentum], axis=-1)
+
+
+# ---------------------------------------------------------------------------
+# 16. Maxwell's equations (full first-order system and reductions)
+# ---------------------------------------------------------------------------
+
+# mode -> (field names, their slots in the (Ex, Ey, Ez, Bx, By, Bz) vector)
+_MAXWELL_FIELDS = {
+    "full":          (("Ex", "Ey", "Ez", "Bx", "By", "Bz"), (0, 1, 2, 3, 4, 5)),
+    "te":            (("Ex", "Ey", "Bz"), (0, 1, 5)),
+    "tm":            (("Ez", "Bx", "By"), (2, 3, 4)),
+    "1d":            (("Ey", "Bz"), (1, 5)),
+    "electrostatic": (("Ex", "Ey", "Ez"), (0, 1, 2)),
+    "magnetostatic": (("Bx", "By", "Bz"), (3, 4, 5)),
+}
+
+
+class MaxwellResidual(PDEResidual):
+    r"""
+    Maxwell's equations in a uniform, linear medium, in first-order form::
+
+        div E = rho / eps                        (Gauss)
+        dE/dt - v^2 curl B = -(J + sigma E)/eps  (Ampere-Maxwell)
+        div B = 0                                (no monopoles)
+        dB/dt + curl E = 0                       (Faraday)
+
+    with ``eps = eps0 * eps_r``, ``v^2 = c^2 / (eps_r * mu_r)`` and
+    ``mu = mu_r / (eps0 * c^2)``. The defaults are nondimensional vacuum.
+
+    ``points`` columns are ``[x, t]``, ``[x, y, t]`` or ``[x, y, z, t]``; the two
+    static modes take spatial columns only. Derivatives along absent axes are
+    zero.
+
+    Parameters
+    ----------
+    mode : which system to solve. Outputs and residual columns are, in order:
+
+        ================  ======================  ===============================
+        mode              network outputs         residual columns
+        ================  ======================  ===============================
+        ``full``          Ex Ey Ez Bx By Bz       Gauss, Ampere x y z, div B,
+                                                  Faraday x y z
+        ``te``            Ex Ey Bz                Gauss, Ampere x y, Faraday z
+        ``tm``            Ez Bx By                Ampere z, div B, Faraday x y
+        ``1d``            Ey Bz                   Ampere y, Faraday z
+        ``electrostatic`` Ex Ey Ez                Gauss, curl E x y z
+        ``magnetostatic`` Bx By Bz                div B, curl B - mu J (x y z)
+        ================  ======================  ===============================
+
+    include_divergence : set False to drop the Gauss and div B columns of a
+        time-dependent mode (they then hold only if the initial data satisfy them).
+    rho_fn : optional ``f(points) -> (N,)`` charge density.
+    J_fn : optional ``f(points) -> (N, 3)`` current density ``(Jx, Jy, Jz)``;
+        a reduced mode uses only the components in its own equations.
+    sigma : Ohmic conductivity, adding ``sigma * E`` to the current.
+    """
+
+    DEFAULT_MODE = "full"
+
+    def __init__(
+        self,
+        backend: AbstractBackend,
+        mode: Optional[str] = None,
+        c: float = 1.0,
+        eps0: float = 1.0,
+        eps_r: float = 1.0,
+        mu_r: float = 1.0,
+        sigma: float = 0.0,
+        rho_fn: Optional[Callable[[Tensor], Tensor]] = None,
+        J_fn: Optional[Callable[[Tensor], Tensor]] = None,
+        include_divergence: bool = True,
+        *,
+        diff_mode: str = "reverse",
+    ) -> None:
+        mode = (mode or self.DEFAULT_MODE).lower()
+        if mode not in _MAXWELL_FIELDS:
+            raise ValueError(f"Unknown Maxwell mode {mode!r}; choose from {list(_MAXWELL_FIELDS)}.")
+        if min(c, eps0, eps_r, mu_r) <= 0 or sigma < 0:
+            raise ValueError("c, eps0, eps_r and mu_r must be positive and sigma non-negative.")
+        static = mode in ("electrostatic", "magnetostatic")
+        if static and not include_divergence:
+            raise ValueError(f"include_divergence=False is not valid for {mode!r}.")
+        if rho_fn is not None and (mode in ("tm", "1d", "magnetostatic") or not include_divergence):
+            raise ValueError(f"rho_fn is unused here (mode={mode!r}): there is no Gauss equation.")
+        if J_fn is not None and mode == "electrostatic":
+            raise ValueError("J_fn is unused in electrostatic mode.")
+        if sigma and static:
+            raise ValueError(f"sigma is unused in {mode!r} mode.")
+        super().__init__(backend, mode=mode, c=c, eps0=eps0, eps_r=eps_r, mu_r=mu_r,
+                         sigma=sigma, diff_mode=diff_mode)
+        self.mode = mode
+        self.static = static
+        self.field_names = _MAXWELL_FIELDS[mode][0]
+        self.eps = eps0 * eps_r
+        self.mu = mu_r / (eps0 * c * c)
+        self.v2 = c * c / (eps_r * mu_r)
+        self.sigma = sigma
+        self.rho_fn = rho_fn
+        self.J_fn = J_fn
+        self.include_divergence = include_divergence
+
+    def __call__(self, model_fn: Callable, points: Tensor) -> Tensor:
+        b = self.backend
+        dims = int(points.shape[-1]) - (0 if self.static else 1)
+        allowed = {"te": (1, 2), "tm": (1, 2), "1d": (1,)}.get(self.mode, (1, 2, 3))
+        if dims not in allowed:
+            raise ValueError(
+                f"Maxwell mode {self.mode!r} needs {allowed} spatial dimension(s); got {dims}."
+            )
+        field = model_fn(points)
+        names, slots = _MAXWELL_FIELDS[self.mode]
+        if field.shape[-1] != len(names):
+            raise ValueError(
+                f"Maxwell mode {self.mode!r} needs {len(names)} outputs {names}; got {field.shape[-1]}."
+            )
+
+        zero = field[..., 0] * 0.0
+        index = {slot: j for j, slot in enumerate(slots)}
+        grads = {
+            slot: _grad(b, lambda q, j=j: b.sum(model_fn(q)[..., j]), points, mode=self.diff_mode)
+            for slot, j in index.items()
+        }
+
+        def value(slot):
+            return field[..., index[slot]] if slot in index else zero
+
+        def d(slot, axis):
+            return grads[slot][..., axis] if slot in grads and axis < dims else zero
+
+        def dt(slot):
+            return grads[slot][..., -1] if slot in grads else zero
+
+        def curl(off, i):
+            j, k = (i + 1) % 3, (i + 2) % 3
+            return d(off + k, j) - d(off + j, k)
+
+        def div(off):
+            return d(off, 0) + d(off + 1, 1) + d(off + 2, 2)
+
+        rho = zero if self.rho_fn is None else b.reshape(self.rho_fn(points), zero.shape)
+        current = None if self.J_fn is None else self.J_fn(points)
+
+        def J(i):
+            return zero if current is None else current[..., i]
+
+        def gauss():
+            return div(0) - rho / self.eps
+
+        def ampere(i):
+            return dt(i) - self.v2 * curl(3, i) + (J(i) + self.sigma * value(i)) / self.eps
+
+        def faraday(i):
+            return dt(3 + i) + curl(0, i)
+
+        keep = self.include_divergence
+        if self.mode == "full":
+            out = ([gauss()] if keep else []) + [ampere(i) for i in range(3)]
+            out += ([div(3)] if keep else []) + [faraday(i) for i in range(3)]
+        elif self.mode == "te":
+            out = ([gauss()] if keep else []) + [ampere(0), ampere(1), faraday(2)]
+        elif self.mode == "tm":
+            out = [ampere(2)] + ([div(3)] if keep else []) + [faraday(0), faraday(1)]
+        elif self.mode == "1d":
+            out = [ampere(1), faraday(2)]
+        elif self.mode == "electrostatic":
+            out = [gauss()] + [curl(0, i) for i in range(3)]
+        else:
+            out = [div(3)] + [curl(3, i) - self.mu * J(i) for i in range(3)]
+        return b.stack(out, axis=-1)
+
+
+class MaxwellTEResidual(MaxwellResidual):
+    """``MaxwellResidual`` defaulting to the transverse-electric reduction."""
+    DEFAULT_MODE = "te"
+
+
+class MaxwellTMResidual(MaxwellResidual):
+    """``MaxwellResidual`` defaulting to the transverse-magnetic reduction."""
+    DEFAULT_MODE = "tm"
+
+
+class Maxwell1DResidual(MaxwellResidual):
+    """``MaxwellResidual`` defaulting to the 1-D linearly polarised reduction."""
+    DEFAULT_MODE = "1d"
+
+
+class MaxwellElectrostaticResidual(MaxwellResidual):
+    """``MaxwellResidual`` defaulting to electrostatics."""
+    DEFAULT_MODE = "electrostatic"
+
+
+class MaxwellMagnetostaticResidual(MaxwellResidual):
+    """``MaxwellResidual`` defaulting to magnetostatics."""
+    DEFAULT_MODE = "magnetostatic"
 
 
 # ---------------------------------------------------------------------------
@@ -3161,6 +3351,12 @@ PDE_REGISTRY: Dict[str, type] = {
     "eikonal":           EikonalResidual,
     "darcy":             DarcyResidual,
     "euler":             EulerResidual,
+    "maxwell": MaxwellResidual,
+    "maxwell_te": MaxwellTEResidual,
+    "maxwell_tm": MaxwellTMResidual,
+    "maxwell_1d": Maxwell1DResidual,
+    "maxwell_electrostatic": MaxwellElectrostaticResidual,
+    "maxwell_magnetostatic": MaxwellMagnetostaticResidual,
     "biharmonic":        BiharmonicResidual,
     "stokes":            StokesResidual,
     "nls":               NLSResidual,
@@ -3607,6 +3803,12 @@ __all__ = [
     "PDEResidual",
     "MixedResidual",
     "PDE_REGISTRY",
+    "MaxwellResidual",
+    "MaxwellTEResidual",
+    "MaxwellTMResidual",
+    "Maxwell1DResidual",
+    "MaxwellElectrostaticResidual",
+    "MaxwellMagnetostaticResidual",
     "build_residual",
     "register_pde",
     "unregister_pde",

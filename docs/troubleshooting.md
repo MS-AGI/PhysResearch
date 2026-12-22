@@ -16,6 +16,26 @@ notice. Nothing is installed automatically. Set `PHYSAI_NO_SOLVER_NOTICE=1`
 to hide it, or run `python -m physai.solver_setup` to install them in a
 separate Conda environment.
 
+## A message saying no backend, solver or Workbench runtime is installed
+
+On the first `import physai` of a bare install (no PyTorch, JAX, TensorFlow or
+Paddle, no classical solver, no Workbench runtime), PhysAI prints a one-time
+notice that lists the three choices. In an interactive terminal it can offer to
+run the matching `pip install` or solver installer, and it runs nothing without a
+typed yes. In notebooks and non-interactive runs it only prints. Install a backend
+(`pip install "physai[torch]"`) and it goes away; set `PHYSAI_NO_SETUP_NOTICE=1`
+to hide it, or answer `never` at the prompt to stop it being asked again.
+
+## A verification check fails
+
+A `FAIL` from `physai.verification` says the field violates the stated
+physics at the tolerance you gave, not that the check is wrong. First rule out the
+check itself: a quantity that starts at zero needs `scale={"name": value}` or
+`relative=False`; a derivative-based constraint should fall as the grid is refined
+(if it does not, the field is wrong, if it does, tighten the grid or loosen `tol`);
+`check_equivariance` tests the solution, so an asymmetric initial condition fails
+it by design. See [Validating a solution](guide_val.md#check-the-physics-with-physaiverification).
+
 ## The loss goes down but the answer is wrong
 
 Look at the terms separately, not the total (see
@@ -66,6 +86,15 @@ JAX keeps parameters outside the model object. After constructing the
 * **`autosolve` did not converge.** Check `solution["optimizer_result"].success`
   and `solution["residual_norm"]`. It is a general collocation method; raise
   `n_collocation` and `max_nfev`, or compare against a different reference.
+
+## Native numerics
+
+* **`Newton iteration failed`** (`integrate_implicit`). Reduce `dt`, pass
+  `rtol` for adaptive steps, or supply `jac` or `jac_sparsity`.
+* **`pure Neumann problem is singular`** (`solve_pde`). Add a Dirichlet or Robin
+  condition, or a reaction term `c`.
+* **A dimension check raises `DimensionError`.** The message names the two terms
+  that disagree; `raise_on_error=False` returns the report instead.
 
 ## Still stuck?
 

@@ -1,6 +1,6 @@
 """Install benchmark dependencies and run the ten benchmark scripts in order."""
 from __future__ import annotations
-
+import importlib.util
 import argparse
 import json
 import os
@@ -48,8 +48,32 @@ WORKLOADS = (
      "benchmarks/ide_classical.py", ["--steps", "800"]),
     ("knn-graph-build", "kNN graph build / NumPy",
      "benchmarks/knn_graph_build.py", ["--steps", "20"]),
+    ("experiment-periodogram", "Periodogram of uneven samples / NumPy",
+     "benchmarks/experiment_periodogram.py", ["--steps", "20"]),
+    ("uq-bootstrap", "Bootstrap line fit / NumPy",
+     "benchmarks/uq_bootstrap_line.py", ["--steps", "2000"]),
+    ("domains-ising", "2-D Ising Monte Carlo / NumPy",
+     "benchmarks/domains_ising.py", ["--steps", "5000"]),
+    ("domains-star-optics", "Polytrope and thin film / NumPy",
+     "benchmarks/domains_star_optics.py", ["--steps", "3"]),
+    ("experiment-peaks", "Experiment peak fitting / NumPy",
+     "benchmarks/experiment_peak_fit.py", ["--steps", "5"]),
+    ("uq-decay", "Uncertainty of a decay fit / NumPy",
+     "benchmarks/uq_decay_fit.py", ["--steps", "4000"]),
+    ("units-pipe", "Units and dimensionless numbers / NumPy",
+     "benchmarks/units_pipe_flow.py", ["--steps", "200"]),
+    ("domains-quantum-orbit", "Quantum spins and Kepler orbit / NumPy",
+     "benchmarks/domains_quantum_orbit.py", ["--steps", "20000"]),
     ("gravitational-waves", "Gravitational waves tensor PINN / Torch",
      "benchmarks/gravitational_waves.py", ["--steps", "3500"]),
+    ("poisson-2d", "Poisson 2-D PINN / Torch",
+     "benchmarks/poisson_2d.py", ["--steps", "3500"]),
+    ("maxwell-cavity", "Maxwell TM cavity PINN / Torch",
+     "benchmarks/maxwell_cavity.py", ["--steps", "3500"]),
+    ("maxwell-conducting", "Maxwell conducting PINN / Torch",
+     "benchmarks/maxwell_conducting.py", ["--steps", "3500"]),
+    ("maxwell-electrostatic", "Maxwell electrostatic PINN / Torch",
+     "benchmarks/maxwell_electrostatic.py", ["--steps", "3500"]),
 )
 
 
@@ -77,18 +101,13 @@ def _write_json(path: Path, value: dict[str, Any]) -> None:
 
 
 def _install_dependencies(result_dir: Path) -> int:
-    commands = (
-        [
-            sys.executable,
-            "-m",
-            "pip",
-            "install",
-            "torch",
-            "--index-url",
-            "https://download.pytorch.org/whl/cpu",
-        ],
-        [sys.executable, "-m", "pip", "install", "-e", ".[jax]"],
-    )
+    commands = []
+    if importlib.util.find_spec("torch") is None:
+        commands.append([
+            sys.executable, "-m", "pip", "install", "torch",
+            "--index-url", "https://download.pytorch.org/whl/cpu",
+        ])
+    commands.append([sys.executable, "-m", "pip", "install", "-e", ".[jax]"])
     log_path = result_dir / "install.log"
     with log_path.open("w", encoding="utf-8") as log_file:
         for command in commands:

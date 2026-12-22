@@ -423,10 +423,10 @@
   }
   body[data-audience="sciml"] .physicist-only { display: none !important; }
   body[data-audience="physicists"] .sciml-only { display: none !important; }
-  body[data-audience="physicists"] .ov-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin: 1rem 0 1.5rem; display: block; overflow-x: auto; }
-  body[data-audience="physicists"] .ov-table th, body[data-audience="physicists"] .ov-table td { text-align: left; padding: 0.6rem 0.7rem; border-top: 1px solid var(--border); vertical-align: top; }
-  body[data-audience="physicists"] .ov-table th { color: var(--accent1); font-weight: 700; }
-  body[data-audience="physicists"] .ov-table td { color: var(--text-muted); }
+  .ov-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin: 1rem 0 1.5rem; display: block; overflow-x: auto; }
+  .ov-table th, .ov-table td { text-align: left; padding: 0.6rem 0.7rem; border-top: 1px solid var(--border); vertical-align: top; }
+  .ov-table th { color: var(--accent1); font-weight: 700; }
+  .ov-table td { color: var(--text-muted); }
   body[data-audience="physicists"] .panel h3 { margin: 1.8rem 0 0.5rem; }
   body[data-audience="physicists"] .panel p, body[data-audience="physicists"] .panel li { color: var(--text-muted); max-width: 820px; }
   body[data-audience="physicists"] .panel pre { overflow-x: auto; }
@@ -438,6 +438,7 @@
   <div class="nav-inner">
     <div class="nav-brand">PhysAI</div>
     <div class="nav-links">
+      <a href="#tools">Tools</a>
       <a class="physicist-only" href="#for-physicists">Overview</a>
       <a class="physicist-only" href="#ov-1">Equations</a>
       <a class="physicist-only" href="#ov-2">Solve</a>
@@ -483,7 +484,7 @@
     </h1>
     <p class="lead physicist-only">
       State the physics: a governing equation, a domain, boundary and initial data, and the constants you know.
-      PhysAI can plot it, solve it with a classical or a neural method, fit unknown coefficients to measurements,
+      PhysAI can plot it, solve it with a classical or a neural method, analyse its spectrum and bifurcations, fit unknown coefficients to measurements,
       infer an equation from field data, and check one answer against another, an exact solution or a conservation
       law. A neural solution lowers equation and data mismatch at sampled points; that does not prove the equation
       holds everywhere, so the checking tools are part of the workflow.
@@ -491,7 +492,7 @@
     <p class="lead sciml-only">
       An open-source research framework combining a 57-equation registry, LaTeX and tensor-notation input, neural solvers (PINNs,
       Fourier Neural Operators, USENO, Hamiltonian, Lagrangian and symplectic networks, graph neural networks, Deep Ritz), classical solvers
-      (Dedalus, embedded-boundary finite differences), inverse fitting, equation discovery and cross-validation. Neural
+      (finite elements, finite volume, stiff steppers, Dedalus), eigen and continuation tools, data analysis, units and uncertainty, inverse fitting, equation discovery and cross-validation. Neural
       solvers run on PyTorch, JAX, TensorFlow, or PaddlePaddle through one backend interface.
     </p>
     <div class="cta-group sciml-only">
@@ -511,6 +512,34 @@
 </section>
 
 <div class="container">
+
+
+  <section class="block" id="tools">
+    <h2 class="section-title">Tools</h2>
+<p>Neural and classical methods, data analysis and symbolic work are all tools for physics, and none is an add-on to another.</p>
+<table class="ov-table">
+<thead><tr><th>Tool</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><a href="docs/reference.md"><strong>Define equations</strong></a></td><td>57 built-in equations, or your own in Python, LaTeX or tensor notation; action to Euler-Lagrange equations</td></tr>
+<tr><td><a href="docs/guide_b_and_g.md"><strong>Describe domains</strong></a></td><td>Signed-distance geometry, CSG, imported meshes, mixed boundary conditions</td></tr>
+<tr><td><a href="docs/tutorial1.md"><strong>Neural solvers</strong></a></td><td>PINN, Fourier Neural Operator, spectral-element operator, Deep Ritz, with <code>AutoOptimizer</code>, on PyTorch, JAX, TensorFlow or Paddle</td></tr>
+<tr><td><a href="docs/tools.md#classical-numerics"><strong>Classical solvers</strong></a></td><td><code>autosolve</code>, finite elements, shock-capturing finite volume, stiff steppers; Dedalus and other external adapters</td></tr>
+<tr><td><a href="docs/guide_h_and_l.md"><strong>Structured neural models</strong></a></td><td>Hamiltonian, Lagrangian and symplectic networks</td></tr>
+<tr><td><a href="docs/guide_i_g_d.md"><strong>Operators, graphs, integral equations</strong></a></td><td>DeepONet, graph neural networks, Volterra and Fredholm solvers</td></tr>
+<tr><td><a href="docs/tools.md#spectra-and-eigenvalues"><strong>Spectra and stability</strong></a></td><td>Eigenmodes, band structures, dispersion, scattering, resonances</td></tr>
+<tr><td><a href="docs/tools.md#continuation-and-asymptotics"><strong>Bifurcations and asymptotics</strong></a></td><td>Continuation, Floquet multipliers, series expansions, WKB, multiple scales</td></tr>
+<tr><td><a href="docs/tools.md#classical-numerics"><strong>Design and control</strong></a></td><td>Adjoint gradients, topology optimisation, optimal control</td></tr>
+<tr><td><a href="docs/guide_inv.md"><strong>Inverse problems</strong></a></td><td>Fit unknown coefficients and fields to measurements</td></tr>
+<tr><td><a href="docs/discovery.md"><strong>Equation discovery</strong></a></td><td>Sparse inference of an evolution equation from gridded data</td></tr>
+<tr><td><a href="docs/tools.md#experimental-data"><strong>Experimental data</strong></a></td><td>Instrument readers, preprocessing, signal analysis, fitting, experiment design</td></tr>
+<tr><td><a href="docs/tools.md#uncertainty-quantification"><strong>Uncertainty</strong></a></td><td>Fisher, profile likelihood, bootstrap, MCMC, error propagation</td></tr>
+<tr><td><a href="docs/tools.md#units-and-dimensions"><strong>Units</strong></a></td><td>Quantities, constants, dimension checks, nondimensionalisation</td></tr>
+<tr><td><a href="docs/guide_val.md"><strong>Verification</strong></a></td><td>Cross-validation, conservation, constraint and symmetry checks</td></tr>
+<tr><td><a href="docs/domains.md"><strong>Domain toolkits</strong></a></td><td>Quantum, QFT, statistical mechanics, optics, fluids, plasma, N-body, cosmology</td></tr>
+<tr><td><a href="docs/simulator.md"><strong>Simulate and visualise</strong></a></td><td>Formula plotting, ODEs, N-D plots, animation, WorkBench</td></tr>
+</tbody>
+</table>
+  </section>
 
 
   <!-- Audience: physicists -->
@@ -557,7 +586,11 @@ section shows how they fit together.</p>
 </tr>
 <tr>
 <td>A wish to check the answer</td>
-<td>Cross-validation against Dedalus, finite differences, FiPy, FEniCS or Meep; metrics; residual maps; N-D plots and animation</td>
+<td>Cross-validation against Dedalus, finite differences, FiPy, FEniCS or Meep; metrics; residual maps; conservation, constraint and symmetry checks (<code>physai.verification</code>); N-D plots and animation</td>
+</tr>
+<tr>
+<td>A problem that is not one PDE</td>
+<td>Reference toolkits in <code>physai.domains</code>: quantum many-body, QFT, lattice Monte Carlo, band topology, optics, fluids and plasma, N-body, cosmology</td>
 </tr>
 </tbody>
 </table>
@@ -883,6 +916,7 @@ print(result.to_latex())
 residual = result.to_residual(backend)    # use the discovered law like any other
 </code></pre>
 <p>See <a href="docs/discovery.md">Data-to-PDE discovery</a>.</p>
+<p>For data that depend on time only, <code>discover_ode</code> in <code>physai.core.discovery_ode</code> does the same for a sparse polynomial ODE system, first or second order in time, and its result has a <code>simulate</code> method to roll the discovered model out. It needs only NumPy and SciPy.</p>
 <h3>Conservative dynamics</h3>
 <p>For trajectory data from a system with a conserved structure, <code>HNN</code> learns a
 scalar Hamiltonian H(q, p), <code>LNN</code> a Lagrangian L(q, q̇), and <code>SympNet</code> a
@@ -894,7 +928,16 @@ See <a href="docs/guide_h_and_l.md">Hamiltonian and Lagrangian models</a>.</p>
 <p><code>physai.integro</code> solves Volterra and Fredholm equations classically and with
 PINNs. <code>build_deeponet</code> learns operators from input functions to solutions.
 <code>build_gnn</code> and <code>knn_graph</code> handle meshes and point clouds. See
-<a href="docs/guide_i_g_d.md">Integral equations</a> and <a href="docs/guide_gnn.md">Graph neural networks</a>.</p>
+<a href="docs/guide_i_g_d.md">Integral equations</a> and <a href="docs/guide_i_g_d.md#graph-neural-networks">Graph neural networks</a>.</p>
+<h3>Reference domain toolkits</h3>
+<p><code>physai.domains</code> collects NumPy/SciPy-only toolkits for problems that are not a
+single PDE residual: angular-momentum algebra, few- and many-body quantum
+mechanics (exact diagonalisation, Lindblad, circuits, DMRG), quantum field theory
+building blocks, lattice Monte Carlo, SDEs and Fokker-Planck, band topology,
+optics, fluids and plasma, N-body dynamics, and cosmology. Use them as independent
+references for a trained network, or as a source of data.
+Import one area at a time (<code>from physai.domains import quantum</code>). See
+<a href="docs/domains.md">Domain toolkits</a>.</p>
   </section>
 
   <section class="block" id="ov-5">
@@ -918,8 +961,15 @@ environment); nothing installs on <code>pip install physai</code>.</p>
 <code>compute_metrics</code> in <code>physai.utils</code>; <code>plot_residual_field</code> to see where a
 solution is furthest from the law; <code>plot_spectrum</code>; and N-dimensional slicing,
 projection, isosurfaces and animation in <code>physai.visualization_nd</code>.
-Conservation laws, limits and symmetries are checked by evaluating them on
-the returned field; <a href="docs/guide_val.md">Validating a solution</a> lists the checks.</p>
+Conservation laws, constraints and symmetries are checked on the returned
+field by <code>physai.verification</code>: <code>check_conservation</code> (energy, norm or momentum
+drift in time, or along a trajectory with <code>check_conservation_trajectory</code>),
+<code>check_divergence_free</code>, <code>check_gauss_law</code> and the gauge-condition checks,
+<code>check_einstein_equations</code>, <code>check_equivariance</code> and <code>find_lie_symmetries</code>.
+Each returns a PASS/FAIL report with the numbers behind it. A
+<code>GriddedSolution</code> accepts plain arrays, a callable or <code>autosolve</code> output, and
+only NumPy and SciPy are needed.
+<a href="docs/guide_val.md#check-the-physics-with-physaiverification">Validating a solution</a> lists the checks.</p>
   </section>
 
   <section class="block" id="ov-6">
@@ -940,7 +990,8 @@ and can run them against a local runtime started with <code>physai-workbench</co
   <section class="block" id="ov-7">
     <h2 class="section-title">What it does not do</h2>
 <ul>
-<li>PhysAI does not convert units. Choose one system or nondimensionalise.</li>
+<li>Solvers and residuals take plain numbers. <code>physai.units</code> checks dimensions, converts and
+  nondimensionalises only where you call it.</li>
 <li>A neural solution lowers sampled residuals; it does not prove the equation
   holds everywhere. Check it as in section 5.</li>
 <li>On a plain forward problem a spectral or finite-element code can be faster
@@ -1042,7 +1093,9 @@ and can run them against a local runtime started with <code>physai-workbench</co
       <li><a href="docs/discovery.md">Discover a PDE from field data</a><span>Estimate a sparse governing equation in the Python API or Workbench from uniformly sampled grids.</span></li>
       <li><a href="docs/concepts.md">From a physical problem to a checked solution</a><span>The four ingredients, which tool answers which question, and how far to trust a result.</span></li>
       <li><a href="docs/guide_inv.md">Inverse problems</a><span>Identifiability and fitting unknown coefficients from observations.</span></li>
-      <li><a href="docs/guide_val.md">Validation</a><span>Fresh-point residuals, conserved quantities and independent solvers.</span></li>
+      <li><a href="docs/guide_val.md">Validation</a><span>Fresh-point residuals, conservation, constraint and symmetry checks, and independent solvers.</span></li>
+      <li><a href="docs/tools.md">Tools</a><span>Every feature, neural and classical, in one place.</span></li>
+      <li><a href="docs/domains.md">Domain toolkits</a><span>NumPy/SciPy reference tools: quantum, QFT, lattice Monte Carlo, band topology, optics, fluids, N-body, cosmology.</span></li>
       <li><a href="docs/guide_b_and_g.md">Boundary conditions and geometry</a><span>Boundary operators on rectangular and non-rectangular regions.</span></li>
       <li><a href="docs/guide_h_and_l.md">Hamiltonian and Lagrangian models</a><span>Variational dynamics and structure-preserving maps.</span></li>
       <li><a href="docs/equations.md">All 57 built-in equations</a><span>Implemented forms, output fields, coordinates and unit conventions.</span></li>
@@ -1077,6 +1130,8 @@ and can run them against a local runtime started with <code>physai-workbench</co
       <li><strong><code>AutoOptimizer</code></strong> — reads equation order, nonlinearity, and stiffness to emit a frozen <code>RuntimeConfig</code>: learning rate, optimizer choice, collocation-point density, loss weighting, warm-up schedule, network size, and precision.</li>
       <li><strong>Arbitrary geometry via SDFs</strong> — box, ball, cylinder, half-space, ellipsoid, torus, capsule, 2-D polygon primitives; CSG combinators; user-defined SDFs; mesh import (<code>.stl</code>/<code>.obj</code>/<code>.ply</code>/<code>.off</code>); Dirichlet/Neumann/Robin/periodic boundary conditions on arbitrary regions.</li>
       <li><strong>Numerical cross-validation</strong> — <code>Trainer.cross_validate(...)</code> compares the model with an independent Dedalus box solve, embedded-boundary finite differences, or optional native solver adapters for FiPy, FEniCS, FEniCSx, and Meep.</li>
+      <li><strong>Verification of the physics</strong> — <code>physai.verification</code> measures conservation-law drift (fields and trajectories), constraint violations (<code>div B = 0</code>, Gauss's law, gauge conditions, Einstein equations) and symmetry (Lie point symmetries, equivariance, gauge invariance) on a <code>GriddedSolution</code>, with NumPy and SciPy only. See <a href="docs/guide_val.md#check-the-physics-with-physaiverification">Validating a solution</a>.</li>
+      <li><strong>Reference domain toolkits</strong> — <code>physai.domains</code> (NumPy/SciPy only): angular momentum, quantum many-body (ED, Lindblad, circuits, DMRG, VMC), QFT, lattice statistical mechanics, SDEs, band topology, optics, fluids and plasma, N-body, cosmology. See <a href="docs/domains.md">Domain toolkits</a>.</li>
       <li><strong>LaTeX-to-residual AutoSolve</strong> — validate supported equation syntax with <code>build_latex_residual(...)</code>, then pass the differentiable residual to <code>autosolve(residual, geometry, ...)</code>; or register it with <code>register_latex_pde(...)</code> and solve by its PDE name.</li>
       <li><strong>Physics-focused visualization</strong> — loss-history, residual-field, spectrum, and 1-D/2-D plots, plus an N-D toolkit for slicing, projection, isosurfaces, and animation.</li>
       <li><strong>Multi-backend by construction</strong> — <code>AbstractBackend</code> fixes the tensor/autodiff/optimizer surface; <code>TorchBackend</code>, <code>JAXBackend</code>, <code>TensorFlowBackend</code>, and <code>PaddleBackend</code> each implement it, so residuals and losses are written once and run correctly on all four.</li>
@@ -1094,7 +1149,11 @@ pip install "physai[tensorflow]"   # TensorFlow backend
 pip install "physai[paddle]"       # PaddlePaddle backend
 pip install "physai[dashboard]"    # live terminal training dashboard (rich)
 pip install "physai[chat]"         # dashboard + local GGUF chat side panel (llama-cpp-python)
-pip install "physai[all]"          # every backend and feature extra above</code></pre>
+pip install "physai[mesh]"         # trimesh, for geometry_from_file on difficult meshes
+pip install "physai[field-theory]" # Cadabra tensor algebra (Linux x86_64/arm64, Python &gt;= 3.10)
+pip install "physai[workbench-local]"  # `physai-workbench` local runtime for the WorkBench
+pip install "physai[all]"          # all backends plus dashboard, chat, mesh and workbench-local (not field-theory)
+pip install -e ".[dev]"            # from a checkout: everything in [all] plus pytest and pytest-cov</code></pre>
     <p class="section-sub" style="margin-top:1.5rem;">Or, from source:</p>
     <pre><code>git clone https://github.com/MS-AGI/PhysAI.git
 cd PhysAI
@@ -1104,6 +1163,7 @@ pip install -e ".[jax,tensorflow,dashboard]"</code></pre>
       <span class="pill">Python ≥ 3.9</span>
       <span class="pill">Solver dependencies on request via physai.install_solver_dependencies()</span>
       <span class="pill">JAX: pin via the jax extra, not an unpinned pip install</span>
+      <span class="pill">Bare install: a one-time setup notice (silence with PHYSAI_NO_SETUP_NOTICE=1)</span>
     </div>
   </section>
 
@@ -1113,26 +1173,42 @@ pip install -e ".[jax,tensorflow,dashboard]"</code></pre>
     <pre><code>src/physai/
 ├── core/
 │   ├── pde_residual.py      # PDE_REGISTRY: 57 governing-equation residuals
-│   ├── latex_pde.py         # Validated LaTeX equations -> backend residuals
+│   ├── latex_pde.py         # validated LaTeX equations -> backend residuals
+│   ├── tensor_calculus.py   # abstract-index tensor notation (Cadabra) -> residuals
+│   ├── discovery.py         # sparse PDE discovery from gridded field data
+│   ├── inverse.py           # TrainableCoefficient / TrainableField
 │   ├── auto_optimizer.py    # ProblemSpec -> AutoOptimizer -> RuntimeConfig
 │   └── losses.py            # residual / dirichlet / neumann / robin / periodic losses
 ├── backends/                 # AbstractBackend + torch / jax / tensorflow / paddle
 ├── models/
 │   ├── pinn.py               # Fourier-feature PINN, hard-constraint support
 │   ├── fno.py                 # Fourier Neural Operator
-│   └── spectral_element.py, spectralpinn.py   # USENO (Chebyshev spectral element)
-├── solvers/
-│   └── solver.py             # Dedalus, embedded-boundary FD, and optional native solver adapters
+│   ├── spectral_element.py, spectralpinn.py   # USENO (Chebyshev spectral element)
+│   ├── hnn.py, lnn.py, sympnet.py              # Hamiltonian, Lagrangian, symplectic networks
+│   └── deep_ritz.py, deeponet.py, gnn.py       # energy minimisation, operators, graphs
+├── solvers/                  # solver.py (Dedalus, embedded-boundary FD, native adapters), auto_solver.py
+├── numerics/                 # solvers.py (time-steppers, FEM, shock capturing, design), analysis.py (continuation, asymptotics)
+├── units/                    # quantities, constants, unit systems, dimension checks, nondimensionalisation
+├── experiment/               # data readers, preprocessing, signal analysis, fitting, experiment design
+├── uq/                       # Fisher, profile likelihood, bootstrap, MCMC, error propagation
+├── integro/                  # Volterra / Fredholm: classical solvers, quadrature, PINN residuals
+├── verification/             # conservation, constraint and symmetry checks (NumPy/SciPy only)
+├── domains/                  # reference toolkits: quantum, qft, statsmech, condensed, optics, ... (NumPy/SciPy only)
 ├── geometry.py                # SDF primitives, CSG, mesh import, BoundaryConditionSet
 ├── trainer.py                 # Trainer: training loop, callbacks, cross_validate, per-backend step logic
+├── simulator.py                # simulate(): formula plotting, ODEs, roots, special functions
+├── hardware.py                 # device detection, calibration, hardware-aware planning
 ├── visualization.py            # 1-D/2-D plots, loss curves, spectra, animations
 ├── visualization_nd.py          # slicing / projection / isosurfaces / animation for N-D fields
 ├── dashboard/live.py            # optional live terminal dashboard (Callback)
-├── chat_setup.py, solver_setup.py   # consent-gated optional solver setup
+├── chat_setup.py, solver_setup.py, setup_notice.py   # consent-gated optional setup and notices
+├── workbench_local.py           # `physai-workbench`: local runtime for the WorkBench
 └── utils.py                    # sampling (LHS/Sobol), metrics, seeding, dtype helpers
-tests/
-└── test_pde_everything.py     # Tier A/B/C suite — see Testing below
-examples/
+tests/                           # unit suites, test-model/, test-backend/, test-trainer-backend/, test_pde_everything.py
+examples/                        # 15 runnable scripts (see docs/examples.md)
+benchmarks/                      # 10 workload scripts and runners (see docs/benchmarks.md)
+docs/                            # MkDocs sources (site/ is generated by `mkdocs build`)
+.github/workflows/               # scheduled tests, benchmarks, examples, issue triage
 README.md
 pyproject.toml
 requirements.txt</code></pre>
@@ -1270,14 +1346,21 @@ solution = autosolve(
   <!-- Testing -->
   <section class="block" id="testing">
     <h2 class="section-title">Testing</h2>
-    <p class="section-sub">Coverage and logs are checked in at <code>tests/tests_log.txt</code>. The suite runs across every backend whose framework is importable in the current environment — a missing framework is skipped, not a failure.</p>
+    <p class="section-sub">Tests are expected to pass on GitHub after each push and to have been run on a developer machine first. Coverage and logs are checked in at <code>tests/tests_log.txt</code>; its most recent recorded run is 1259 passed and 19 skipped, with 83% line coverage over <code>src/physai</code> (Windows, Python 3.13.3). A missing optional framework or solver is skipped, not a failure.</p>
     <table class="notes-table">
-      <tr><th>Tier</th><th>What it checks</th></tr>
-      <tr><td><strong>Tier A</strong></td><td>Every one of the 57 registered equations trains for a few steps on a simple domain and is checked for finite, non-diverging loss — a mechanical pipeline test, not a convergence claim.</td></tr>
+      <tr><th>Where</th><th>What it checks</th></tr>
+      <tr><td><strong>tests/test_*.py</strong></td><td>One suite per area: the <a href="docs/domains.md">domain toolkits</a> and <a href="docs/guide_val.md#check-the-physics-with-physaiverification">verification checks</a>, the PDE registry and residuals, LaTeX and tensor-notation compilation, geometry, losses, the trainer, inverse fitting, discovery, the simulator, integro-differential solvers, hardware planning, solver adapters, setup and chat consent, the local WorkBench runtime, and deprecated-API scans.</td></tr>
+      <tr><td><strong>tests/test-model/</strong></td><td>One suite per model family: PINN, FNO, DeepONet, USENO, Deep Ritz, GNN, Hamiltonian.</td></tr>
+      <tr><td><strong>tests/test-backend/, test-trainer-backend/</strong></td><td>Backend-specific tests for Torch, JAX, TensorFlow and Paddle, and the training step on each.</td></tr>
+      <tr><td><strong>Tier A</strong> (test_pde_everything.py)</td><td>Every one of the 57 registered equations trains for a few steps on a simple domain and is checked for finite, non-diverging loss — a mechanical pipeline test, not a convergence claim.</td></tr>
       <tr><td><strong>Tier B</strong></td><td>A curated subset with hand-verified closed-form solutions, trained on a harder off-center domain with mixed Dirichlet/Neumann boundary conditions, checked against the analytic solution on held-out interior points.</td></tr>
       <tr><td><strong>Tier C</strong></td><td>Cross-validation against real Dedalus spectral-solver output for a curated subset; skipped automatically when Dedalus is not installed in the active environment.</td></tr>
     </table>
-    <pre style="margin-top:1.5rem;"><code>pytest tests/test_pde_everything.py -v</code></pre>
+    <pre style="margin-top:1.5rem;"><code>pip install -e ".[dev]"                                # pytest and pytest-cov, plus every extra
+pytest                                                  # the whole suite (testpaths = tests)
+pytest tests/test_pde_everything.py -v                  # the Tier A/B/C registry suite
+pytest tests --ignore=tests/test_pde_everything.py      # everything else, the faster set</code></pre>
+    <p class="section-sub" style="margin-top:1.5rem;">On GitHub, the <strong>Scheduled tests</strong> workflow runs the suite in six parallel shards with <code>pytest-xdist</code>. A partial run (everything except <code>test_pde_everything.py</code>) starts on the 18th of every month and on the 1st of even months; a full run starts on the 1st of odd months. Either can be started by hand, with a <code>full</code> option. A run that finds problems writes proposed issues into its summary, and the manual <strong>Add found issues</strong> workflow files the ones you select. The <strong>Benchmarks</strong> and <strong>Examples</strong> workflows are manual as well; see <a href="docs/benchmarks.md">Performance benchmarks</a> and <a href="docs/examples.md">Runnable examples</a>.</p>
   </section>
 
   <!-- Backend Notes -->
@@ -1308,7 +1391,7 @@ solution = autosolve(
       <pre style="margin:0;"><code>@software{singh_physai_2026,
   author    = {Mankrit Singh},
   title     = {PhysAI: A Research Framework for Physics and Mathematics},
-  month     = nov,
+  month     = dec,
   year      = 2026,
   publisher = {Zenodo},
   version   = {5.6.0},
@@ -1356,6 +1439,7 @@ solution = autosolve(
                                                         # or add --open-browser 
                                                         # for opening a tab also
     </code></pre>
+    <p class="section-sub" style="margin-top:1.5rem;">The local runtime listens on <code>127.0.0.1</code> only, refuses remote access, and generates a fresh random token each time it starts. It accepts browser requests only from the origins it prints on startup (<code>--origin</code> adds one). Because it runs whatever code the connected page sends, allow only origins you trust, keep the URL with its token private, and stop the process when you finish.</p>
   </section>
 
   </div><!-- /panel-sciml -->

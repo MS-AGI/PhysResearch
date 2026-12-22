@@ -120,8 +120,10 @@ An inverse problem is only as good as its data.
 * **Compare with a profile.** Fix the coefficient at a few values, train the
   field each time, and plot the final loss against the coefficient. A clear
   minimum is the best evidence of identifiability.
-* **Uncertainty.** PhysAI returns a point estimate, not a confidence
-  interval. Repeated runs give a rough spread.
+* **Uncertainty.** The inverse trainer returns a point estimate. For
+  intervals, use [`physai.uq`](tools.md#uncertainty-quantification)
+  with a model or forward solver for your data (`uq.as_problem(residuals=...)`
+  wraps any solver); repeated training runs give only a rough spread.
 
 ## Variational inverse problems
 

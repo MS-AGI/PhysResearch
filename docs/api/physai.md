@@ -8,3 +8,6 @@
 ::: physai.utils
 ::: physai.visualization
 ::: physai.visualization_nd
+::: physai.units
+::: physai.experiment
+::: physai.uq

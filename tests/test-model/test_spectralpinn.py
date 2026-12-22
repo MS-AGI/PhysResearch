@@ -9,9 +9,12 @@ unlike the other backend-agnostic models).
 """
 import numpy as np
 import pytest
-torch = pytest.importorskip("torch", reason="PyTorch is required for spectral PINN tests")
+try:
+    import torch  # only for the remaining torch-specific lines
+except ImportError:
+    torch = None
 
-from physai.backends.torch_backend import TorchBackend
+from _backends import _each_backend, assert_close, to_np, uniform, torch_only  # noqa: F401
 from physai.models.spectral_element import (
     TensorCPMath,
     DynamicLossBalancer,
@@ -28,7 +31,7 @@ from physai.core.auto_optimizer import (
     SchedulerConfig, PDEMeta,
 )
 
-backend = TorchBackend()
+backend = None  # set per backend by _each_backend
 
 
 # ---------------------------------------------------------------------------
@@ -101,7 +104,7 @@ class TestDynamicLossBalancer:
         ]
         balancer = DynamicLossBalancer(num_losses=3, alpha=0.0)  # alpha=0 -> pure target weights
         balancer.update_weights(losses, [param])
-        assert torch.isfinite(balancer.weights).all()
+        assert np.isfinite(to_np(backend, balancer.weights)).all()
         np.testing.assert_allclose(balancer.weights.sum().item(), 3.0, atol=1e-4)
 
     def test_update_weights_handles_unused_parameter(self):
@@ -114,7 +117,7 @@ class TestDynamicLossBalancer:
         losses = [(used ** 2).sum(), (used ** 3).sum()]
         balancer = DynamicLossBalancer(num_losses=2)
         balancer.update_weights(losses, [used, unused])
-        assert torch.isfinite(balancer.weights).all()
+        assert np.isfinite(to_np(backend, balancer.weights)).all()
 
     def test_update_weights_handles_complex_loss(self):
         param = torch.nn.Parameter(torch.randn(2))
@@ -122,7 +125,7 @@ class TestDynamicLossBalancer:
         real_loss = (param ** 2).sum()
         balancer = DynamicLossBalancer(num_losses=2)
         balancer.update_weights([complex_loss, real_loss], [param])
-        assert torch.isfinite(balancer.weights).all()
+        assert np.isfinite(to_np(backend, balancer.weights)).all()
 
 
 # ---------------------------------------------------------------------------
@@ -278,7 +281,7 @@ class TestUSENOCPModule:
 
     def test_get_cp_factors_shape(self):
         module = _make_module(n_elements=3, dims=2, n_modes=4, rank=2)
-        t = module.backend.tensor(torch.rand(5, 1))
+        t = module.backend.tensor(uniform(5, 1))
         factors = module.get_cp_factors(t)
         assert len(factors) == 3  # n_elements
         assert len(factors[0]) == 2  # dims
@@ -304,7 +307,7 @@ class TestUSENOCPModule:
 
     def test_compute_residuals_and_boundaries_shapes(self):
         module = _make_module(n_elements=3, dims=1, n_modes=4, rank=2)
-        t = module.backend.tensor(torch.rand(2, 1))
+        t = module.backend.tensor(uniform(2, 1))
         residuals, boundaries = module.compute_residuals_and_boundaries(t, nonlinear_fn=None)
         assert len(residuals) == 3
         assert len(boundaries) == 3
@@ -315,11 +318,12 @@ class TestUSENOCPModule:
 
     def test_boundary_keys_present(self):
         module = _make_module(n_elements=2, dims=1, n_modes=4, rank=1)
-        t = module.backend.tensor(torch.rand(1, 1))
+        t = module.backend.tensor(uniform(1, 1))
         _, boundaries = module.compute_residuals_and_boundaries(t, nonlinear_fn=None)
         for b in boundaries:
             assert set(b.keys()) == {"left", "right", "left_deriv", "right_deriv"}
 
+    @torch_only
     def test_module_is_nn_module_with_registered_buffers(self):
         module = _make_module()
         assert isinstance(module, torch.nn.Module)
@@ -331,7 +335,7 @@ class TestUSENOCPModule:
     def test_parameters_come_from_backbone_network_only(self):
         module = _make_module()
         params = list(module.parameters())
-        network_params = list(module.network.parameters())
+        network_params = list(module.backend.parameters(module.network))
         assert len(params) == len(network_params)
 
     def test_evaluate_reconstructs_constant_field_across_elements(self):
@@ -344,8 +348,9 @@ class TestUSENOCPModule:
         ]
         module.get_cp_factors = lambda _t: constant_factors
         result = module.evaluate(times, coords, [(-1.0, 1.0)])
-        torch.testing.assert_close(result, module.backend.ones((3, 1)))
+        assert_close(backend, result, module.backend.ones((3, 1)))
 
+    @torch_only
     def test_model_parameters_keep_torch_module_iterator_contract(self):
         module = _make_module()
         assert isinstance(next(module.parameters()), torch.nn.Parameter)
@@ -360,7 +365,7 @@ class TestUSENOPINNTrainer:
     def test_train_step_returns_expected_keys_and_finite_losses(self):
         module = _make_module(n_elements=2, dims=1, n_modes=4, rank=2)
         trainer = USENOPINNTrainer(module, lr=1e-3)
-        t = module.backend.tensor(torch.rand(3, 1))
+        t = module.backend.tensor(uniform(3, 1))
         metrics = trainer.train_step(t, nonlinear_fn=None)
 
         expected_keys = {
@@ -374,12 +379,13 @@ class TestUSENOPINNTrainer:
     def test_train_step_updates_parameters(self):
         module = _make_module(n_elements=2, dims=1, n_modes=4, rank=2)
         trainer = USENOPINNTrainer(module, lr=1e-2)
-        before = [p.clone() for p in module.parameters()]
-        t = module.backend.tensor(torch.rand(4, 1))
+        before = [np.array(to_np(backend, p)) for p in module.parameters()]
+        t = module.backend.tensor(uniform(4, 1))
         trainer.train_step(t, nonlinear_fn=None)
         after = list(module.parameters())
-        assert any(not torch.allclose(b, a) for b, a in zip(before, after))
+        assert any(not np.allclose(b, to_np(backend, a)) for b, a in zip(before, after))
 
+    @torch_only
     def test_device_selected_from_model_parameters(self):
         module = _make_module()
         trainer = USENOPINNTrainer(module)
@@ -441,6 +447,6 @@ class TestBuildSpectralElementTrainer:
     def test_end_to_end_train_step_runs(self):
         config = _make_config(n_elements=2, n_modes=4, rank=2, spatial_dims=1)
         model, trainer = build_spectral_element_trainer(config, dim_coeffs=[{2: 1.0}], backend=backend)
-        t = backend.tensor(torch.rand(3, 1))
+        t = backend.tensor(uniform(3, 1))
         metrics = trainer.train_step(t, nonlinear_fn=None)
         assert np.isfinite(metrics["loss_total"])

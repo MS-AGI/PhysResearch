@@ -26,12 +26,15 @@ Sections
                                  self-contained subsystem, and re-exported
                                  here so `from physai.utils import *`
                                  keeps working the way it always has.
+10. Training tools            — gradient combination (ConFIG/PCGrad), causal weights,
+                                 operator losses, RAD/RAR-D sampling, LR range test
 """
 from __future__ import annotations
 
 import json
 import logging
 import math
+import random
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -40,6 +43,7 @@ from typing import Any, Callable, Dict, Generator, List, Optional, Sequence, Tup
 
 import numpy as np
 
+from ._rng import RNGLike, resolve_rng as _resolve_rng
 from .geometry import (
     Geometry,
     box, ball, ellipsoid, cylinder, torus, capsule, half_space, polygon,
@@ -77,13 +81,14 @@ def sample_uniform(
     ----------
     bounds : list of (lo, hi) per dimension
     n      : number of points
-    rng    : numpy Generator (created from global seed if None)
+    rng    : numpy Generator or int seed.  ``None`` derives a fresh Generator from
+             NumPy's global stream, so results follow ``set_global_seed``.
 
     Returns
     -------
     np.ndarray of shape (n, d)
     """
-    rng = rng or np.random.default_rng()
+    rng = _resolve_rng(rng)
     d   = len(bounds)
     pts = np.empty((n, d), dtype=np.float32)
     for i, (lo, hi) in enumerate(bounds):
@@ -102,7 +107,7 @@ def sample_lhs(
     Each dimension is divided into ``n`` equal intervals; exactly one
     sample falls in each interval per dimension, chosen uniformly within it.
     """
-    rng = rng or np.random.default_rng()
+    rng = _resolve_rng(rng)
     d   = len(bounds)
     pts = np.empty((n, d), dtype=np.float32)
     for i, (lo, hi) in enumerate(bounds):
@@ -118,6 +123,7 @@ def sample_sobol(
     bounds: List[Tuple[float, float]],
     n: int,
     skip: int = 1,
+    rng: RNGLike = None,
 ) -> np.ndarray:
     """
     Quasi-random Sobol sequence sampling.
@@ -128,18 +134,20 @@ def sample_sobol(
     bounds : list of (lo, hi)
     n      : number of points  (will be rounded up to next power of 2)
     skip   : number of initial Sobol points to skip (reduces correlation artefacts)
+    rng    : Generator or int seed for the scrambling (``None``: follows the global seed)
     """
+    rng = _resolve_rng(rng)
     try:
         from scipy.stats.qmc import Sobol
     except ImportError:
         _logger.warning(
             "scipy.stats.qmc not available; falling back to LHS sampling."
         )
-        return sample_lhs(bounds, n)
+        return sample_lhs(bounds, n, rng=rng)
 
     d       = len(bounds)
     n_pow2  = int(2 ** math.ceil(math.log2(max(n + skip, 2))))
-    sampler = Sobol(d=d, scramble=True)
+    sampler = Sobol(d=d, scramble=True, seed=rng)
     raw     = sampler.random_base2(m=int(math.log2(n_pow2)))[skip : skip + n]
 
     pts = np.empty((len(raw), d), dtype=np.float32)
@@ -158,7 +166,7 @@ def sample_boundary(
     Each point is placed on a randomly selected face; coordinates on
     non-selected dimensions are drawn uniformly from their range.
     """
-    rng = rng or np.random.default_rng()
+    rng = _resolve_rng(rng)
     d   = len(bounds)
     pts: List[np.ndarray] = []
 
@@ -183,15 +191,12 @@ def sample_initial_condition(
     Sample ``n`` points on the initial-time hyperplane t = t0.
     The returned array has shape (n, d+1) with the last column = t0.
     """
-    rng = rng or np.random.default_rng()
+    rng = _resolve_rng(rng)
     fn  = {"lhs": sample_lhs, "uniform": sample_uniform, "sobol": sample_sobol}
     if method not in fn:
         raise ValueError(f"Unknown method '{method}'. Choose from {list(fn)}.")
 
-    if method == "sobol":
-        spatial = fn[method](spatial_bounds, n)
-    else:
-        spatial = fn[method](spatial_bounds, n, rng=rng)
+    spatial = fn[method](spatial_bounds, n, rng=rng)
 
     t_col = np.full((len(spatial), 1), t0, dtype=np.float32)
     return np.concatenate([spatial, t_col], axis=1)
@@ -213,7 +218,7 @@ def sample_adaptive(
 
     Useful for pre-training seeding or pure-numpy workflows.
     """
-    rng  = rng or np.random.default_rng()
+    rng  = _resolve_rng(rng)
     cand = sample_uniform(bounds, n_candidates, rng=rng)
     res  = residual_fn(cand)
     if res.ndim > 1:
@@ -402,44 +407,94 @@ def extract_boundary_points(
 # 5. Reproducibility
 # ============================================================================
 
-def set_global_seed(seed: int, backends: Optional[List[str]] = None) -> None:
-    """
-    Set random seeds for reproducibility across all installed backends.
+_SEED_ALIASES = {
+    "torch": "torch", "pytorch": "torch",
+    "jax": "jax",
+    "tensorflow": "tensorflow", "tf": "tensorflow",
+    "paddle": "paddle", "paddlepaddle": "paddle",
+}
+_DEFAULT_SEED_TARGETS = ("torch", "jax", "tensorflow", "paddle")
 
-    Parameters
-    ----------
-    seed     : integer seed value
-    backends : list of backend names to seed; defaults to all available
-    """
-    np.random.seed(seed)
 
-    available = backends or ["torch", "jax", "tensorflow"]
-
-    if "torch" in available:
-        try:
+def _seed_framework(name: str, seed: int) -> None:
+    """Seed one framework by name; silently skip it when it is not installed."""
+    try:
+        if name == "torch":
             import torch
             torch.manual_seed(seed)
             if torch.cuda.is_available():
                 torch.cuda.manual_seed_all(seed)
-            torch.backends.cudnn.deterministic = True
-            torch.backends.cudnn.benchmark     = False
-        except ImportError:
-            pass
-
-    if "jax" in available:
-        try:
+        elif name == "jax":
             import jax
-            # JAX uses explicit keys; we just ensure determinism flag is set
+            # JAX has no global RNG: randomness comes from explicit PRNG keys
+            # (a JAXBackend resets its own key in ``backend.seed``).  Just pin
+            # the key implementation so keys are portable across runs.
             jax.config.update("jax_default_prng_impl", "threefry2x32")
-        except ImportError:
-            pass
-
-    if "tensorflow" in available:
-        try:
+        elif name == "tensorflow":
             import tensorflow as tf
             tf.random.set_seed(seed)
-        except ImportError:
-            pass
+        elif name == "paddle":
+            import paddle
+            paddle.seed(seed)
+    except ImportError:
+        pass
+
+
+def set_global_seed(
+    seed: int,
+    backends: Union[None, str, Any, Sequence[Union[str, Any]]] = None,
+    *,
+    deterministic: bool = True,
+) -> None:
+    """
+    Seed Python, NumPy and the deep-learning frameworks for reproducibility.
+
+    This is the single seeding entry point used by the library
+    (``physai.set_global_seed`` and ``Trainer(seed=...)``).
+
+    Parameters
+    ----------
+    seed          : integer seed value
+    backends      : what to seed besides Python's ``random`` and NumPy.
+
+                    * ``None`` (default): every installed framework
+                      (torch, jax, tensorflow, paddle).
+                    * a backend name (``"torch"``, ``"jax"``, ``"tensorflow"``
+                      / ``"tf"``, ``"paddle"``), a PhysAI backend instance, or
+                      a list mixing both.  An instance is seeded through its
+                      own ``backend.seed`` so framework-specific state (e.g.
+                      the JAX PRNG key) is reset too.
+                    * ``[]``: seed Python and NumPy only.
+    deterministic : with PyTorch, also force deterministic cuDNN kernels
+                    (``cudnn.deterministic=True``, ``benchmark=False``).
+                    Trades some speed for run-to-run reproducibility on GPU.
+    """
+    seed = int(seed)
+    random.seed(seed)
+    np.random.seed(seed)
+
+    if backends is None:
+        targets: List[Any] = list(_DEFAULT_SEED_TARGETS)
+    elif isinstance(backends, str) or hasattr(backends, "seed"):
+        targets = [backends]
+    else:
+        targets = list(backends)
+
+    for target in targets:
+        if hasattr(target, "seed") and hasattr(target, "name"):
+            target.seed(seed)
+            name = _SEED_ALIASES.get(str(target.name).lower())
+        else:
+            name = _SEED_ALIASES.get(str(target).lower())
+            if name is not None:
+                _seed_framework(name, seed)
+        if name == "torch" and deterministic:
+            try:
+                import torch
+                torch.backends.cudnn.deterministic = True
+                torch.backends.cudnn.benchmark = False
+            except ImportError:
+                pass
 
     _logger.info(f"Global seed set to {seed}.")
 
@@ -542,38 +597,29 @@ def to_float64(arr: np.ndarray) -> np.ndarray:
 
 def detect_devices() -> Dict[str, List[str]]:
     """
-    Detect available compute devices across installed backends.
+    List the compute devices each installed backend can see.
+
+    A thin convenience view over :func:`physai.hardware.detect_hardware`
+    (which also reports memory, precision support and CPU limits -- use it
+    when you need more than names).
 
     Returns
     -------
-    dict with keys "torch", "jax", "tensorflow", each mapping to a
-    list of device strings.
+    dict with keys "torch", "jax", "tensorflow", each mapping to a list of
+    backend-native device ids (``"cpu"`` first, then accelerators such as
+    ``"cuda:0"`` or ``"mps"``).  A framework that is not installed maps to
+    an empty list.
     """
+    import importlib.util
+    from .hardware import detect_hardware
+
     result: Dict[str, List[str]] = {}
-
-    try:
-        import torch
-        devs = ["cpu"]
-        if torch.cuda.is_available():
-            devs += [f"cuda:{i}" for i in range(torch.cuda.device_count())]
-        if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-            devs.append("mps")
-        result["torch"] = devs
-    except ImportError:
-        result["torch"] = []
-
-    try:
-        import jax
-        result["jax"] = [str(d) for d in jax.devices()]
-    except ImportError:
-        result["jax"] = []
-
-    try:
-        import tensorflow as tf
-        result["tensorflow"] = [d.name for d in tf.config.list_physical_devices()]
-    except ImportError:
-        result["tensorflow"] = []
-
+    for name in ("torch", "jax", "tensorflow"):
+        if importlib.util.find_spec(name) is None:
+            result[name] = []
+            continue
+        profile = detect_hardware(name)
+        result[name] = [profile.cpu.id] + [d.id for d in profile.devices]
     return result
 
 
@@ -719,6 +765,268 @@ def pairwise_distance(
 
 
 # ============================================================================
+# 10. Training tools
+#     Backend-agnostic building blocks used by :class:`physai.trainer.Trainer`
+#     (and usable on their own).  NumPy, or written against the
+#     ``AbstractBackend`` primitives (``b.sum``, ``b.sqrt`` ...), so each piece
+#     can be unit-tested without a training loop.
+# ============================================================================
+
+# -- multi-term gradient combination ----------------------------------------
+
+def config_direction(grads: np.ndarray) -> np.ndarray:
+    """ConFIG (Liu et al., 2024): conflict-free update direction.
+
+    ``grads`` is ``[m, n]``: one flattened gradient per loss term.  The
+    returned direction has a positive inner product with every term's
+    gradient, so no term is made worse to first order.  Its length is the
+    summed projection of all gradients onto it.
+    """
+    grads = np.asarray(grads, dtype=np.float64)
+    if grads.ndim != 2:
+        raise ValueError("config_direction: grads must be a [m, n] array.")
+    norms = np.linalg.norm(grads, axis=1)
+    keep = norms > 0.0
+    if not keep.any():
+        return np.zeros(grads.shape[1])
+    g = grads[keep]
+    if g.shape[0] == 1:
+        return g[0].copy()
+    unit = g / norms[keep, None]
+    d = np.linalg.pinv(unit) @ np.ones(unit.shape[0])
+    dn = np.linalg.norm(d)
+    if dn == 0.0 or not np.isfinite(dn):
+        return g.sum(axis=0)
+    d_unit = d / dn
+    return float(g.sum(axis=0) @ d_unit) * d_unit
+
+
+def pcgrad_combine(grads: np.ndarray, rng: RNGLike = None) -> np.ndarray:
+    """PCGrad (Yu et al., 2020): project each gradient off the ones it
+    conflicts with (negative inner product), then sum."""
+    grads = np.asarray(grads, dtype=np.float64)
+    rng = _resolve_rng(rng)
+    m = grads.shape[0]
+    out = grads.copy()
+    for i in range(m):
+        order = [j for j in rng.permutation(m) if j != i]
+        for j in order:
+            gj = grads[j]
+            denom = float(gj @ gj)
+            if denom == 0.0:
+                continue
+            dot = float(out[i] @ gj)
+            if dot < 0.0:
+                out[i] = out[i] - (dot / denom) * gj
+    return out.sum(axis=0)
+
+
+GRADIENT_COMBINATIONS = ("sum", "config", "pcgrad")
+
+
+def combine_gradients(grads: np.ndarray, method: str = "config", rng: RNGLike = None) -> np.ndarray:
+    """Combine per-term flat gradients ``[m, n]`` into one update direction ``[n]``."""
+    grads = np.asarray(grads)
+    if method == "sum":
+        return grads.sum(axis=0)
+    if method == "config":
+        return config_direction(grads)
+    if method == "pcgrad":
+        return pcgrad_combine(grads, rng)
+    raise ValueError(f"combine_gradients: unknown method {method!r} (use 'sum', 'config' or 'pcgrad').")
+
+
+# -- causal training (Wang, Sankaran & Perdikaris 2022, arXiv:2203.07404) ----
+
+def causal_exponential_weights(chunk_losses: Any, tol: float = 1.0) -> np.ndarray:
+    """
+    Raw causal weights ``w_i = exp(-tol * sum_{k<i} L_k)`` for time-ordered
+    chunks with losses ``L_0 .. L_{n-1}`` (the first chunk always gets 1).
+
+    Pure NumPy and constant (no gradient): the one place the causal-training rule
+    is written down.  :func:`physai.core.losses.causal_weighted_loss` (backend tensors,
+    weights normalised to sum to 1) and :func:`causal_point_weights` (per-point
+    weights, left un-normalised) both build on it.
+    """
+    losses = np.asarray(chunk_losses, dtype=np.float64).ravel()
+    prior = np.concatenate([[0.0], np.cumsum(losses)[:-1]])
+    return np.exp(-float(tol) * prior)
+
+
+def causal_point_weights(
+    times: np.ndarray,
+    per_point_loss: np.ndarray,
+    n_chunks: int = 16,
+    eps: float = 1.0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Per-point causal weights.
+
+    Points are sorted by time and split into ``n_chunks`` equal-size
+    chunks with mean losses ``L_i``.  Chunk ``i`` gets weight
+    ``exp(-eps * sum_{k<i} L_k)`` (see :func:`causal_exponential_weights`), so
+    later times only count once earlier times are fitted.  Returns
+    ``(point_weights, chunk_weights)``; the weights are constants (no gradient
+    flows through them).
+    """
+    times = np.asarray(times, dtype=np.float64).ravel()
+    loss = np.asarray(per_point_loss, dtype=np.float64).ravel()
+    if times.shape != loss.shape:
+        raise ValueError("causal_point_weights: times and per_point_loss must have equal length.")
+    n = times.size
+    n_chunks = max(1, min(int(n_chunks), n))
+    order = np.argsort(times, kind="stable")
+    chunks = np.array_split(order, n_chunks)
+    chunk_loss = np.array([loss[c].mean() if c.size else 0.0 for c in chunks])
+    w_chunk = causal_exponential_weights(chunk_loss, eps)
+    w_pt = np.empty(n, dtype=np.float64)
+    for w, c in zip(w_chunk, chunks):
+        w_pt[c] = w
+    return w_pt, w_chunk
+
+
+# -- neural-operator data losses (backend primitives) -----------------------
+
+def _flat_per_sample(b, x):
+    return b.reshape(x, (x.shape[0], -1))
+
+
+def relative_l2_loss(b, pred, target, eps: float = 1e-12):
+    """Mean over the batch of ``||pred - target||_2 / ||target||_2``."""
+    d = _flat_per_sample(b, pred - target)
+    t = _flat_per_sample(b, target)
+    num = b.sqrt(b.sum(b.square(d), axis=1) + eps)
+    den = b.sqrt(b.sum(b.square(t), axis=1) + eps)
+    return b.mean(num / den)
+
+
+def _spatial_axes(ndim: int) -> Sequence[int]:
+    # FNO fields are [B, C, *spatial]; DeepONet outputs are [B, n_points].
+    first = 2 if ndim >= 3 else 1
+    return list(range(first, ndim))
+
+
+def _diff(x, axis: int):
+    ndim = len(x.shape)
+    hi = [slice(None)] * ndim
+    lo = [slice(None)] * ndim
+    hi[axis] = slice(1, None)
+    lo[axis] = slice(None, -1)
+    n = int(x.shape[axis])
+    # grid spacing 1/(n-1) on the unit interval -> resolution-invariant weights
+    return (x[tuple(hi)] - x[tuple(lo)]) * float(max(n - 1, 1))
+
+
+def relative_h1_loss(b, pred, target, eps: float = 1e-12):
+    """Relative Sobolev H1 loss: L2 plus first finite differences along every
+    spatial axis, each term normalised by the target's own norm."""
+    e = pred - target
+    num_sq = b.sum(b.square(_flat_per_sample(b, e)), axis=1)
+    den_sq = b.sum(b.square(_flat_per_sample(b, target)), axis=1)
+    for ax in _spatial_axes(len(e.shape)):
+        if int(e.shape[ax]) < 2:
+            continue
+        num_sq = num_sq + b.sum(b.square(_flat_per_sample(b, _diff(e, ax))), axis=1)
+        den_sq = den_sq + b.sum(b.square(_flat_per_sample(b, _diff(target, ax))), axis=1)
+    return b.mean(b.sqrt(num_sq + eps) / b.sqrt(den_sq + eps))
+
+
+GRID_LOSSES = ("mse", "rel_l2", "rel_h1")
+
+
+def grid_loss(b, name: str, pred, target):
+    """Dispatch for ``Trainer(operator_loss=...)``."""
+    if name == "mse":
+        return b.mean(b.square(pred - target))
+    if name == "rel_l2":
+        return relative_l2_loss(b, pred, target)
+    if name == "rel_h1":
+        return relative_h1_loss(b, pred, target)
+    raise ValueError(f"operator_loss must be one of {GRID_LOSSES}, got {name!r}.")
+
+
+# -- residual-based adaptive sampling: RAD and RAR-D (Wu et al., 2023) ------
+
+ADAPTIVE_STRATEGIES = ("rad", "rar_d")
+
+
+def rad_probabilities(scores: np.ndarray, k: float = 2.0, c: float = 0.0) -> np.ndarray:
+    """Sampling distribution ``p ~ s^k / E[s^k] + c`` over candidate points."""
+    s = np.maximum(np.nan_to_num(np.asarray(scores, dtype=np.float64), nan=0.0, posinf=0.0), 0.0)
+    sk = s ** float(k)
+    mean = sk.mean()
+    p = sk / mean + float(c) if mean > 0 else np.ones_like(sk)
+    p = np.maximum(p, 0.0)
+    total = p.sum()
+    if total <= 0 or not np.isfinite(total):
+        return np.full_like(p, 1.0 / p.size)
+    return p / total
+
+
+def adaptive_collocation(
+    strategy: str,
+    current: np.ndarray,
+    current_scores: np.ndarray,
+    pool: np.ndarray,
+    pool_scores: np.ndarray,
+    *,
+    n_new: int,
+    k: float = 2.0,
+    c: float = 0.0,
+    budget: Optional[int] = None,
+    rng: RNGLike = None,
+) -> np.ndarray:
+    """Return the next collocation set as a NumPy array.
+
+    ``"rad"``   : draw ``len(current)`` points from the pool with
+                  probability ~ residual^k (the whole set is refreshed).
+    ``"rar_d"`` : keep the current points and *add* ``n_new`` pool points
+                  drawn the same way; if ``budget`` is set and exceeded, the
+                  lowest-residual points are dropped to fit it.
+    """
+    rng = _resolve_rng(rng)
+    p = rad_probabilities(pool_scores, k, c)
+    if strategy == "rad":
+        n = min(len(current), len(pool))
+        idx = rng.choice(len(pool), size=n, replace=False, p=p)
+        return pool[idx]
+    if strategy == "rar_d":
+        n_add = min(int(n_new), len(pool))
+        idx = rng.choice(len(pool), size=n_add, replace=False, p=p)
+        pts = np.concatenate([current, pool[idx]], axis=0)
+        if budget is not None and len(pts) > budget:
+            scores = np.concatenate([np.asarray(current_scores), np.asarray(pool_scores)[idx]])
+            keep = np.sort(np.argsort(scores)[::-1][:budget])
+            pts = pts[keep]
+        return pts
+    raise ValueError(f"adaptive_collocation: unknown strategy {strategy!r} (use one of {ADAPTIVE_STRATEGIES}).")
+
+
+# -- learning-rate range test -----------------------------------------------
+
+def suggest_lr(lrs: Sequence[float], losses: Sequence[float], smooth: float = 0.8) -> Optional[float]:
+    """Learning rate at the steepest descent of the smoothed loss curve.
+
+    Returns ``None`` when the sweep has too few finite points to judge.
+    """
+    lrs = np.asarray(lrs, dtype=np.float64)
+    losses = np.asarray(losses, dtype=np.float64)
+    ok = np.isfinite(losses) & np.isfinite(lrs) & (lrs > 0)
+    lrs, losses = lrs[ok], losses[ok]
+    if lrs.size < 4:
+        return None
+    sm = np.empty_like(losses)
+    acc = losses[0]
+    for i, v in enumerate(losses):
+        acc = smooth * acc + (1.0 - smooth) * v
+        sm[i] = acc
+    slope = np.gradient(np.log(np.maximum(sm, 1e-300)), np.log10(lrs))
+    i = int(np.argmin(slope))
+    if slope[i] >= 0:
+        return None
+    return float(lrs[i])
+
+
+# ============================================================================
 # __all__
 # ============================================================================
 
@@ -761,6 +1069,21 @@ __all__ = [
     "count_parameters_numpy",
     "format_number",
     "pairwise_distance",
+    # Training tools
+    "config_direction",
+    "pcgrad_combine",
+    "combine_gradients",
+    "GRADIENT_COMBINATIONS",
+    "causal_exponential_weights",
+    "causal_point_weights",
+    "relative_l2_loss",
+    "relative_h1_loss",
+    "grid_loss",
+    "GRID_LOSSES",
+    "ADAPTIVE_STRATEGIES",
+    "rad_probabilities",
+    "adaptive_collocation",
+    "suggest_lr",
     # Arbitrary geometry (see geometry.py)
     "Geometry",
     "box", "ball", "ellipsoid", "cylinder", "torus", "capsule",

@@ -13,9 +13,12 @@ import tempfile
 
 import numpy as np
 import pytest
-torch = pytest.importorskip("torch", reason="PyTorch is required for PINN tests")
+try:
+    import torch  # only for the remaining torch-specific lines
+except ImportError:
+    torch = None
 
-from physai.backends.torch_backend import TorchBackend
+from _backends import _each_backend, assert_close, to_np, torch_only  # noqa: F401
 from physai.models.pinn import (
     PINN,
     build_pinn,
@@ -24,7 +27,7 @@ from physai.models.pinn import (
     OutputScaler,
 )
 
-backend = TorchBackend()
+backend = None  # set per backend by _each_backend
 
 
 def _points(n: int, cols: int, seed: int = 0) -> torch.Tensor:
@@ -53,7 +56,7 @@ class TestFourierEmbedding:
         emb = FourierEmbedding(backend, n_input=2, n_frequencies=8)
         x = _points(10, 2)
         out = emb(x)
-        assert torch.all(out <= 1.0 + 1e-5) and torch.all(out >= -1.0 - 1e-5)
+        assert np.all(np.abs(to_np(backend, out)) <= 1.0 + 1e-5)
 
     def test_deterministic_B_matrix_across_instances(self):
         """_init_B always seeds with 42, so two embeddings with the same
@@ -61,7 +64,7 @@ class TestFourierEmbedding:
         emb1 = FourierEmbedding(backend, n_input=3, n_frequencies=10)
         emb2 = FourierEmbedding(backend, n_input=3, n_frequencies=10)
         x = _points(4, 3)
-        torch.testing.assert_close(emb1(x), emb2(x))
+        assert_close(backend, emb1(x), emb2(x))
 
     def test_different_n_input_changes_B_shape(self):
         emb = FourierEmbedding(backend, n_input=5, n_frequencies=12)
@@ -82,7 +85,7 @@ class TestFourierEmbedding:
 class TestDirichletConstraint:
     def test_apply_formula(self):
         distance_fn = lambda x: x[..., 0]  # noqa: E731  (zero at x=0)
-        boundary_fn = lambda x: (2.0 * torch.ones_like(x[..., 0]))[..., None]  # noqa: E731
+        boundary_fn = lambda x: (x[..., 0] * 0 + 2.0)[..., None]  # noqa: E731
         constraint = DirichletConstraint(distance_fn, boundary_fn)
 
         x = backend.tensor([[0.0], [1.0], [2.0]])
@@ -94,7 +97,7 @@ class TestDirichletConstraint:
     def test_zero_at_boundary_recovers_boundary_value(self):
         """Where distance_fn(x)=0, the raw network output must be fully
         overridden by the boundary function regardless of its value."""
-        distance_fn = lambda x: torch.zeros_like(x[..., 0])  # noqa: E731
+        distance_fn = lambda x: x[..., 0] * 0  # noqa: E731
         boundary_fn = lambda x: (x[..., 0] ** 2)[..., None]  # noqa: E731
         constraint = DirichletConstraint(distance_fn, boundary_fn)
 
@@ -137,7 +140,7 @@ class TestPINNConstruction:
     def test_model_fn_matches_forward(self):
         pinn = PINN(backend, layer_sizes=(2, 8, 1), activation="tanh")
         x = _points(4, 2)
-        torch.testing.assert_close(pinn.model_fn(x), pinn.forward(x))
+        assert_close(backend, pinn.model_fn(x), pinn.forward(x))
 
     def test_use_fourier_replaces_first_layer_size(self):
         """With use_fourier=True, the embedding's output_dim (not the raw
@@ -148,8 +151,9 @@ class TestPINNConstruction:
         )
         assert pinn.embedding is not None
         assert pinn.embedding.output_dim == 20
-        first_linear = next(m for m in pinn._model.modules() if isinstance(m, torch.nn.Linear))
-        assert first_linear.in_features == 20
+        if backend.name == "torch":
+            first_linear = next(m for m in pinn._model.modules() if isinstance(m, torch.nn.Linear))
+            assert first_linear.in_features == 20
 
         x = _points(5, 2)
         out = pinn.forward(x)
@@ -159,6 +163,7 @@ class TestPINNConstruction:
         pinn = PINN(backend, layer_sizes=(2, 8, 1), activation="tanh")
         assert pinn.embedding is None
 
+    @torch_only
     def test_use_residual_forwarded_to_build_mlp(self):
         pinn = PINN(backend, layer_sizes=(4, 4, 4, 1), activation="relu", use_residual=True)
         from physai.backends.torch_backend import _ResidualLinear
@@ -166,8 +171,8 @@ class TestPINNConstruction:
         assert len(residual_layers) > 0
 
     def test_dirichlet_constraint_applied_in_forward(self):
-        distance_fn = lambda x: torch.zeros_like(x[..., 0])  # noqa: E731  (always on boundary)
-        boundary_fn = lambda x: (5.0 * torch.ones_like(x[..., 0]))[..., None]  # noqa: E731
+        distance_fn = lambda x: x[..., 0] * 0  # noqa: E731  (always on boundary)
+        boundary_fn = lambda x: (x[..., 0] * 0 + 5.0)[..., None]  # noqa: E731
         constraint = DirichletConstraint(distance_fn, boundary_fn)
 
         pinn = PINN(backend, layer_sizes=(2, 8, 1), activation="tanh", constraint=constraint)
@@ -185,6 +190,7 @@ class TestPINNConstruction:
         # scale=0 zeroes out whatever the network produced, leaving only the shift.
         np.testing.assert_allclose(backend.to_numpy(out).ravel(), [7.0] * 6)
 
+    @torch_only
     def test_dtype_override(self):
         pinn = PINN(backend, layer_sizes=(2, 8, 1), activation="tanh", dtype=torch.float64)
         first_linear = next(m for m in pinn._model.modules() if isinstance(m, torch.nn.Linear))
@@ -200,15 +206,16 @@ class TestPINNParameterInterface:
         pinn = PINN(backend, layer_sizes=(2, 8, 1), activation="tanh")
         params = pinn.parameters()
         assert len(params) > 0
-        assert all(isinstance(p, torch.Tensor) for p in params)
+        assert all(to_np(backend, p).size > 0 for p in params)
 
     def test_named_parameters_is_dict_of_tensors(self):
         pinn = PINN(backend, layer_sizes=(2, 8, 1), activation="tanh")
         named = pinn.named_parameters()
         assert isinstance(named, dict)
         assert len(named) > 0
-        assert all(isinstance(v, torch.Tensor) for v in named.values())
+        assert all(to_np(backend, v).size > 0 for v in named.values())
 
+    @torch_only
     def test_zero_grad_clears_gradients(self):
         pinn = PINN(backend, layer_sizes=(2, 8, 1), activation="tanh")
         x = _points(4, 2)
@@ -222,7 +229,7 @@ class TestPINNParameterInterface:
     def test_repr_contains_backend_and_param_count(self):
         pinn = PINN(backend, layer_sizes=(2, 8, 1), activation="tanh")
         r = repr(pinn)
-        assert "torch" in r
+        assert backend.name in r
         assert "n_params" in r
 
 
@@ -250,6 +257,7 @@ class TestPINNSave:
 # ---------------------------------------------------------------------------
 
 class TestBuildPinnFactory:
+    @torch_only
     def test_factory_produces_correct_layer_sizes(self):
         pinn = build_pinn(backend, n_input=3, n_output=2, hidden_sizes=(16, 16))
         linears = [m for m in pinn._model.modules() if isinstance(m, torch.nn.Linear)]
@@ -273,8 +281,8 @@ class TestBuildPinnFactory:
         assert out.shape == (3, 1)
 
     def test_factory_passes_through_constraint_and_scaler(self):
-        distance_fn = lambda x: torch.zeros_like(x[..., 0])  # noqa: E731
-        boundary_fn = lambda x: torch.ones_like(x[..., 0:1])  # noqa: E731
+        distance_fn = lambda x: x[..., 0] * 0  # noqa: E731
+        boundary_fn = lambda x: x[..., 0:1] * 0 + 1  # noqa: E731
         constraint = DirichletConstraint(distance_fn, boundary_fn)
         scaler = OutputScaler(backend, scales=[1.0], shifts=[2.0])
 

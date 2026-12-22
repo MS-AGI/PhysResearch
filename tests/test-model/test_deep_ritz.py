@@ -1,9 +1,12 @@
 """Energy and training checks for the Deep Ritz implementation."""
 import numpy as np
 import pytest
-torch = pytest.importorskip("torch", reason="PyTorch is required for Deep Ritz tests")
+try:
+    import torch  # only for the remaining torch-specific lines
+except ImportError:
+    torch = None
 
-from physai.backends.torch_backend import TorchBackend
+from _backends import _each_backend, assert_close, to_np  # noqa: F401
 from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
 from physai.models import (
     DeepRitz, DeepRitzTrainer, LagrangianFieldResidual, build_deep_ritz,
@@ -12,18 +15,18 @@ from physai.models import (
 from physai.trainer import Trainer
 
 
-backend = TorchBackend()
+backend = None  # set per backend by _each_backend
 
 
 def test_poisson_energy_density_has_the_weak_form_signs():
     model = DeepRitz(backend, (1, 8, 1))
-    model.forward = lambda x: x.square()
-    points = backend.tensor([[0.25], [0.75]], dtype=torch.float32)
+    model.forward = lambda x: x * x
+    points = backend.tensor([[0.25], [0.75]])
     source = lambda x: -2.0 * backend.ones((x.shape[0],), dtype=x.dtype)
 
     density = poisson_energy_density(backend, source)(model.model_fn, points)
 
-    torch.testing.assert_close(density, 4.0 * points[:, 0].square())
+    assert_close(backend, density, 4.0 * points[:, 0] * points[:, 0])
 
 
 def test_deep_ritz_trainer_minimizes_energy_and_records_history(tmp_path):
@@ -80,9 +83,9 @@ def test_tensor_field_shape_and_componentwise_jacobian():
     model = build_deep_ritz(
         backend, spatial_dim=2, hidden_sizes=(8,), field_shape=(2, 2),
     )
-    model.forward = lambda x: torch.stack((
-        x[:, 0], x[:, 1], x[:, 0] * x[:, 1], x[:, 0].square(),
-    ), dim=-1).reshape(-1, 2, 2)
+    model.forward = lambda x: backend.reshape(backend.stack((
+        x[:, 0], x[:, 1], x[:, 0] * x[:, 1], x[:, 0] * x[:, 0],
+    ), axis=-1), (-1, 2, 2))
     points = backend.tensor([[0.25, -0.5], [0.75, 0.2]])
 
     values = model.model_fn(points)
@@ -93,7 +96,7 @@ def test_tensor_field_shape_and_componentwise_jacobian():
     ])
 
     assert values.shape == (2, 2, 2)
-    torch.testing.assert_close(jacobian, expected)
+    assert_close(backend, jacobian, expected)
 
 
 def test_auto_optimizer_sizes_structured_deep_ritz_outputs():
@@ -130,7 +133,7 @@ def test_spinor_field_supports_arbitrary_coordinate_dimension_and_custom_energy(
 
     def spinor_energy(model_fn, coordinates):
         jac = field_jacobian(model, coordinates)
-        return jac.square().sum(dim=(1, 2, 3))
+        return backend.sum(jac * jac, axis=(1, 2, 3))
 
     trainer = DeepRitzTrainer(
         model, spinor_energy, points, domain_volume=2.0, log_every=0,
@@ -155,19 +158,19 @@ def test_field_lagrangian_residual_computes_componentwise_euler_lagrange_equatio
     model = build_field_lnn(backend, coordinate_dim=2, field_shape=(2,), hidden_sizes=(8,))
     # Manufactured fields u=t^2 and v=x^2. For L=1/2 |grad(phi)|^2,
     # the residual is -Delta(phi), giving (-2, -2) in two coordinates.
-    model.forward = lambda coordinates: torch.stack((
-        coordinates[:, 0].square(), coordinates[:, 1].square(),
-    ), dim=-1)
+    model.forward = lambda coordinates: backend.stack((
+        coordinates[:, 0] * coordinates[:, 0], coordinates[:, 1] * coordinates[:, 1],
+    ), axis=-1)
     residual = LagrangianFieldResidual(
         backend,
-        lambda field, gradient, coordinates: 0.5 * gradient.square().sum(dim=(1, 2)),
+        lambda field, gradient, coordinates: 0.5 * backend.sum(gradient * gradient, axis=(1, 2)),
     )
     coordinates = backend.tensor([[0.2, -0.5], [0.7, 0.3]])
 
     values = residual(model.model_fn, coordinates)
 
     assert values.shape == (2, 2)
-    torch.testing.assert_close(values, -2.0 * backend.ones((2, 2)))
+    assert_close(backend, values, -2.0 * backend.ones((2, 2)))
 
 
 def test_field_lnn_trains_with_residual_based_trainer():
@@ -184,7 +187,7 @@ def test_field_lnn_trains_with_residual_based_trainer():
     )
     residual = LagrangianFieldResidual(
         backend,
-        lambda field, gradient, coordinates: 0.5 * field.square().sum(dim=1),
+        lambda field, gradient, coordinates: 0.5 * backend.sum(field * field, axis=1),
     )
     points = backend.tensor(np.random.default_rng(4).uniform(-1, 1, (5, 2)).astype(np.float32))
     trainer = Trainer(backend, config, model, residual, collocation_points=points, log_every=1)

@@ -28,11 +28,13 @@ Design rules
 """
 from __future__ import annotations
 
+import logging
 import math
 import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional, Tuple
@@ -48,6 +50,7 @@ __all__ = [
 ]
 
 _GIB = 1024 ** 3
+_log = logging.getLogger("physai.hardware")
 
 
 # ---------------------------------------------------------------------------
@@ -63,7 +66,9 @@ class DeviceInfo:
     ----------
     id                 : backend-native device string (``"cuda:0"``, ``"gpu"``,
                          ``"/GPU:0"``, ``"mps"``, ``"cpu"`` ...)
-    kind               : ``"cpu" | "cuda" | "rocm" | "mps" | "tpu" | "gpu"``
+    kind               : ``"cpu" | "cuda" | "rocm" | "mps" | "tpu" | "gpu"``, or a
+                         vendor accelerator reported by the framework
+                         (``"xpu"``, ``"npu"``, ... for PaddlePaddle)
     total_memory       : bytes of device memory (system RAM for CPU / MPS)
     free_memory        : bytes currently free (other processes already counted)
     compute_capability : ``(major, minor)`` for NVIDIA GPUs
@@ -114,10 +119,24 @@ class HardwareProfile:
     def all_devices(self) -> Tuple[DeviceInfo, ...]:
         return self.devices + (self.cpu,)
 
-    def best_device(self) -> DeviceInfo:
-        """Accelerator with the most free memory, else the CPU."""
+    def best_device(self, prefer: str = "memory") -> DeviceInfo:
+        """
+        The accelerator to plan for, else the CPU when there is none.
+
+        ``prefer="memory"`` (default) picks the accelerator with the most free
+        memory, which is what memory-fit sizing wants.  ``prefer="speed"``
+        picks the one with the highest *measured* fp32 throughput; it needs a
+        calibrated profile (:func:`calibrate_hardware` with ``all_devices=True``
+        on a multi-GPU machine) and falls back to ``"memory"`` when any
+        accelerator has no measurement.
+        """
+        if prefer not in ("memory", "speed"):
+            raise ValueError("prefer must be 'memory' or 'speed'.")
         if not self.devices:
             return self.cpu
+        if prefer == "speed" and all(d.gflops_fp32 for d in self.devices):
+            return max(self.devices,
+                       key=lambda d: (d.gflops_fp32, d.free_memory or d.total_memory or 0))
         return max(
             self.devices,
             key=lambda d: (d.free_memory or d.total_memory or 0,
@@ -147,6 +166,11 @@ class HardwareProfile:
                         return d
         m = re.search(r"(\d+)\s*$", s)
         idx = int(m.group(1)) if m else 0
+        mk = re.match(r"/?([a-z_]+)", s)
+        if mk and mk.group(1) not in ("gpu", "cuda", "rocm", "cpu"):
+            same = [d for d in self.devices if d.kind == mk.group(1)]
+            if same:                      # e.g. paddle "xpu:1", "npu:0"
+                return same[min(idx, len(same) - 1)]
         gpus = [d for d in self.devices if d.kind in ("cuda", "rocm", "gpu")]
         if gpus:
             return gpus[min(idx, len(gpus) - 1)]
@@ -165,9 +189,9 @@ class HardwareProfile:
         mem = d.free_memory if d.free_memory is not None else d.total_memory
         return None if mem is None else int(mem * fraction)
 
-    def recommended_device(self, backend: Optional[str] = None) -> str:
+    def recommended_device(self, backend: Optional[str] = None, prefer: str = "memory") -> str:
         """Best device as the string the given backend's constructor wants."""
-        return _format_device(backend or self.backend, self.best_device(), self)
+        return _format_device(backend or self.backend, self.best_device(prefer), self)
 
     def summary(self) -> str:
         lines = [f"HardwareProfile[{self.backend}] ({self.source})"]
@@ -246,6 +270,58 @@ def _cgroup_cpus() -> Optional[float]:
     return None
 
 
+def _windows_memory() -> Tuple[Optional[int], Optional[int]]:
+    """(total, available) physical RAM via ``GlobalMemoryStatusEx``; no psutil needed."""
+    try:
+        import ctypes
+
+        class MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("sullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+
+        st = MEMORYSTATUSEX()
+        st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):  # type: ignore[attr-defined]
+            return None, None
+        return int(st.ullTotalPhys), int(st.ullAvailPhys)
+    except Exception:
+        _log.debug("GlobalMemoryStatusEx failed", exc_info=True)
+        return None, None
+
+
+def _parse_vm_stat(text: str) -> Optional[int]:
+    """Reclaimable bytes (free + inactive + speculative pages) from macOS ``vm_stat`` output."""
+    m = re.search(r"page size of (\d+) bytes", text)
+    if not m:
+        return None
+    page = int(m.group(1))
+    pages = 0
+    seen = False
+    for key in ("free", "inactive", "speculative"):
+        mm = re.search(rf"^Pages {key}:\s+(\d+)", text, re.M)
+        if mm:
+            pages += int(mm.group(1))
+            seen = True
+    return pages * page if seen else None
+
+
+def _darwin_available_memory() -> Optional[int]:
+    exe = shutil.which("vm_stat")
+    if not exe:
+        return None
+    try:
+        out = subprocess.run([exe], capture_output=True, text=True, timeout=5, check=True).stdout
+    except Exception:
+        _log.debug("vm_stat failed", exc_info=True)
+        return None
+    return _parse_vm_stat(out)
+
+
 def _system_memory() -> Tuple[Optional[int], Optional[int]]:
     """(total, available) bytes, bounded by any cgroup limit."""
     total = avail = None
@@ -260,11 +336,15 @@ def _system_memory() -> Tuple[Optional[int], Optional[int]]:
                 m = re.search(rf"^{key}:\s+(\d+)\s+kB", txt, re.M)
                 return int(m.group(1)) * 1024 if m else None
             total, avail = grab("MemTotal"), grab("MemAvailable")
+        if total is None and sys.platform == "win32":
+            total, avail = _windows_memory()
         if total is None:
             try:
                 total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
             except (ValueError, OSError, AttributeError):
                 pass
+        if avail is None and sys.platform == "darwin":
+            avail = _darwin_available_memory()
     lim, cur = _cgroup_memory()
     if lim is not None:
         total = lim if total is None else min(total, lim)
@@ -273,12 +353,55 @@ def _system_memory() -> Tuple[Optional[int], Optional[int]]:
     return total, avail
 
 
+def _windows_affinity_count() -> Optional[int]:
+    """Logical CPUs this process may run on (``os.cpu_count`` ignores affinity on Windows)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        try:
+            import psutil
+            return len(psutil.Process().cpu_affinity()) or None
+        except Exception:
+            pass
+        import ctypes
+        k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        proc, sysmask = ctypes.c_size_t(), ctypes.c_size_t()
+        if k32.GetProcessAffinityMask(ctypes.c_void_p(k32.GetCurrentProcess()),
+                                      ctypes.byref(proc), ctypes.byref(sysmask)):
+            return bin(proc.value).count("1") or None
+    except Exception:
+        _log.debug("affinity probe failed", exc_info=True)
+    return None
+
+
+def _parse_physical_cores(cpuinfo: str) -> Optional[int]:
+    """Distinct (physical id, core id) pairs in ``/proc/cpuinfo``; None when not reported (e.g. ARM)."""
+    pairs = set()
+    for block in cpuinfo.split("\n\n"):
+        pid = re.search(r"^physical id\s*:\s*(\d+)", block, re.M)
+        cid = re.search(r"^core id\s*:\s*(\d+)", block, re.M)
+        if pid and cid:
+            pairs.add((pid.group(1), cid.group(1)))
+    return len(pairs) or None
+
+
+def _cpu_supports_bf16() -> bool:
+    """True when ``/proc/cpuinfo`` lists AVX512-BF16 or AMX-BF16 (Linux only; False means unknown/no)."""
+    txt = _read("/proc/cpuinfo")
+    if not txt:
+        return False
+    m = re.search(r"^flags\s*:\s*(.+)$", txt, re.M)
+    flags = set(m.group(1).split()) if m else set()
+    return bool(flags & {"avx512_bf16", "amx_bf16"})
+
+
 def _cpu_counts() -> Tuple[int, Optional[int]]:
     """(effective cores honouring affinity + cgroup quota, physical cores)."""
     try:
         logical = len(os.sched_getaffinity(0))
     except (AttributeError, OSError):
-        logical = os.cpu_count() or 1
+        logical = _windows_affinity_count() or os.cpu_count() or 1
     quota = _cgroup_cpus()
     effective = max(1, min(logical, math.ceil(quota))) if quota else logical
     physical = None
@@ -287,6 +410,8 @@ def _cpu_counts() -> Tuple[int, Optional[int]]:
         physical = psutil.cpu_count(logical=False)
     except Exception:
         pass
+    if physical is None:
+        physical = _parse_physical_cores(_read("/proc/cpuinfo") or "")
     return effective, physical
 
 
@@ -300,65 +425,136 @@ def _cpu_name() -> str:
     return platform.processor() or platform.machine() or "cpu"
 
 
+# P100, V100, A100/A30, H100/H200, B200: full-rate FP64 data-centre parts.
+_FP64_HALF_RATE = frozenset({(6, 0), (7, 0), (8, 0), (9, 0), (10, 0)})
+# Blackwell Ultra (B300, cc 10.3) trades FP64 for low-precision throughput; treat it like a consumer
+# part until measured.  Table values are estimates -- calibrate_hardware() replaces them.
+_FP64_REDUCED = {(10, 3): 1 / 64}
+
+
 def _fp64_ratio_for_capability(cc: Tuple[int, int]) -> float:
     """
     fp64:fp32 throughput by NVIDIA compute capability.  A coarse table:
     data-centre parts run fp64 at 1/2 rate, consumer parts at 1/32-1/64.
     :func:`calibrate_hardware` replaces this with a measurement.
     """
-    if cc in {(6, 0), (7, 0), (8, 0), (9, 0), (10, 0), (10, 3)}:
+    if cc in _FP64_HALF_RATE:
         return 0.5
-    if cc[0] >= 8 and cc != (8, 0):        # Ampere/Ada consumer, Blackwell consumer
+    if cc in _FP64_REDUCED:
+        return _FP64_REDUCED[cc]
+    if cc[0] >= 8:                         # Ampere/Ada consumer, Blackwell consumer
         return 1 / 64
     return 1 / 32                          # Maxwell/Pascal/Turing consumer
 
 
-def _nvidia_smi() -> List[Dict[str, Any]]:
-    """Fallback for frameworks that cannot report total/free memory."""
+_SMI_CACHE: Dict[Tuple[str, Optional[str]], Tuple[float, List[Dict[str, Any]]]] = {}
+_SMI_TTL_S = 2.0      # several callers detect hardware back-to-back; do not spawn nvidia-smi for each
+
+
+def _clear_smi_cache() -> None:
+    _SMI_CACHE.clear()
+
+
+def _smi_run(exe: str, fields: List[str]) -> Optional[List[Dict[str, str]]]:
+    try:
+        out = subprocess.run(
+            [exe, f"--query-gpu={','.join(fields)}", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=5, check=True,
+        ).stdout
+    except Exception as exc:
+        _log.debug("nvidia-smi query %s failed: %s", fields, exc)
+        return None
+    rows = []
+    for line in out.strip().splitlines():
+        parts = [x.strip() for x in line.split(",")]
+        if len(parts) == len(fields):
+            rows.append(dict(zip(fields, parts)))
+    return rows
+
+
+def _nvidia_smi(max_age: float = _SMI_TTL_S) -> List[Dict[str, Any]]:
+    """
+    Fallback for frameworks that cannot report total/free memory.
+
+    Rows are renumbered into the framework's logical order (honouring
+    ``CUDA_VISIBLE_DEVICES`` as an index list or as ``GPU-...`` UUIDs).  Results
+    are cached for ``max_age`` seconds.
+    """
     exe = shutil.which("nvidia-smi")
     if not exe:
         return []
-    try:
-        out = subprocess.run(
-            [exe, "--query-gpu=index,name,memory.total,memory.free,compute_cap",
-             "--format=csv,noheader,nounits"],
-            capture_output=True, text=True, timeout=5, check=True,
-        ).stdout
-    except Exception:
+    vis = os.environ.get("CUDA_VISIBLE_DEVICES")
+    key = (exe, vis)
+    hit = _SMI_CACHE.get(key)
+    if hit is not None and time.monotonic() - hit[0] <= max_age:
+        return [dict(r) for r in hit[1]]
+    rows = _nvidia_smi_uncached(exe, vis)
+    _SMI_CACHE[key] = (time.monotonic(), rows)
+    return [dict(r) for r in rows]
+
+
+def _nvidia_smi_uncached(exe: str, vis: Optional[str]) -> List[Dict[str, Any]]:
+    base = ["index", "name", "memory.total", "memory.free"]
+    # ``compute_cap`` is missing on older drivers and makes the whole query fail, so degrade field by field.
+    raw = None
+    for fields in (base + ["compute_cap", "uuid"], base + ["uuid"], base):
+        raw = _smi_run(exe, fields)
+        if raw is not None:
+            break
+    if not raw:
         return []
-    rows = []
-    for line in out.strip().splitlines():
-        p = [x.strip() for x in line.split(",")]
-        if len(p) < 5:
-            continue
+    rows: List[Dict[str, Any]] = []
+    for r in raw:
         try:
-            cc = tuple(int(x) for x in p[4].split("."))
-            rows.append(dict(index=int(p[0]), name=p[1],
-                             total=int(float(p[2]) * 1024 ** 2),
-                             free=int(float(p[3]) * 1024 ** 2),
-                             cc=cc if len(cc) == 2 else None))
+            cc = None
+            if r.get("compute_cap"):
+                parts = tuple(int(x) for x in r["compute_cap"].split("."))
+                cc = parts if len(parts) == 2 else None
+            rows.append(dict(index=int(r["index"]), name=r["name"],
+                             total=int(float(r["memory.total"]) * 1024 ** 2),
+                             free=int(float(r["memory.free"]) * 1024 ** 2),
+                             cc=cc, uuid=r.get("uuid")))
         except ValueError:
             continue
-    # honour CUDA_VISIBLE_DEVICES when it is a plain index list
-    vis = os.environ.get("CUDA_VISIBLE_DEVICES")
-    if vis is not None and re.fullmatch(r"\d+(,\d+)*", vis.strip()):
-        keep = [int(x) for x in vis.split(",")]
-        by_idx = {r["index"]: r for r in rows}
-        rows = [by_idx[i] for i in keep if i in by_idx]
-    elif vis is not None and vis.strip() in ("", "-1"):
-        rows = []
+    if vis is not None:
+        toks = [t.strip() for t in vis.split(",")]
+        if vis.strip() in ("", "-1"):
+            rows = []
+        elif all(re.fullmatch(r"\d+", t) for t in toks):
+            by_idx = {r["index"]: r for r in rows}
+            rows = [by_idx[int(t)] for t in toks if int(t) in by_idx]
+        elif all(t.upper().startswith("GPU-") for t in toks):
+            if any(r.get("uuid") for r in rows):
+                picked = []
+                for t in toks:   # CUDA accepts any unambiguous UUID prefix
+                    hit = [r for r in rows if r.get("uuid") and r["uuid"].upper().startswith(t.upper())]
+                    if len(hit) == 1:
+                        picked.append(hit[0])
+                rows = picked
+            else:
+                _log.debug("CUDA_VISIBLE_DEVICES uses UUIDs but nvidia-smi reports none; ignoring GPUs")
+                rows = []
+        else:
+            _log.debug("unsupported CUDA_VISIBLE_DEVICES form %r (MIG?); not filtering", vis)
+    # Frameworks number the devices they can see 0..n-1 (logical order), while
+    # nvidia-smi reports physical indices. Renumber so that "device i of the
+    # framework" finds its own row; without this, CUDA_VISIBLE_DEVICES=1 made
+    # the jax / tensorflow / paddle detectors look up the wrong GPU (or none).
+    for logical, row in enumerate(rows):
+        row["physical_index"] = row["index"]
+        row["index"] = logical
     return rows
 
 
 def _cuda_device(i: int, name: str, total: Optional[int], free: Optional[int],
                  cc: Optional[Tuple[int, int]], kind: str = "cuda",
-                 dev_id: Optional[str] = None) -> DeviceInfo:
+                 dev_id: Optional[str] = None, bf16: Optional[bool] = None) -> DeviceInfo:
     return DeviceInfo(
         id=dev_id or f"cuda:{i}", kind=kind, name=name,
         total_memory=total, free_memory=free, compute_capability=cc,
         fp64_ratio=_fp64_ratio_for_capability(cc) if (cc and kind == "cuda") else None,
         supports_tf32=bool(cc and cc[0] >= 8 and kind == "cuda"),
-        supports_bf16=bool(cc and cc[0] >= 8 and kind == "cuda"),
+        supports_bf16=bool(cc and cc[0] >= 8 and kind == "cuda") if bf16 is None else bf16,
     )
 
 
@@ -371,18 +567,54 @@ def _detect_torch(cpu: DeviceInfo) -> List[DeviceInfo]:
     devs: List[DeviceInfo] = []
     if torch.cuda.is_available():
         hip = bool(getattr(torch.version, "hip", None))
+        smi = None
         for i in range(torch.cuda.device_count()):
             p = torch.cuda.get_device_properties(i)
-            try:
-                free, total = torch.cuda.mem_get_info(i)
-            except Exception:
-                free, total = None, int(p.total_memory)
+            free = total = None
+            if not hip:
+                # torch.cuda.mem_get_info creates a CUDA context (hundreds of MB) on that device, so
+                # ask nvidia-smi first.  Torch orders devices fastest-first by default while nvidia-smi
+                # uses PCI order, so only trust a row whose name and size match this device.
+                smi = smi if smi is not None else _nvidia_smi()
+                row = next((r for r in smi if r["index"] == i), None)
+                if (row and row["name"].lower() == str(p.name).lower()
+                        and abs(row["total"] - int(p.total_memory)) <= 0.05 * row["total"]):
+                    free, total = row["free"], int(p.total_memory)
+            if free is None:
+                try:
+                    free, total = torch.cuda.mem_get_info(i)
+                except Exception:
+                    free, total = None, int(p.total_memory)
             cc = (int(p.major), int(p.minor))
+            bf16 = None
+            if hip:
+                try:
+                    bf16 = bool(torch.cuda.is_bf16_supported())
+                except Exception:
+                    bf16 = None
             d = _cuda_device(i, p.name, int(total), None if free is None else int(free),
-                             cc, kind="rocm" if hip else "cuda")
+                             cc, kind="rocm" if hip else "cuda", bf16=bf16)
             if hip:   # ROCm: capability numbers are gfx-arch, not NVIDIA's
                 d = replace(d, compute_capability=None)
             devs.append(d)
+    xpu = getattr(torch, "xpu", None)
+    try:
+        if xpu is not None and xpu.is_available():       # Intel GPUs (torch >= 2.5)
+            for i in range(xpu.device_count()):
+                p = xpu.get_device_properties(i)
+                total = int(getattr(p, "total_memory", 0)) or None
+                free = None
+                try:
+                    f_, t_ = xpu.mem_get_info(i)
+                    free, total = int(f_), int(t_)
+                except Exception:
+                    pass
+                devs.append(DeviceInfo(id=f"xpu:{i}", kind="xpu", name=str(getattr(p, "name", "Intel GPU")),
+                                       total_memory=total, free_memory=free,
+                                       supports_fp64=bool(getattr(p, "has_fp64", True)),
+                                       supports_bf16=True))
+    except Exception:
+        _log.debug("torch.xpu probe failed", exc_info=True)
     mps = getattr(getattr(torch, "backends", None), "mps", None)
     if mps is not None and mps.is_available():
         total = cpu.total_memory
@@ -400,7 +632,7 @@ def _detect_jax(cpu: DeviceInfo) -> List[DeviceInfo]:
     import jax
     devs: List[DeviceInfo] = []
     smi = None
-    for i, d in enumerate(jax.devices()):
+    for d in jax.devices():
         plat = d.platform.lower()
         if plat == "cpu":
             continue
@@ -444,6 +676,11 @@ def _detect_tf(cpu: DeviceInfo) -> List[DeviceInfo]:
     import tensorflow as tf
     devs: List[DeviceInfo] = []
     smi = None
+    rocm = False
+    try:
+        rocm = bool(tf.sysconfig.get_build_info().get("is_rocm_build", False))
+    except Exception:
+        pass
     for i, g in enumerate(tf.config.list_physical_devices("GPU")):
         name, cc = "GPU", None
         try:
@@ -453,6 +690,9 @@ def _detect_tf(cpu: DeviceInfo) -> List[DeviceInfo]:
         except Exception:
             pass
         total = free = None
+        if rocm:   # no nvidia-smi on AMD; capability numbers are not NVIDIA's
+            devs.append(_cuda_device(i, name, None, None, None, kind="rocm", dev_id=f"/GPU:{i}"))
+            continue
         smi = smi if smi is not None else _nvidia_smi()   # TF has no total/free API
         row = next((r for r in smi if r["index"] == i), None)
         if row:
@@ -464,34 +704,78 @@ def _detect_tf(cpu: DeviceInfo) -> List[DeviceInfo]:
                                    free_memory=cpu.free_memory, supports_fp64=False))
         else:
             devs.append(_cuda_device(i, name, total, free, cc, dev_id=f"/GPU:{i}"))
+    try:
+        for i, _ in enumerate(tf.config.list_physical_devices("TPU")):
+            devs.append(DeviceInfo(id=f"/TPU:{i}", kind="tpu", name="TPU",
+                                   supports_fp64=False, supports_bf16=True))
+    except Exception:
+        pass
     return devs
 
 
 def _detect_paddle(cpu: DeviceInfo) -> List[DeviceInfo]:
+    """CUDA and ROCm GPUs, plus Kunlun XPU and other plug-in devices (NPU, ...).
+
+    Every probe is optional: Paddle's device API differs between releases, so
+    anything missing simply leaves that field unknown (``None``).
+    """
     import paddle
+    pdev = paddle.device
     devs: List[DeviceInfo] = []
-    if paddle.device.is_compiled_with_cuda():
+
+    def has(flag: str) -> bool:
+        fn = getattr(pdev, flag, None)
+        try:
+            return bool(fn()) if fn is not None else False
+        except Exception:
+            return False
+
+    rocm = has("is_compiled_with_rocm")
+    if has("is_compiled_with_cuda") or rocm:
+        try:
+            count = int(pdev.cuda.device_count())
+        except Exception:
+            count = 0
         smi = None
-        for i in range(paddle.device.cuda.device_count()):
+        for i in range(count):
             name, total, free, cc = "GPU", None, None, None
             try:
-                p = paddle.device.cuda.get_device_properties(i)
+                p = pdev.cuda.get_device_properties(i)
                 name, total = p.name, int(p.total_memory)
-                cc = (int(p.major), int(p.minor))
+                if not rocm:
+                    cc = (int(p.major), int(p.minor))
             except Exception:
                 pass
-            if total is None or cc is None:
+            mem_info = getattr(pdev.cuda, "mem_get_info", None)   # newer releases
+            if mem_info is not None:
+                try:
+                    f_, t_ = mem_info(i)
+                    free, total = int(f_), (total if total is not None else int(t_))
+                except Exception:
+                    free = None
+            if not rocm and (free is None or total is None or cc is None):
                 smi = smi if smi is not None else _nvidia_smi()
                 row = next((r for r in smi if r["index"] == i), None)
                 if row:
-                    name, total, cc = row["name"], total or row["total"], cc or row["cc"]
-            try:
-                smi = smi if smi is not None else _nvidia_smi()
-                row = next((r for r in smi if r["index"] == i), None)
-                free = row["free"] if row else None
-            except Exception:
-                pass
-            devs.append(_cuda_device(i, name, total, free, cc, dev_id=f"gpu:{i}"))
+                    name = name if name != "GPU" else row["name"]
+                    total = total if total is not None else row["total"]
+                    free = free if free is not None else row["free"]
+                    cc = cc or row["cc"]
+            devs.append(_cuda_device(i, name, total, free, cc,
+                                     kind="rocm" if rocm else "cuda", dev_id=f"gpu:{i}"))
+    if has("is_compiled_with_xpu"):
+        try:
+            n_xpu = int(pdev.xpu.device_count())
+        except Exception:
+            n_xpu = 0
+        for i in range(n_xpu):
+            devs.append(DeviceInfo(id=f"xpu:{i}", kind="xpu", name="Kunlun XPU"))
+    try:
+        for ident in (getattr(pdev, "get_available_custom_device", lambda: [])() or []):
+            ident = str(ident)
+            devs.append(DeviceInfo(id=ident, kind=ident.split(":")[0], name=f"{ident.split(':')[0]} (plug-in)"))
+    except Exception:
+        pass
     return devs
 
 
@@ -535,7 +819,7 @@ def detect_hardware(backend: str = "torch") -> HardwareProfile:
     total, avail = _system_memory()
     cpu = DeviceInfo(
         id="cpu", kind="cpu", name=_cpu_name(), total_memory=total,
-        free_memory=avail, fp64_ratio=0.5, supports_tf32=False, supports_bf16=False,
+        free_memory=avail, fp64_ratio=0.5, supports_tf32=False, supports_bf16=_cpu_supports_bf16(),
     )
     devs: List[DeviceInfo] = []
     det = _DETECTORS.get(str(backend).lower())
@@ -547,6 +831,7 @@ def detect_hardware(backend: str = "torch") -> HardwareProfile:
         except ImportError:
             notes.append(f"backend {backend!r} is not installed; reporting CPU only")
         except Exception as exc:  # a broken driver must not break training setup
+            _log.debug("accelerator probe failed", exc_info=True)
             notes.append(f"accelerator probe failed ({type(exc).__name__}: {exc}); reporting CPU only")
     return HardwareProfile(
         backend=str(backend).lower(), cpu=cpu, devices=tuple(devs),
@@ -608,31 +893,60 @@ def _matmul_gflops(backend: str, dev: DeviceInfo, dtype: str, n: int, budget_s: 
         platform = {"cpu": "cpu", "tpu": "tpu"}.get(dev.kind, "gpu")
         target = jax.devices(platform)[0]
         a = jax.device_put(jnp.ones((n, n), dtype=np_dt), target)
-        f = jax.jit(lambda x, y: x @ y)
+        # Measure true fp32, not TF32/bf16 passes: calibration decides the
+        # fp32-vs-fp64 policy (same rule as the torch branch).
+        f = jax.jit(lambda x, y: jnp.matmul(x, y, precision=jax.lax.Precision.HIGHEST))
         out = {}
         def run():
             out["v"] = f(a, a)
         return flops / _bench(run, lambda: out["v"].block_until_ready(), budget_s) / 1e9
     if b in ("tensorflow", "tf"):
         import tensorflow as tf
-        with tf.device(_format_device(b, dev)):
-            a = tf.random.normal((n, n), dtype=tf.float64 if dtype == "float64" else tf.float32)
-            out = {}
-            def run():
-                out["v"] = tf.matmul(a, a)
-            return flops / _bench(run, lambda: out["v"].numpy(), budget_s) / 1e9
+        prev_tf32 = None
+        try:
+            prev_tf32 = bool(tf.config.experimental.tensor_float_32_execution_enabled())
+            tf.config.experimental.enable_tensor_float_32_execution(False)   # true fp32
+        except Exception:
+            prev_tf32 = None
+        try:
+            with tf.device(_format_device(b, dev)):
+                a = tf.random.normal((n, n), dtype=tf.float64 if dtype == "float64" else tf.float32)
+                out = {}
+                def run():
+                    out["v"] = tf.matmul(a, a)
+                # Reading one element waits for the matmul without copying the
+                # whole result back, which would dominate the timing on a GPU.
+                return flops / _bench(run, lambda: out["v"][0, 0].numpy(), budget_s) / 1e9
+        finally:
+            if prev_tf32 is not None:
+                try:
+                    tf.config.experimental.enable_tensor_float_32_execution(prev_tf32)
+                except Exception:
+                    pass
     if b in ("paddle", "paddlepaddle"):
         import paddle
         prev_dev = paddle.device.get_device()
+        flag = "FLAGS_enable_cublas_tensor_op_math"      # TF32 for cuBLAS matmuls
+        prev_flag = None
+        try:
+            prev_flag = paddle.get_flags([flag])[flag]
+            paddle.set_flags({flag: False})               # true fp32
+        except Exception:
+            prev_flag = None
         paddle.set_device(_format_device(b, dev))
         try:
             a = paddle.randn([n, n], dtype=np_dt)
             out = {}
             def run():
                 out["v"] = paddle.matmul(a, a)
-            return flops / _bench(run, lambda: out["v"].numpy(), budget_s) / 1e9
+            return flops / _bench(run, lambda: out["v"][0, 0].numpy(), budget_s) / 1e9
         finally:
             paddle.set_device(prev_dev)
+            if prev_flag is not None:
+                try:
+                    paddle.set_flags({flag: prev_flag})
+                except Exception:
+                    pass
     return None
 
 
@@ -641,25 +955,30 @@ def calibrate_hardware(
     *,
     backend: Optional[str] = None,
     seconds: float = 0.5,
+    all_devices: bool = False,
 ) -> HardwareProfile:
     """
     Measure fp32 and fp64 matmul throughput on the best device (and the CPU)
     and replace the table-based fp64 ratios with measured ones.
 
-    Costs roughly ``4 * seconds`` of wall time.  Any failure leaves the
-    corresponding device unchanged; the call never raises.
+    Costs roughly ``4 * seconds`` of wall time (two dtypes on each of the best
+    accelerator and the CPU).  With ``all_devices=True`` every accelerator is
+    measured, adding about ``2 * seconds`` per extra device.  Any failure leaves
+    the corresponding device unchanged; the call never raises.
 
     Parameters
     ----------
-    profile : profile to refine (default: ``detect_hardware(backend)``)
-    backend : backend name when ``profile`` is None
-    seconds : time budget per measurement
+    profile     : profile to refine (default: ``detect_hardware(backend)``)
+    backend     : backend name when ``profile`` is None
+    seconds     : time budget per measurement
+    all_devices : measure every accelerator, not just the best one
+                  (needed for ``best_device(prefer="speed")``)
     """
     prof = profile or detect_hardware(backend or "torch")
     notes = list(prof.notes)
 
     def measure(dev: DeviceInfo) -> DeviceInfo:
-        n = 256 if dev.kind == "cpu" else 2048
+        n = 768 if dev.kind == "cpu" else 2048     # smaller CPU matrices are dominated by launch overhead
         try:
             g32 = _matmul_gflops(prof.backend, dev, "float32", n, seconds)
             g64 = None if not dev.supports_fp64 else _matmul_gflops(prof.backend, dev, "float64", n, seconds)
@@ -672,12 +991,33 @@ def calibrate_hardware(
         return replace(dev, gflops_fp32=g32, gflops_fp64=g64,
                        fp64_ratio=ratio, measured=g64 is not None)
 
-    devices = tuple(measure(d) for d in prof.devices)
+    if all_devices or not prof.devices:
+        targets = {d.id for d in prof.devices}
+    else:
+        targets = {prof.best_device().id}
+        notes.append(f"calibrated {sorted(targets)[0]} only; pass all_devices=True to measure the others"
+                     if len(prof.devices) > 1 else "")
+        notes = [n for n in notes if n]
+    devices = tuple(measure(d) if d.id in targets else d for d in prof.devices)
     cpu = measure(prof.cpu)
     return replace(prof, devices=devices, cpu=cpu, source="calibrated", notes=tuple(notes))
 
 
 # -- applying a plan ---------------------------------------------------------
+
+_THREADPOOL_HANDLE: Any = None     # keeps a threadpoolctl limit alive for the process
+
+
+def _limit_blas_threads(n: int) -> bool:
+    """Cap native BLAS/OpenMP thread pools with ``threadpoolctl`` if installed."""
+    global _THREADPOOL_HANDLE
+    try:
+        from threadpoolctl import threadpool_limits
+    except ImportError:
+        return False
+    _THREADPOOL_HANDLE = threadpool_limits(limits=int(n))
+    return True
+
 
 def apply_runtime_settings(backend: Any, training: Any) -> List[str]:
     """
@@ -685,37 +1025,66 @@ def apply_runtime_settings(backend: Any, training: Any) -> List[str]:
     framework.  Fields that are ``None`` ("unmanaged") are left untouched, so
     this is a no-op for configs made without a hardware profile.
 
-    Applied: ``allow_tf32`` (torch, jax) and ``num_threads`` (torch,
-    tensorflow).  Settings the framework refuses (for example TensorFlow
-    thread pools after initialisation) are skipped; the return value lists
-    what was actually applied.
+    ====================  ============================  ==============================
+    backend               ``allow_tf32``                ``num_threads``
+    ====================  ============================  ==============================
+    torch                 matmul + cuDNN TF32 flags     ``torch.set_num_threads``
+    jax                   default matmul precision      not applicable (XLA owns its
+                                                        pool; set XLA flags before import)
+    tensorflow            ``enable_tensor_float_32_     intra-op thread pool
+                          execution``
+    paddle                cuBLAS tensor-op-math flag    ``paddle.set_num_threads`` when
+                                                        present, else ``threadpoolctl``
+    ====================  ============================  ==============================
+
+    Settings the framework refuses (for example TensorFlow thread pools after
+    initialisation) are skipped; the return value lists what was actually
+    applied.
     """
     applied: List[str] = []
     name = str(getattr(backend, "name", "")).lower()
     tf32 = getattr(training, "allow_tf32", None)
     threads = getattr(training, "num_threads", None)
-    try:
-        if name == "torch":
-            if tf32 is not None:
-                backend.configure(enable_tf32=bool(tf32))
-                applied.append(f"tf32={bool(tf32)}")
-            if threads:
+
+    def attempt(label: str, fn: Any) -> None:
+        try:
+            if fn() is not False:
+                applied.append(label)
+        except Exception:
+            _log.debug("could not apply %s", label, exc_info=True)   # e.g. TF thread pools already initialised
+
+    if name == "torch":
+        if tf32 is not None:
+            attempt(f"tf32={bool(tf32)}", lambda: backend.configure(enable_tf32=bool(tf32)))
+        if threads:
+            def _t() -> None:
                 import torch
                 torch.set_num_threads(int(threads))
-                applied.append(f"threads={int(threads)}")
-        elif name == "jax":
-            if tf32 is not None:
-                import jax
-                jax.config.update("jax_default_matmul_precision",
-                                  "tensorfloat32" if tf32 else "highest")
-                applied.append(f"matmul_precision={'tensorfloat32' if tf32 else 'highest'}")
-        elif name == "tensorflow":
-            if threads:
+            attempt(f"threads={int(threads)}", _t)
+    elif name == "jax":
+        if tf32 is not None:
+            attempt(f"matmul_precision={'tensorfloat32' if tf32 else 'highest'}",
+                    lambda: backend.configure(enable_tf32=bool(tf32)))
+    elif name == "tensorflow":
+        if tf32 is not None:
+            attempt(f"tf32={bool(tf32)}", lambda: backend.configure(enable_tf32=bool(tf32)))
+        if threads:
+            def _t() -> None:
                 import tensorflow as tf
                 tf.config.threading.set_intra_op_parallelism_threads(int(threads))
-                applied.append(f"threads={int(threads)}")
-    except Exception:
-        pass   # e.g. TF thread pools already initialised
+            attempt(f"threads={int(threads)}", _t)
+    elif name in ("paddle", "paddlepaddle"):
+        if tf32 is not None:
+            attempt(f"tf32={bool(tf32)}", lambda: backend.configure(enable_tf32=bool(tf32)))
+        if threads:
+            def _t() -> bool:
+                import paddle
+                setter = getattr(paddle, "set_num_threads", None)
+                if setter is not None:
+                    setter(int(threads))
+                    return True
+                return _limit_blas_threads(int(threads))
+            attempt(f"threads={int(threads)}", _t)
     return applied
 
 

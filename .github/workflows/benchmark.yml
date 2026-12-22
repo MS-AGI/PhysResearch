@@ -95,6 +95,66 @@ jobs:
             extra: field-theory
             script: benchmarks/gravitational_waves.py
             arguments: --steps 3500
+          - id: poisson-2d
+            name: Poisson 2-D PINN / Torch / 3500 steps
+            extra: ""
+            script: benchmarks/poisson_2d.py
+            arguments: --steps 3500
+          - id: maxwell-cavity
+            name: Maxwell TM cavity PINN / Torch / 3500 steps
+            extra: ""
+            script: benchmarks/maxwell_cavity.py
+            arguments: --steps 3500
+          - id: maxwell-conducting
+            name: Maxwell conducting 1-D PINN / Torch / 3500 steps
+            extra: ""
+            script: benchmarks/maxwell_conducting.py
+            arguments: --steps 3500
+          - id: maxwell-electrostatic
+            name: Maxwell electrostatic PINN / Torch / 3500 steps
+            extra: ""
+            script: benchmarks/maxwell_electrostatic.py
+            arguments: --steps 3500
+          - id: experiment-peaks
+            name: Experiment peak fitting
+            extra: ""
+            script: benchmarks/experiment_peak_fit.py
+            arguments: --steps 5
+          - id: uq-decay
+            name: Uncertainty of a decay fit
+            extra: ""
+            script: benchmarks/uq_decay_fit.py
+            arguments: --steps 4000
+          - id: units-pipe
+            name: Units and dimensionless numbers
+            extra: ""
+            script: benchmarks/units_pipe_flow.py
+            arguments: --steps 200
+          - id: domains-quantum-orbit
+            name: Quantum spins and Kepler orbit
+            extra: ""
+            script: benchmarks/domains_quantum_orbit.py
+            arguments: --steps 20000
+          - id: experiment-periodogram
+            name: Periodogram of uneven samples
+            extra: ""
+            script: benchmarks/experiment_periodogram.py
+            arguments: --steps 20
+          - id: uq-bootstrap
+            name: Bootstrap line fit
+            extra: ""
+            script: benchmarks/uq_bootstrap_line.py
+            arguments: --steps 2000
+          - id: domains-ising
+            name: 2-D Ising Monte Carlo
+            extra: ""
+            script: benchmarks/domains_ising.py
+            arguments: --steps 5000
+          - id: domains-star-optics
+            name: Polytrope and thin film
+            extra: ""
+            script: benchmarks/domains_star_optics.py
+            arguments: --steps 3
     steps:
       - uses: actions/checkout@v4
         with:
@@ -166,5 +226,5 @@ jobs:
         run: >-
           python .github/summarize_workloads.py
           --title "Benchmark workflow"
-          --expected fno-torch,fno-jax,fno-tensorflow,fno-paddle,useno-jax,deep-ritz-poisson,hamiltonian-oscillator,ide-classical,integro-pinn,deeponet-operator,gnn-diffusion,knn-graph-build,gravitational-waves
+          --expected fno-torch,fno-jax,fno-tensorflow,fno-paddle,useno-jax,deep-ritz-poisson,hamiltonian-oscillator,ide-classical,integro-pinn,deeponet-operator,gnn-diffusion,knn-graph-build,gravitational-waves,poisson-2d,maxwell-cavity,maxwell-conducting,maxwell-electrostatic,experiment-peaks,uq-decay,units-pipe,domains-quantum-orbit,experiment-periodogram,uq-bootstrap,domains-ising,domains-star-optics
           --result-dir run-results

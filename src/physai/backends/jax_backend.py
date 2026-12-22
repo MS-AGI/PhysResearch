@@ -661,6 +661,16 @@ class JAXBackend(AbstractBackend):
             jax.config.update("jax_enable_x64", kwargs["enable_x64"])
         if "dtype" in kwargs:
             self._dtype = kwargs["dtype"]
+        if "enable_tf32" in kwargs:
+            # Default matmul precision: TF32 passes vs full fp32 (the counterpart
+            # of torch.backends.cuda.matmul.allow_tf32).
+            jax.config.update("jax_default_matmul_precision",
+                              "tensorfloat32" if kwargs["enable_tf32"] else "highest")
+        if "device" in kwargs and kwargs["device"] is not None:
+            want = str(kwargs["device"]).lower().split(":")[0]
+            want = "gpu" if want == "cuda" else want
+            jax.config.update("jax_default_device", jax.devices(want)[0])
+            self.device = want
 
     def seed(self, value: int) -> None:
         self._key = jax.random.PRNGKey(value)

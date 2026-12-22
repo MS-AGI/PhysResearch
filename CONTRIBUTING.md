@@ -18,6 +18,8 @@ python -m pip install -e .
 python -m pip install pytest
 ```
 
+To install every backend and feature extra together with `pytest` and `pytest-cov` (a large download), use `python -m pip install -e ".[dev]"`.
+
 Optional framework backends and features are installed through extras. Install only the extra needed for the area you are working on; some backends and native solver integrations have substantial or platform-specific dependencies. See the installation section in [README.md](README.md) and the optional dependency groups in `pyproject.toml`.
 
 ## Tests and validation
@@ -28,15 +30,21 @@ Add or update tests for behavior changes, bug fixes, and new public APIs. Prefer
 python -m pytest tests/test_geometry.py
 ```
 
+Tests live in `tests/`: one `test_*.py` suite per area (including `test_numerics.py`, `test_domains.py` and `test_verification.py` for `physai.numerics`, `physai.domains` and `physai.verification`), per-model suites in `tests/test-model/`, backend suites in `tests/test-backend/` and `tests/test-trainer-backend/`, and the registry-wide Tier A/B/C suite in `tests/test_pde_everything.py`, which is the slowest. `python -m pytest tests --ignore=tests/test_pde_everything.py` runs everything else.
+
 Run the relevant focused test file while iterating, then run the full suite before submitting when the installed dependencies permit it:
 
 ```bash
 python -m pytest
 ```
 
+Pushes are also exercised by the project's GitHub workflows (a scheduled sharded test run, and manual benchmark and example runs; see the README's Testing section and `.github/workflows/`). They do not replace running the relevant tests yourself first.
+
 If a test requires an optional backend or external solver that is unavailable in your environment, say so in the pull request and include the validation you were able to perform. Do not describe unrun tests as passing.
 
 For changes to PDE residuals or numerical methods, include the equation, assumptions, coordinate and field conventions, boundary or initial conditions, and a reference where applicable. Check shapes, dtypes, device behavior, and finite outputs across the relevant backend(s). For user-facing examples, make sure the documented calls match the public API.
+
+Documentation sources are `README.md`, `index.html` (the project landing page, which mirrors the README) and `docs/`. Edit these, not `site/`, which `mkdocs build` regenerates. When you change a count or a public name, update the README, `index.html` and `docs/` together.
 
 ## Pull requests
 

@@ -9,13 +9,39 @@ section shows how they fit together.
 
 | You provide | PhysAI supplies |
 | --- | --- |
-| The equation: a registry name, LaTeX, abstract-index tensor notation (vectors, spinors, curved spaces), or a short Python residual | 57 ready-made residuals, including Maxwell-type fields, Dirac, Einstein, Gross–Pitaevskii, relativistic fluids, Navier–Stokes; LaTeX and abstract-index compilers to differentiable residuals |
+| The equation: a registry name, LaTeX, abstract-index tensor notation (vectors, spinors, curved spaces), or a short Python residual | 58 ready-made residuals, including Maxwell-type fields, Dirac, Einstein, Gross–Pitaevskii, relativistic fluids, Navier–Stokes; LaTeX and abstract-index compilers to differentiable residuals |
 | The region and the boundary and initial data | Box, ball, cylinder, torus, polygon, CSG and imported meshes; Dirichlet, Neumann, Robin and periodic conditions on any part of the boundary |
 | Nothing else, to get a first answer | `autosolve`: a one-call solver that sizes itself and checks its own residual |
 | A short problem description, for a neural solver | `AutoOptimizer`: architecture, learning rate, optimiser, sample counts, loss weights, precision, memory fit |
 | A question about measurements | Inverse fitting of coefficients and fields; sparse discovery of an equation from gridded data |
 | Trajectories of a conservative system | Hamiltonian, Lagrangian and symplectic models with the structure built in |
-| A wish to check the answer | Cross-validation against Dedalus, finite differences, FiPy, FEniCS or Meep; metrics; residual maps; N-D plots and animation |
+| A wish to check the answer | Cross-validation against Dedalus, finite differences, FiPy, FEniCS or Meep; metrics; residual maps; conservation, constraint and symmetry checks (`physai.verification`); N-D plots and animation |
+| Spectra, stiff or shock problems, bifurcations, units, data, error bars | `physai.numerics`, `physai.domains.eigenvalues`, `physai.units`, `physai.experiment`, `physai.uq`: see [Tools](tools.md) |
+| A problem that is not one PDE | Reference toolkits in `physai.domains`: quantum many-body, QFT, lattice Monte Carlo, band topology, optics, fluids and plasma, N-body, cosmology |
+
+## Tools
+
+Neural and classical methods, data analysis and symbolic work are all tools for physics, and none is an add-on to another.
+
+| Tool | What it does | Read |
+| --- | --- | --- |
+| **Define equations** | 58 built-in equations, or your own in Python, LaTeX or tensor notation; action to Euler-Lagrange equations | [Define equations](reference.md) |
+| **Describe domains** | Signed-distance geometry, CSG, imported meshes, mixed boundary conditions | [Describe domains](guide_b_and_g.md) |
+| **Neural solvers** | PINN, Fourier Neural Operator, spectral-element operator, Deep Ritz, with `AutoOptimizer`, on PyTorch, JAX, TensorFlow or Paddle | [Neural solvers](tutorial1.md) |
+| **Classical solvers** | `autosolve`, finite elements, shock-capturing finite volume, stiff steppers; Dedalus and other external adapters | [Classical solvers](tools.md#classical-numerics) |
+| **Structured neural models** | Hamiltonian, Lagrangian and symplectic networks | [Structured neural models](guide_h_and_l.md) |
+| **Operators, graphs, integral equations** | DeepONet, graph neural networks, Volterra and Fredholm solvers | [Operators, graphs, integral equations](guide_i_g_d.md) |
+| **Spectra and stability** | Eigenmodes, band structures, dispersion, scattering, resonances | [Spectra and stability](tools.md#spectra-and-eigenvalues) |
+| **Bifurcations and asymptotics** | Continuation, Floquet multipliers, series expansions, WKB, multiple scales | [Bifurcations and asymptotics](tools.md#continuation-and-asymptotics) |
+| **Design and control** | Adjoint gradients, topology optimisation, optimal control | [Design and control](tools.md#classical-numerics) |
+| **Inverse problems** | Fit unknown coefficients and fields to measurements | [Inverse problems](guide_inv.md) |
+| **Equation discovery** | Sparse inference of an evolution equation from gridded data | [Equation discovery](discovery.md) |
+| **Experimental data** | Instrument readers, preprocessing, signal analysis, fitting, experiment design | [Experimental data](tools.md#experimental-data) |
+| **Uncertainty** | Fisher, profile likelihood, bootstrap, MCMC, error propagation | [Uncertainty](tools.md#uncertainty-quantification) |
+| **Units** | Quantities, constants, dimension checks, nondimensionalisation | [Units](tools.md#units-and-dimensions) |
+| **Verification** | Cross-validation, conservation, constraint and symmetry checks | [Verification](guide_val.md) |
+| **Domain toolkits** | Quantum, QFT, statistical mechanics, optics, fluids, plasma, N-body, cosmology | [Domain toolkits](domains.md) |
+| **Simulate and visualise** | Formula plotting, ODEs, N-D plots, animation, WorkBench | [Simulate and visualise](simulator.md) |
 
 ## 1. The equations are already written
 
@@ -405,6 +431,8 @@ residual = result.to_residual(backend)    # use the discovered law like any othe
 
 See [Data-to-PDE discovery](discovery.md).
 
+For data that depend on time only, `discover_ode` in `physai.core.discovery_ode` does the same for a sparse polynomial ODE system, first or second order in time, and its result has a `simulate` method to roll the discovered model out. It needs only NumPy and SciPy.
+
 ### Conservative dynamics
 
 For trajectory data from a system with a conserved structure, `HNN` learns a
@@ -420,6 +448,16 @@ See [Hamiltonian and Lagrangian models](guide_h_and_l.md).
 PINNs. `build_deeponet` learns operators from input functions to solutions.
 `build_gnn` and `knn_graph` handle meshes and point clouds. See
 [Integral equations](guide_i_g_d.md) and [Graph neural networks](guide_i_g_d.md#graph-neural-networks).
+
+### Reference domain toolkits
+
+`physai.domains` collects NumPy/SciPy-only toolkits for problems that are not a
+single PDE residual: angular-momentum algebra, few- and many-body quantum
+mechanics (exact diagonalisation, Lindblad, circuits, DMRG), quantum field theory
+building blocks, lattice Monte Carlo, SDEs and Fokker-Planck, band topology,
+optics, fluids and plasma, N-body dynamics, and cosmology. Use them as independent
+references for a trained network, or as a source of data. See
+[Domain toolkits](domains.md).
 
 ## 5. Check the answer inside the same workflow
 
@@ -446,8 +484,14 @@ Alongside it: `relative_l2_error`, `relative_linf_error`, `rmse` and
 `compute_metrics` in `physai.utils`; `plot_residual_field` to see where a
 solution is furthest from the law; `plot_spectrum`; and N-dimensional slicing,
 projection, isosurfaces and animation in `physai.visualization_nd`.
-Conservation laws, limits and symmetries are checked by evaluating them on
-the returned field; [Validating a solution](guide_val.md) lists the checks.
+Conservation laws, constraints and symmetries are checked on the returned
+field by `physai.verification`: `check_conservation` (energy, norm or momentum
+drift in time, or along a trajectory with `check_conservation_trajectory`),
+`check_divergence_free`, `check_gauss_law` and the gauge-condition checks,
+`check_einstein_equations`, `check_equivariance` and `find_lie_symmetries`.
+Each returns a PASS/FAIL report with the numbers behind it, built on a
+`GriddedSolution` that accepts plain arrays, a callable or `autosolve` output.
+It needs only NumPy and SciPy. [Validating a solution](guide_val.md#check-the-physics-with-physaiverification) lists the checks.
 
 ## 6. Installation, backends and tools
 
@@ -467,7 +511,8 @@ and can run them against a local runtime started with `physai-workbench`
 
 ## What it does not do
 
-* PhysAI does not convert units. Choose one system or nondimensionalise.
+* Solvers and residuals take plain numbers. `physai.units` can check dimensions,
+  convert units and nondimensionalise, but only where you call it.
 * A neural solution lowers sampled residuals; it does not prove the equation
   holds everywhere. Check it as in section 5.
 * On a plain forward problem a spectral or finite-element code can be faster

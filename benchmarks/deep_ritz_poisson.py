@@ -68,7 +68,7 @@ def run(steps: int, seed: int = 27) -> tuple[float, float, float]:
 
     axis = np.linspace(0.0, 1.0, 81, dtype=np.float32)
     xx, yy = np.meshgrid(axis, axis, indexing="ij")
-    grid = torch.tensor(np.stack((xx.ravel(), yy.ravel()), axis=-1))
+    grid = backend.tensor(np.stack((xx.ravel(), yy.ravel()), axis=-1))
     with torch.no_grad():
         predicted = model.model_fn(grid).cpu().numpy().reshape(xx.shape)
     exact = np.sin(np.pi * xx) * np.sin(np.pi * yy)

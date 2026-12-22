@@ -1,12 +1,18 @@
 from .auto_optimizer import AutoOptimizer as AutoOptimizer, DomainSpec as DomainSpec, ModelConfig as ModelConfig, PDEMeta as PDEMeta, ProblemSpec as ProblemSpec, RuntimeConfig as RuntimeConfig, SchedulerConfig as SchedulerConfig, TrainingConfig as TrainingConfig
-from .losses import LossTerm as LossTerm, WeightedLossComposite as WeightedLossComposite, data_loss as data_loss, dirichlet_loss as dirichlet_loss, gradient_penalty as gradient_penalty, huber_loss as huber_loss, log_cosh_loss as log_cosh_loss, mae_loss as mae_loss, mse_loss as mse_loss, neumann_loss as neumann_loss, periodic_loss as periodic_loss, robin_loss as robin_loss, sobolev_loss as sobolev_loss, spectral_energy_loss as spectral_energy_loss
+from .losses import LossTerm as LossTerm, WeightedLossComposite as WeightedLossComposite, data_loss as data_loss, dirichlet_loss as dirichlet_loss, gradient_penalty as gradient_penalty, huber_loss as huber_loss, log_cosh_loss as log_cosh_loss, mae_loss as mae_loss, mse_loss as mse_loss, neumann_loss as neumann_loss, periodic_loss as periodic_loss, robin_loss as robin_loss, charbonnier_loss as charbonnier_loss, quantile_loss as quantile_loss, interface_loss as interface_loss, divergence_penalty as divergence_penalty, curl_penalty_2d as curl_penalty_2d, curl_penalty_3d as curl_penalty_3d, causal_weighted_loss as causal_weighted_loss, sobolev_loss as sobolev_loss, spectral_energy_loss as spectral_energy_loss
 from .pde_residual import PoissonResidual as PoissonResidual, HeatResidual as HeatResidual, WaveResidual as WaveResidual, BurgersResidual as BurgersResidual, NavierStokesResidual as NavierStokesResidual, AdvectionResidual as AdvectionResidual, HelmholtzResidual as HelmholtzResidual, AllenCahnResidual as AllenCahnResidual, CahnHilliardResidual as CahnHilliardResidual, SchrodingerResidual as SchrodingerResidual, KleinGordonResidual as KleinGordonResidual, ReactionDiffusionResidual as ReactionDiffusionResidual, EikonalResidual as EikonalResidual, DarcyResidual as DarcyResidual, EulerResidual as EulerResidual, BiharmonicResidual as BiharmonicResidual, StokesResidual as StokesResidual, NLSResidual as NLSResidual, KdVResidual as KdVResidual, FokkerPlanckResidual as FokkerPlanckResidual, NonlinearSchrodinger2DResidual as NonlinearSchrodinger2DResidual, SineGordon2DResidual as SineGordon2DResidual, FisherKPPResidual as FisherKPPResidual, KleinGordonNonlinear2DResidual as KleinGordonNonlinear2DResidual, FitzHughNagumoResidual as FitzHughNagumoResidual, CahnHilliard2DResidual as CahnHilliard2DResidual, KuramotoSivashinskyResidual as KuramotoSivashinskyResidual, KadomtsevPetviashviliResidual as KadomtsevPetviashviliResidual, PorousMediumResidual as PorousMediumResidual, BiharmonicSteadyResidual as BiharmonicSteadyResidual, BoussinesqWaveResidual as BoussinesqWaveResidual, EulerTricomiResidual as EulerTricomiResidual, FokkerPlanck2DResidual as FokkerPlanck2DResidual, SwiftHohenbergResidual as SwiftHohenbergResidual, BlackScholes2DResidual as BlackScholes2DResidual, RegularisedLongWaveResidual as RegularisedLongWaveResidual, GiererMeinhardtResidual as GiererMeinhardtResidual, GrayScottResidual as GrayScottResidual, ViscousWaveResidual as ViscousWaveResidual, RadhakrishnanKunduLakshmananResidual as RadhakrishnanKunduLakshmananResidual, ComplexGinzburgLandau2DResidual as ComplexGinzburgLandau2DResidual, DriftDiffusionPoissonResidual as DriftDiffusionPoissonResidual, ShallowWater2DResidual as ShallowWater2DResidual, HestonVolatilityResidual as HestonVolatilityResidual, PhaseFieldCrystalResidual as PhaseFieldCrystalResidual, BrinkmanDarcyFlowResidual as BrinkmanDarcyFlowResidual, PeronaMalikResidual as PeronaMalikResidual, Burgers2DResidual as Burgers2DResidual, BoussinesqConvectionResidual as BoussinesqConvectionResidual, DendriticSolidificationResidual as DendriticSolidificationResidual, RelativisticFluidCoreResidual as RelativisticFluidCoreResidual, EinsteinFieldResidual as EinsteinFieldResidual, PhononResidual as PhononResidual, DiracResidual as DiracResidual, BoseEinsteinCondensateResidual as BoseEinsteinCondensateResidual, FermiGasResidual as FermiGasResidual, QuantumRelativisticFluidResidual as QuantumRelativisticFluidResidual, PDEResidual as PDEResidual, MixedResidual as MixedResidual, PDE_REGISTRY as PDE_REGISTRY, build_residual as build_residual
-
+from .tensor_calculus import CadabraIndex as CadabraIndex, CadabraTensorContext as CadabraTensorContext, CadabraTensorResidual as CadabraTensorResidual, TensorFieldSpec as TensorFieldSpec, TensorIndexSpaceSpec as TensorIndexSpaceSpec, parse_tensor_latex_equations as parse_tensor_latex_equations, build_tensor_latex_residual as build_tensor_latex_residual, cadabra_simplify as cadabra_simplify, cadabra_geometry as cadabra_geometry
 from .pde_residual import register_pde as register_pde, unregister_pde as unregister_pde
 from .latex_pde import FieldComponent as FieldComponent, LatexPDEResidual as LatexPDEResidual, build_latex_residual as build_latex_residual, register_latex_pde as register_latex_pde
-from .tensor_calculus import TensorIndexSpaceSpec as TensorIndexSpaceSpec, TensorFieldSpec as TensorFieldSpec, CadabraIndex as CadabraIndex, CadabraTensorContext as CadabraTensorContext, CadabraTensorResidual as CadabraTensorResidual, parse_tensor_latex_equations as parse_tensor_latex_equations, build_tensor_latex_residual as build_tensor_latex_residual, register_tensor_latex_pde as register_tensor_latex_pde, cadabra_simplify as cadabra_simplify, cadabra_geometry as cadabra_geometry
 from .auto_optimizer import PDE_META_DEFAULTS as PDE_META_DEFAULTS, get_pde_meta as get_pde_meta, register_pde_meta as register_pde_meta, unregister_pde_meta as unregister_pde_meta
 from .inverse import CoefficientSet as CoefficientSet, InverseResidual as InverseResidual, TrainableCoefficient as TrainableCoefficient, TrainableField as TrainableField
+from .discovery import (
+    DiscoveredTerm as DiscoveredTerm, FieldEquation as FieldEquation, DiscoveredPDE as DiscoveredPDE,
+    DiscoveredPDEResidual as DiscoveredPDEResidual, discover_pde as discover_pde,
+    estimate_noise as estimate_noise, smooth_derivative as smooth_derivative,
+)
+from .discover_ode import DiscoveredODE as DiscoveredODE, discover_ode as discover_ode
+from .tensor_calculus import register_tensor_latex_pde as register_tensor_latex_pde, BoundEquation as BoundEquation
 
 __all__ = [
     "PDEMeta",
@@ -118,4 +124,22 @@ __all__ = [
     "spectral_energy_loss",
     "WeightedLossComposite",
     "LossTerm",
+    "discovery",
+    "DiscoveredODE",
+    "discover_ode",
+    "DiscoveredTerm",
+    "FieldEquation",
+    "DiscoveredPDE",
+    "DiscoveredPDEResidual",
+    "discover_pde",
+    "estimate_noise",
+    "smooth_derivative",
+    "BoundEquation",
+    "charbonnier_loss",
+    "quantile_loss",
+    "interface_loss",
+    "divergence_penalty",
+    "curl_penalty_2d",
+    "curl_penalty_3d",
+    "causal_weighted_loss",
     ]

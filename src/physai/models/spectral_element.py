@@ -621,6 +621,13 @@ class USENOCPModule:
         if hasattr(self.network, "bound_params"):
             self.network.bound_params = params
 
+    def _transpose(self, matrix: BackendTensor) -> BackendTensor:
+        """2-D transpose; TensorFlow tensors have no ``.T`` attribute."""
+        if self.backend.name == "tensorflow":
+            import tensorflow as tf
+            return tf.transpose(matrix)
+        return matrix.T
+
     def get_cp_factors(self, t: BackendTensor) -> List[List[BackendTensor]]:
         """
         Decodes network out-stream into structure-safe 1D Factor groups.
@@ -687,8 +694,8 @@ class USENOCPModule:
         analyze = self.cheb_analyze
 
         # coefficients (..., n_modes) @ synth.T (n_modes, pad_size) -> (..., pad_size)
-        spatial_1 = self.backend.matmul(factor_1, synth.T)
-        spatial_2 = self.backend.matmul(factor_2, synth.T)
+        spatial_1 = self.backend.matmul(factor_1, self._transpose(synth))
+        spatial_2 = self.backend.matmul(factor_2, self._transpose(synth))
 
         if nonlinear_fn is not None:
             product_spatial = nonlinear_fn(spatial_1, spatial_2)
@@ -696,7 +703,7 @@ class USENOCPModule:
             product_spatial = spatial_1 * spatial_2
 
         # (..., pad_size) @ analyze.T (pad_size, n_modes) -> (..., n_modes)
-        spectral_product = self.backend.matmul(product_spatial, analyze.T)
+        spectral_product = self.backend.matmul(product_spatial, self._transpose(analyze))
         return spectral_product[..., :n_modes]
 
     def evaluate(self, t, spatial_points, spatial_bounds):
@@ -831,7 +838,7 @@ class USENOCPModule:
                                 f_transformed = f * op_matrix
                             else:
                                 # Full transformation matrix: use batched matrix contraction
-                                f_transformed = self.backend.matmul(f, op_matrix.T)
+                                f_transformed = self.backend.matmul(f, self._transpose(op_matrix))
 
                             residual_factors[d_field].append(f_transformed)
                         else:

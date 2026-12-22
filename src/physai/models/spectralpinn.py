@@ -70,16 +70,30 @@ class USENOPINNTrainer:
             import jax
             import optax
             params = self._jax_params
-            def loss_with_aux(p):
-                self.model.set_jax_params(p)
-                losses = self._losses(t, nonlinear_fn)
-                return losses[0], losses[1:]
-            (total, breakdown), grads = jax.value_and_grad(loss_with_aux, has_aux=True)(params)
-            losses = (total, *breakdown)
-            # Same global-norm clipping as the Torch path below.
-            grads, _ = optax.clip_by_global_norm(0.5).update(grads, optax.EmptyState())
-            updates, self._jax_opt_state = self.optimizer.update(grads, self._jax_opt_state, params)
-            self._jax_params = optax.apply_updates(params, updates)
+
+            # ``opt_state`` is an argument, so learning-rate changes still apply when compiled.
+            def step(params, opt_state, t):
+                def loss_with_aux(p):
+                    self.model.set_jax_params(p)
+                    losses = self._losses(t, nonlinear_fn)
+                    return losses[0], losses[1:]
+                (total, breakdown), grads = jax.value_and_grad(loss_with_aux, has_aux=True)(params)
+                # Same global-norm clipping as the Torch path below.
+                grads, _ = optax.clip_by_global_norm(0.5).update(grads, optax.EmptyState())
+                updates, opt_state = self.optimizer.update(grads, opt_state, params)
+                return optax.apply_updates(params, updates), opt_state, (total, *breakdown)
+
+            # Compile once per (nonlinear_fn, optimizer); eager JAX retraces on every step.
+            key = (nonlinear_fn, self.optimizer)
+            if getattr(self, "_jax_step_key", None) != key:
+                self._jax_step_key, self._jax_step = key, jax.jit(step)
+            try:
+                result = self._jax_step(params, self._jax_opt_state, t)
+            except Exception:  # a nonlinear_fn that cannot be traced runs eagerly
+                self.model.set_jax_params(params)  # drop any tracers left by the failed trace
+                self._jax_step = step
+                result = step(params, self._jax_opt_state, t)
+            self._jax_params, self._jax_opt_state, losses = result
             self.model.set_jax_params(self._jax_params)
             return self._metrics(losses)
 

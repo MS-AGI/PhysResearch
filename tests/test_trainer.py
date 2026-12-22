@@ -7,10 +7,15 @@ backend-agnostic gradient-clip helpers, and the Trainer class itself
 resampling, the L-BFGS fine-tune phase, and the arbitrary-geometry
 boundary-condition path).
 
-Torch-only, matching the convention already used by test_pde_residual.py
-and test_geometry.py in this suite -- Trainer hardcodes `import torch` at
-module scope regardless of which backend is used for anything else, so a
-torch install is required to import physai.trainer at all.
+Multi-backend: every test that only touches the backend-agnostic Trainer
+surface takes the parametrized ``backend`` fixture and runs once per installed
+framework (torch, jax, tensorflow, paddle); a framework that is not installed
+is skipped, not failed. Tests that rely on torch-only machinery
+(``torch.nn.Parameter`` gradient clipping, ``torch.compile``, in-place torch
+parameter mutation, the USENO spectral-element module) take ``torch_backend``
+instead and skip when torch is absent. The framework-specific dispatch branches
+(``_step_jax``, ``_lbfgs_phase_tf`` ...) have their own files in
+tests/test-trainer-backend/.
 
 Design notes
 ------------
@@ -36,11 +41,9 @@ import importlib.util
 import warnings
 
 import numpy as np
-from physai.backends import get_backend
 import pytest
-torch = pytest.importorskip("torch", reason="PyTorch is required for trainer tests")
 
-from physai.backends.torch_backend import TorchBackend
+from physai.backends import get_backend
 from physai.core.auto_optimizer import (
     AutoOptimizer, DomainSpec, ProblemSpec, RuntimeConfig, ModelConfig,
     TrainingConfig, SchedulerConfig, PDEMeta,
@@ -48,7 +51,6 @@ from physai.core.auto_optimizer import (
 from physai.core.pde_residual import build_residual
 from physai.geometry import BoundaryConditionSet, box, ball, face_region
 from physai.models.pinn import PINN
-from physai.models.spectral_element import USENOCPModule
 from physai.trainer import (
     Callback,
     CheckpointCallback,
@@ -60,14 +62,40 @@ from physai.trainer import (
     _clip_gradients,
 )
 
-@pytest.fixture(
-    params=("torch", "jax", "tensorflow", "paddle"),
-    ids=("torch", "jax", "tensorflow", "paddle"),
-)
+_BACKENDS = ("torch", "jax", "tensorflow", "paddle")
+
+
+@pytest.fixture(params=_BACKENDS, ids=_BACKENDS)
 def backend(request):
+    """Every PhysAI backend whose framework is installed (others are skipped)."""
     if importlib.util.find_spec(request.param) is None:
         pytest.skip(f"{request.param} framework is not installed")
     return get_backend(request.param)
+
+
+@pytest.fixture
+def torch_backend():
+    """The torch backend, for tests that use torch-only machinery."""
+    pytest.importorskip("torch", reason="PyTorch is required for this test")
+    return get_backend("torch")
+
+
+def _np(backend, tensor):
+    """Detached, copied numpy view of a backend tensor (safe against in-place edits)."""
+    return np.array(backend.to_numpy(tensor), copy=True)
+
+
+def _init_if_jax(backend, trainer, points):
+    """JAX/Flax models have no parameters until ``init_jax`` runs (``train()`` does it
+    automatically on first use). Tests that touch the model, composite, checkpoint or
+    predict *before* training need it explicitly; this is a no-op on other backends."""
+    if backend.name == "jax":
+        trainer.init_jax(points[:1])
+    return trainer
+
+
+def _param_arrays(backend, trainer):
+    return {k: _np(backend, v) for k, v in dict(trainer.model.named_parameters()).items()}
 
 
 # ---------------------------------------------------------------------------
@@ -75,6 +103,7 @@ def backend(request):
 # ---------------------------------------------------------------------------
 
 def _build_poisson_trainer(
+    backend,
     *,
     max_epochs: int = 30,
     use_lbfgs_phase: bool = False,
@@ -96,7 +125,7 @@ def _build_poisson_trainer(
         pde_name        = "poisson",
         domain          = domain,
         model_arch      = "pinn",
-        backend_name    = "torch",
+        backend_name    = backend.name,
         n_collocation   = n_collocation,
         n_bc_points     = n_bc_points,
         max_epochs      = max_epochs,
@@ -146,7 +175,7 @@ def _build_poisson_trainer(
         val_points          = val_points,
         val_values          = val_values,
     )
-    return trainer
+    return _init_if_jax(backend, trainer, collocation_points)
 
 
 # ---------------------------------------------------------------------------
@@ -231,8 +260,8 @@ class TestCallbacks:
         cb.on_epoch_end(trainer, 3, 0.5, {})   # 1 no-improve again
         assert trainer._stop_flag is False
 
-    def test_checkpoint_callback_writes_file_on_schedule(self, tmp_path):
-        trainer = _build_poisson_trainer(max_epochs=1)
+    def test_checkpoint_callback_writes_file_on_schedule(self, backend, tmp_path):
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         cb = CheckpointCallback(str(tmp_path), every=5)
 
         cb.on_epoch_end(trainer, step=0, loss=1.0, breakdown={})
@@ -244,8 +273,8 @@ class TestCallbacks:
         cb.on_epoch_end(trainer, step=5, loss=1.0, breakdown={})
         assert (tmp_path / "ckpt_step0000005.npz").exists()
 
-    def test_print_callback_runs_without_error(self, capsys):
-        trainer = _build_poisson_trainer(max_epochs=1)
+    def test_print_callback_runs_without_error(self, backend, capsys):
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         cb = PrintCallback(every=1)
         cb.on_train_begin(trainer)
         cb.on_epoch_end(trainer, 0, 1.23, {"pde": 1.0, "bc": 0.23})
@@ -262,20 +291,24 @@ class TestCallbacks:
 # ---------------------------------------------------------------------------
 
 class TestGradClipHelpers:
-    def test_clip_gradients_reduces_large_norm(self):
+    def test_clip_gradients_reduces_large_norm(self, torch_backend):
+        import torch
+        backend = torch_backend
         p = torch.nn.Parameter(backend.zeros((4,)))
         p.grad = backend.tensor([10.0, 10.0, 10.0, 10.0])
         _clip_gradients(backend, [p], max_norm=1.0)
         assert torch.linalg.norm(p.grad).item() == pytest.approx(1.0, rel=1e-4)
 
-    def test_clip_gradients_leaves_small_norm_untouched(self):
+    def test_clip_gradients_leaves_small_norm_untouched(self, torch_backend):
+        import torch
+        backend = torch_backend
         p = torch.nn.Parameter(backend.zeros((4,)))
         p.grad = backend.tensor([0.01, 0.01, 0.0, 0.0])
         original = p.grad.clone()
         _clip_gradients(backend, [p], max_norm=1.0)
         torch.testing.assert_close(p.grad, original)
 
-    def test_clip_grad_dict_reduces_global_norm(self):
+    def test_clip_grad_dict_reduces_global_norm(self, backend):
         grads = {
             "a": backend.tensor(np.array([3.0, 4.0], dtype=np.float32)),  # norm 5
             "b": backend.tensor(np.array([0.0], dtype=np.float32)),
@@ -285,7 +318,7 @@ class TestGradClipHelpers:
                        for g in clipped.values())
         assert np.sqrt(total_sq) == pytest.approx(1.0, rel=1e-3)
 
-    def test_clip_grad_dict_list_variant(self):
+    def test_clip_grad_dict_list_variant(self, backend):
         grads = [backend.tensor(np.array([3.0, 4.0], dtype=np.float32))]
         clipped = _clip_grad_dict(backend, grads, max_norm=1.0)
         norm = float(backend.to_numpy(backend.sqrt(backend.sum(backend.square(clipped[0])))))
@@ -297,9 +330,9 @@ class TestGradClipHelpers:
 # ---------------------------------------------------------------------------
 
 class TestTrainerConstruction:
-    def test_rejects_both_bc_points_and_boundary_conditions(self):
+    def test_rejects_both_bc_points_and_boundary_conditions(self, backend):
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
-        spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
+        spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name=backend.name,
                             n_collocation=16, n_bc_points=8, max_epochs=1)
         config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes,
@@ -320,9 +353,9 @@ class TestTrainerConstruction:
                 boundary_conditions=bcs,
             )
 
-    def test_default_callback_is_print_callback(self):
+    def test_default_callback_is_print_callback(self, backend):
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
-        spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
+        spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name=backend.name,
                             n_collocation=8, n_bc_points=4, max_epochs=1)
         config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes,
@@ -333,8 +366,8 @@ class TestTrainerConstruction:
         assert len(t.callbacks) == 1
         assert isinstance(t.callbacks[0], PrintCallback)
 
-    def test_pde_and_bc_terms_registered_in_composite(self):
-        trainer = _build_poisson_trainer(max_epochs=1)
+    def test_pde_and_bc_terms_registered_in_composite(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         total, breakdown = trainer._composite()
         assert "pde" in breakdown
         assert "bc" in breakdown
@@ -346,26 +379,40 @@ class TestTrainerConstruction:
 # ---------------------------------------------------------------------------
 
 class TestTrainerTrainingLoop:
-    def test_loss_is_finite_and_history_populated(self):
-        trainer = _build_poisson_trainer(max_epochs=20)
+    @pytest.mark.timeout(600)  # eager jax/tf training is slow; avoid false timeout kills
+    def test_loss_is_finite_and_history_populated(self, backend):
+        n_epochs = 8  # enough to exercise history bookkeeping; kept small for slow backends
+        trainer = _build_poisson_trainer(backend, max_epochs=n_epochs)
         history = trainer.train()
 
-        assert len(history.steps) == 20
+        assert len(history.steps) == n_epochs
         assert all(np.isfinite(v) for v in history.total_loss)
-        assert len(history.terms["pde"]) == 20
-        assert len(history.terms["bc"]) == 20
+        assert len(history.terms["pde"]) == n_epochs
+        assert len(history.terms["bc"]) == n_epochs
 
-    def test_homogeneous_poisson_loss_decreases(self):
+    @pytest.mark.timeout(600)  # eager jax/tf training is slow; avoid false timeout kills
+    def test_homogeneous_poisson_loss_decreases(self, backend):
         # u = 0 exactly satisfies both -Delta u=0 and u|boundary=0, so
         # even this cheap a run should show a clear downward trend.
-        trainer = _build_poisson_trainer(max_epochs=150)
+        # The default scheduler has a 200-step linear warmup, so a short run
+        # would still be crawling at ~1e-5 LR. Disable warmup so 40 epochs at
+        # full LR give a clear trend instead of needing 150 epochs of ramp-up.
+        trainer = _build_poisson_trainer(backend, max_epochs=40)
+        trainer.config = dataclasses.replace(
+            trainer.config,
+            training=dataclasses.replace(
+                trainer.config.training,
+                scheduler=dataclasses.replace(
+                    trainer.config.training.scheduler, warmup_steps=0),
+            ),
+        )
         history = trainer.train()
         early = np.mean(history.total_loss[:10])
         late = np.mean(history.total_loss[-10:])
         assert late < early
 
-    def test_train_respects_target_loss_early_stop(self):
-        trainer = _build_poisson_trainer(max_epochs=10_000)
+    def test_train_respects_target_loss_early_stop(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=10_000)
         trainer.config = dataclasses.replace(
             trainer.config,
             problem=dataclasses.replace(trainer.config.problem, target_loss=float("inf")),
@@ -373,24 +420,26 @@ class TestTrainerTrainingLoop:
         history = trainer.train()
         assert len(history.steps) == 1  # stops after the very first step
 
-    def test_early_stopping_callback_halts_training(self):
+    def test_early_stopping_callback_halts_training(self, backend):
         cb = EarlyStoppingCallback(patience=2, min_delta=1e10)  # any move "fails to improve"
-        trainer = _build_poisson_trainer(max_epochs=10_000, callbacks=[cb])
+        trainer = _build_poisson_trainer(backend, max_epochs=10_000, callbacks=[cb])
         history = trainer.train()
         assert len(history.steps) < 10
 
 
 class TestTrainerPredictAndCheckpoint:
-    def test_predict_shape_and_no_grad_tracking(self):
-        trainer = _build_poisson_trainer(max_epochs=1)
+    def test_predict_shape_and_no_grad_tracking(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         pts = backend.tensor(np.random.uniform(0, 1, size=(5, 2)).astype(np.float32))
         out = trainer.predict(pts)
         assert tuple(out.shape) == (5, 1)
-        assert out.requires_grad is False
+        assert np.isfinite(_np(backend, out)).all()
+        if backend.name == "torch":  # only torch tensors carry requires_grad
+            assert out.requires_grad is False
 
     @pytest.mark.parametrize("filename", ["trained_model", "trained_model.npz"])
-    def test_train_saves_final_checkpoint_when_path_is_requested(self, tmp_path, filename):
-        trainer = _build_poisson_trainer(max_epochs=1)
+    def test_train_saves_final_checkpoint_when_path_is_requested(self, backend, tmp_path, filename):
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         checkpoint_dir = tmp_path / "checkpoints"
 
         trainer.train(save_path=checkpoint_dir / filename)
@@ -401,28 +450,33 @@ class TestTrainerPredictAndCheckpoint:
             assert "_step" in saved
             assert any(key.startswith("param::") for key in saved.files)
 
-    def test_checkpoint_round_trip_restores_parameters(self, tmp_path):
-        trainer = _build_poisson_trainer(max_epochs=5)
+    def test_checkpoint_round_trip_restores_parameters(self, backend, tmp_path):
+        trainer = _build_poisson_trainer(backend, max_epochs=5)
         trainer.train()
 
-        before = {k: v.clone() for k, v in trainer.model.named_parameters().items()}
+        before = _param_arrays(backend, trainer)
         ckpt_path = str(tmp_path / "ckpt")
         trainer.save_checkpoint(ckpt_path)
 
-        with torch.no_grad():
-            for p in trainer.model.parameters():
-                p.add_(1.0)
-        after_perturb = {k: v.clone() for k, v in trainer.model.named_parameters().items()}
-        for k in before:
-            assert not torch.allclose(before[k], after_perturb[k])
+        if backend.name == "torch":
+            # Parameters are mutable in place only on torch; perturb them so the
+            # load below has to genuinely restore something.
+            import torch
+            with torch.no_grad():
+                for p in trainer.model.parameters():
+                    p.add_(1.0)
+            perturbed = _param_arrays(backend, trainer)
+            for k in before:
+                assert not np.allclose(before[k], perturbed[k])
 
         trainer.load_checkpoint(ckpt_path)
-        restored = trainer.model.named_parameters()
+        restored = _param_arrays(backend, trainer)
+        assert restored.keys() == before.keys()
         for k in before:
-            torch.testing.assert_close(before[k], restored[k])
+            np.testing.assert_allclose(restored[k], before[k], rtol=1e-6, atol=1e-7)
 
-    def test_checkpoint_restores_step_counter(self, tmp_path):
-        trainer = _build_poisson_trainer(max_epochs=7)
+    def test_checkpoint_restores_step_counter(self, backend, tmp_path):
+        trainer = _build_poisson_trainer(backend, max_epochs=7)
         trainer.train()
         assert trainer._step == 7
 
@@ -434,8 +488,8 @@ class TestTrainerPredictAndCheckpoint:
 
 
 class TestTrainerRAR:
-    def test_rar_resample_changes_collocation_points(self):
-        trainer = _build_poisson_trainer(max_epochs=1, n_collocation=32)
+    def test_rar_resample_changes_collocation_points(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=1, n_collocation=32)
         # Poisson's default rar_enabled is False (linear, low kappa) --
         # force it on with a tiny interval so a short run actually
         # exercises `_maybe_rar` -> `AutoOptimizer.rar_resample`.
@@ -448,22 +502,23 @@ class TestTrainerRAR:
                 rar_fraction=0.5,
             ),
         )
-        original = trainer._coll.clone()
+        original = _np(backend, trainer._coll)
         trainer.train(extra_epochs=4)  # 1 (config) + 4 extra = 5 steps
-        assert trainer._coll.shape[0] == original.shape[0]
-        assert not torch.allclose(trainer._coll, original)
+        resampled = _np(backend, trainer._coll)
+        assert resampled.shape[0] == original.shape[0]
+        assert not np.allclose(resampled, original)
 
-    def test_maybe_rar_noop_when_disabled(self):
-        trainer = _build_poisson_trainer(max_epochs=1, n_collocation=32)
+    def test_maybe_rar_noop_when_disabled(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=1, n_collocation=32)
         assert trainer.config.training.rar_enabled is False
-        original = trainer._coll.clone()
+        original = _np(backend, trainer._coll)
         trainer._maybe_rar(step=0)
-        torch.testing.assert_close(trainer._coll, original)
+        np.testing.assert_array_equal(_np(backend, trainer._coll), original)
 
 
 class TestTrainerLBFGSPhase:
-    def test_lbfgs_phase_runs_and_stays_finite(self):
-        trainer = _build_poisson_trainer(max_epochs=5, use_lbfgs_phase=True)
+    def test_lbfgs_phase_runs_and_stays_finite(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=5, use_lbfgs_phase=True)
         # Shrink lbfgs_max_iter so the closure-based strong-Wolfe search
         # stays fast rather than running the full default 500 iters.
         trainer.config = dataclasses.replace(
@@ -476,7 +531,7 @@ class TestTrainerLBFGSPhase:
         # Strong-Wolfe line search only accepts non-increasing steps.
         assert float(backend.to_numpy(total_after)) <= history.total_loss[-1] + 1e-4
 
-    def test_lbfgs_begin_callback_fires(self):
+    def test_lbfgs_begin_callback_fires(self, backend):
         events = []
 
         class _RecordingCallback(Callback):
@@ -484,13 +539,22 @@ class TestTrainerLBFGSPhase:
                 events.append("lbfgs_begin")
 
         trainer = _build_poisson_trainer(
+            backend,
             max_epochs=2, use_lbfgs_phase=True, callbacks=[_RecordingCallback()]
         )
         trainer.config = dataclasses.replace(
             trainer.config,
             training=dataclasses.replace(trainer.config.training, lbfgs_max_iter=2),
         )
-        trainer.train()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            trainer.train()
+        if any("low-LR fine-tuning" in str(w.message) for w in caught):
+            # Paddle has no true L-BFGS yet: the documented low-LR fine-tune runs
+            # and does not fire on_lbfgs_begin. Other backends must not fall back.
+            assert backend.name == "paddle", f"true L-BFGS unavailable on {backend.name}"
+            assert events == []
+            return
         assert events == ["lbfgs_begin"]
 
 
@@ -516,17 +580,17 @@ class TestTrainerGeometryBoundaryConditions:
         )
         return bcs
 
-    def test_boundary_condition_set_wires_into_composite(self):
+    def test_boundary_condition_set_wires_into_composite(self, backend):
         bcs = self._make_bcs()
-        trainer = _build_poisson_trainer(max_epochs=1, boundary_conditions=bcs)
+        trainer = _build_poisson_trainer(backend, max_epochs=1, boundary_conditions=bcs)
         total, breakdown = trainer._composite()
         assert "left_wall" in breakdown
         assert "rest" in breakdown
         assert np.isfinite(float(backend.to_numpy(total)))
 
-    def test_resample_boundary_conditions_refreshes_points(self):
+    def test_resample_boundary_conditions_refreshes_points(self, backend):
         bcs = self._make_bcs()
-        trainer = _build_poisson_trainer(max_epochs=1, boundary_conditions=bcs)
+        trainer = _build_poisson_trainer(backend, max_epochs=1, boundary_conditions=bcs)
         first = {
             name: entry.get("points")
             for name, entry in trainer._bc_targets.items()
@@ -546,20 +610,21 @@ class TestTrainerGeometryBoundaryConditions:
             # can legitimately differ between resamples, it isn't held
             # fixed. A shape change is itself evidence the points were
             # refreshed, so it counts as "changed" rather than being run
-            # through `torch.allclose` (which requires equal shapes and
+            # through `np.allclose` (which requires broadcastable shapes and
             # would raise instead of comparing).
+            a, b = _np(backend, a), _np(backend, b)
             if a.shape != b.shape:
                 return True
-            return not torch.allclose(a, b)
+            return not np.allclose(a, b)
 
         assert any(
             name in second and _changed(first[name], second[name])
             for name in first
         )
 
-    def test_geometry_trainer_trains_without_error(self):
+    def test_geometry_trainer_trains_without_error(self, backend):
         bcs = self._make_bcs()
-        trainer = _build_poisson_trainer(max_epochs=15, boundary_conditions=bcs)
+        trainer = _build_poisson_trainer(backend, max_epochs=15, boundary_conditions=bcs)
         history = trainer.train()
         assert all(np.isfinite(v) for v in history.total_loss)
 
@@ -570,9 +635,16 @@ class TestTrainerGeometryBoundaryConditions:
 
 class TestTrainerDiffMode:
     @pytest.mark.parametrize("mode", ["reverse", "forward"])
-    def test_spatial_grad_finite_across_modes(self, mode):
+    def test_spatial_grad_finite_across_modes(self, backend, mode, request):
+        if backend.name == "paddle" and mode == "forward":
+            # PaddleBackend.grad(mode="forward") emulates jacfwd with one-hot tangents; for
+            # the summed-scalar objective used here it returns the per-dimension *sum over
+            # points*, shape (d,), not the per-point gradient (N, d). Tracked as a library gap.
+            request.applymarker(pytest.mark.xfail(
+                strict=False,
+                reason="PaddleBackend forward-mode grad returns (d,) instead of (N, d)"))
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
-        spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
+        spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name=backend.name,
                             n_collocation=8, n_bc_points=4, max_epochs=1)
         config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes,
@@ -583,17 +655,21 @@ class TestTrainerDiffMode:
             backend, config, model, residual,
             collocation_points=coll, diff_mode=mode,
         )
+        _init_if_jax(backend, trainer, coll)
         pts = backend.tensor(np.random.uniform(0, 1, size=(6, 2)).astype(np.float32))
-        grad = trainer._spatial_grad(pts)
-        assert torch.isfinite(grad).all()
+        try:
+            grad = trainer._spatial_grad(pts)
+        except NotImplementedError:
+            pytest.skip(f"{backend.name} backend has no {mode!r}-mode derivative")
+        assert np.isfinite(_np(backend, grad)).all()
         assert tuple(grad.shape) == (6, 2)
 
-    def test_taylor_is_rejected_for_first_order_boundary_gradients(self):
+    def test_taylor_is_rejected_for_first_order_boundary_gradients(self, backend):
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
         spec = ProblemSpec(
             pde_name="poisson",
             domain=domain,
-            backend_name="torch",
+            backend_name=backend.name,
             n_collocation=8,
             n_bc_points=4,
             max_epochs=1,
@@ -615,24 +691,24 @@ class TestTrainerDiffMode:
 # ---------------------------------------------------------------------------
 
 class TestTrainerValLoss:
-    def test_val_loss_none_when_no_val_points(self):
-        trainer = _build_poisson_trainer(max_epochs=1)
+    def test_val_loss_none_when_no_val_points(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         assert trainer._val_loss() is None
 
-    def test_val_loss_computed_and_finite_and_untracked(self):
+    def test_val_loss_computed_and_finite_and_untracked(self, backend):
         rng = np.random.default_rng(1)
         v_pts = backend.tensor(rng.uniform(0, 1, size=(10, 2)).astype(np.float32))
         v_val = backend.tensor(np.zeros((10, 1), dtype=np.float32))
-        trainer = _build_poisson_trainer(max_epochs=1, val_points=v_pts, val_values=v_val)
+        trainer = _build_poisson_trainer(backend, max_epochs=1, val_points=v_pts, val_values=v_val)
         val = trainer._val_loss()
         assert val is not None
         assert np.isfinite(val)
 
-    def test_history_records_val_loss_on_log_steps(self):
+    def test_history_records_val_loss_on_log_steps(self, backend):
         rng = np.random.default_rng(2)
         v_pts = backend.tensor(rng.uniform(0, 1, size=(6, 2)).astype(np.float32))
         v_val = backend.tensor(np.zeros((6, 1), dtype=np.float32))
-        trainer = _build_poisson_trainer(max_epochs=3, val_points=v_pts, val_values=v_val)
+        trainer = _build_poisson_trainer(backend, max_epochs=3, val_points=v_pts, val_values=v_val)
         trainer.log_every = 1  # log (and thus compute val_loss) every step
         history = trainer.train()
         assert len(history.val_loss) == 3
@@ -643,10 +719,10 @@ class TestTrainerValLoss:
 # ---------------------------------------------------------------------------
 
 class TestTrainerRepr:
-    def test_repr_contains_key_fields(self):
-        trainer = _build_poisson_trainer(max_epochs=5)
+    def test_repr_contains_key_fields(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=5)
         r = repr(trainer)
-        assert "backend=torch" in r
+        assert f"backend={backend.name}" in r
         assert "pde=poisson" in r
         assert "optimizer=" in r
         assert "lr=" in r
@@ -658,7 +734,9 @@ class TestTrainerRepr:
 # ---------------------------------------------------------------------------
 
 class TestTrainerCompile:
-    def test_compile_true_trains_and_composite_becomes_compiled(self):
+    def test_compile_true_trains_and_composite_becomes_compiled(self, torch_backend):
+        import torch
+        backend = torch_backend
         """
         On an environment where torch.compile actually works end-to-end,
         `_composite_compiled` should hold the compiled callable after
@@ -676,7 +754,7 @@ class TestTrainerCompile:
         via `trainer._compile` having been flipped off), and either way
         confirms training still produced a finite loss history.
         """
-        trainer = _build_poisson_trainer(max_epochs=3, compile=True)
+        trainer = _build_poisson_trainer(backend, max_epochs=3, compile=True)
         assert trainer._composite_compiled is None  # lazy: nothing yet
         history = trainer.train()
         assert all(np.isfinite(v) for v in history.total_loss)
@@ -691,18 +769,22 @@ class TestTrainerCompile:
             # intended behavior, not a failure of this test.
             assert trainer._composite_compiled is None
 
-    def test_compile_false_never_compiles(self):
-        trainer = _build_poisson_trainer(max_epochs=2, compile=False)
+    def test_compile_false_never_compiles(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=2, compile=False)
         trainer.train()
         assert trainer._composite_compiled is None
 
-    def test_get_composite_fn_returns_same_compiled_instance_across_calls(self):
-        trainer = _build_poisson_trainer(max_epochs=1, compile=True)
+    def test_get_composite_fn_returns_same_compiled_instance_across_calls(self, torch_backend):
+        import torch
+        backend = torch_backend
+        trainer = _build_poisson_trainer(backend, max_epochs=1, compile=True)
         fn1 = trainer._get_composite_fn()
         fn2 = trainer._get_composite_fn()
         assert fn1 is fn2
 
-    def test_compile_unsupported_backend_warns_once_and_falls_back(self, monkeypatch):
+    def test_compile_unsupported_backend_warns_once_and_falls_back(self, torch_backend, monkeypatch):
+        import torch
+        backend = torch_backend
         """Simulates a backend name compile has no real support for
         (jax/paddle) without needing those backends installed. `.name` is
         a read-only property on every backend class (a fixed identity
@@ -711,7 +793,7 @@ class TestTrainerCompile:
         property on the *class* is the correct way to override it for
         this one test, and `monkeypatch` auto-restores the original
         property afterward regardless of how the test exits."""
-        trainer = _build_poisson_trainer(max_epochs=1, compile=True)
+        trainer = _build_poisson_trainer(backend, max_epochs=1, compile=True)
         monkeypatch.setattr(
             type(trainer.backend), "name", property(lambda self: "paddle")
         )
@@ -731,7 +813,7 @@ class TestTrainerCompile:
 # ---------------------------------------------------------------------------
 
 class TestTrainerBoundaryConditionKinds:
-    def test_neumann_condition_loss_is_finite(self):
+    def test_neumann_condition_loss_is_finite(self, backend):
         geo = box([(0.0, 1.0), (0.0, 1.0)])
         bcs = BoundaryConditionSet(geo)
         bcs.add(
@@ -746,11 +828,11 @@ class TestTrainerBoundaryConditionKinds:
             region=lambda x: np.ones(len(x), dtype=bool),
             name="rest",
         )
-        trainer = _build_poisson_trainer(max_epochs=1, boundary_conditions=bcs)
+        trainer = _build_poisson_trainer(backend, max_epochs=1, boundary_conditions=bcs)
         loss = trainer._bc_condition_loss(bcs.conditions[0])
         assert np.isfinite(float(backend.to_numpy(loss)))
 
-    def test_robin_condition_loss_is_finite(self):
+    def test_robin_condition_loss_is_finite(self, backend):
         geo = box([(0.0, 1.0), (0.0, 1.0)])
         bcs = BoundaryConditionSet(geo)
         bcs.add(
@@ -766,11 +848,11 @@ class TestTrainerBoundaryConditionKinds:
             region=lambda x: np.ones(len(x), dtype=bool),
             name="rest",
         )
-        trainer = _build_poisson_trainer(max_epochs=1, boundary_conditions=bcs)
+        trainer = _build_poisson_trainer(backend, max_epochs=1, boundary_conditions=bcs)
         loss = trainer._bc_condition_loss(bcs.conditions[0])
         assert np.isfinite(float(backend.to_numpy(loss)))
 
-    def test_periodic_condition_loss_is_finite(self):
+    def test_periodic_condition_loss_is_finite(self, backend):
         geo = box([(0.0, 1.0), (0.0, 1.0)])
         bcs = BoundaryConditionSet(geo)
         bcs.add(
@@ -786,11 +868,11 @@ class TestTrainerBoundaryConditionKinds:
             region=lambda x: np.ones(len(x), dtype=bool),
             name="rest",
         )
-        trainer = _build_poisson_trainer(max_epochs=1, boundary_conditions=bcs)
+        trainer = _build_poisson_trainer(backend, max_epochs=1, boundary_conditions=bcs)
         loss = trainer._bc_condition_loss(bcs.conditions[0])
         assert np.isfinite(float(backend.to_numpy(loss)))
 
-    def test_zero_points_condition_returns_zero_loss(self):
+    def test_zero_points_condition_returns_zero_loss(self, backend):
         """A region matching nothing in the current sample (`entry["n"]==0`)
         must return a zero loss rather than erroring."""
         geo = box([(0.0, 1.0), (0.0, 1.0)])
@@ -800,22 +882,22 @@ class TestTrainerBoundaryConditionKinds:
                 region=lambda x: np.zeros(len(x), dtype=bool), name="impossible")
         bcs.add("dirichlet", value=lambda x: np.zeros(len(x)),
                 region=lambda x: np.ones(len(x), dtype=bool), name="rest")
-        trainer = _build_poisson_trainer(max_epochs=1, boundary_conditions=bcs)
+        trainer = _build_poisson_trainer(backend, max_epochs=1, boundary_conditions=bcs)
         loss = trainer._bc_condition_loss(bcs.conditions[0])
         assert float(backend.to_numpy(loss)) == 0.0
 
-    def test_missing_entry_returns_zero_loss(self):
+    def test_missing_entry_returns_zero_loss(self, backend):
         """A BC whose name never made it into `_bc_targets` at all (not
         just zero points) must also return a zero loss, not KeyError."""
         geo = box([(0.0, 1.0), (0.0, 1.0)])
         bcs = BoundaryConditionSet(geo)
         bcs.add("dirichlet", value=lambda x: np.zeros(len(x)), name="only")
-        trainer = _build_poisson_trainer(max_epochs=1, boundary_conditions=bcs)
+        trainer = _build_poisson_trainer(backend, max_epochs=1, boundary_conditions=bcs)
         trainer._bc_targets = {}  # simulate no targets registered yet
         loss = trainer._bc_condition_loss(bcs.conditions[0])
         assert float(backend.to_numpy(loss)) == 0.0
 
-    def test_unknown_kind_raises_value_error(self):
+    def test_unknown_kind_raises_value_error(self, backend):
         """`_bc_condition_loss` must reject a kind outside the 4 known
         ones. BoundaryCondition itself validates kind at construction, so
         this reaches the branch by directly forging a `_bc_targets` entry
@@ -824,7 +906,7 @@ class TestTrainerBoundaryConditionKinds:
         geo = box([(0.0, 1.0), (0.0, 1.0)])
         bcs = BoundaryConditionSet(geo)
         bcs.add("dirichlet", value=lambda x: np.zeros(len(x)), name="only")
-        trainer = _build_poisson_trainer(max_epochs=1, boundary_conditions=bcs)
+        trainer = _build_poisson_trainer(backend, max_epochs=1, boundary_conditions=bcs)
         pts = backend.tensor(np.zeros((2, 2), dtype=np.float32))
         trainer._bc_targets["only"] = {"kind": "bogus", "n": 2, "points": pts}
         with pytest.raises(ValueError, match="Unknown boundary condition kind"):
@@ -837,19 +919,19 @@ class TestTrainerBoundaryConditionKinds:
 # ---------------------------------------------------------------------------
 
 class TestTrainerCrossValidateValidation:
-    def test_geometry_path_requires_pde_and_bc_value(self):
-        trainer = _build_poisson_trainer(max_epochs=1)
+    def test_geometry_path_requires_pde_and_bc_value(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         geo = box([(0.0, 1.0), (0.0, 1.0)])
         with pytest.raises(ValueError, match="requires 'pde' and 'bc_value'"):
             trainer.cross_validate(geometry=geo)
 
-    def test_box_path_reports_all_missing_args(self):
-        trainer = _build_poisson_trainer(max_epochs=1)
+    def test_box_path_reports_all_missing_args(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         with pytest.raises(ValueError, match="domain_type"):
             trainer.cross_validate()
 
-    def test_box_path_supports_multidimensional_domain(self, monkeypatch):
-        trainer = _build_poisson_trainer(max_epochs=1)
+    def test_box_path_supports_multidimensional_domain(self, backend, monkeypatch):
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         from physai.solvers.solver import Solver
 
         monkeypatch.setattr(
@@ -872,10 +954,10 @@ class TestTrainerCrossValidateValidation:
         assert set(result) == {"u_l2_abs", "u_l2_rel"}
         assert np.isfinite(result["u_l2_abs"])
 
-    def test_cross_validate_dispatches_to_registered_solver_adapter(self, monkeypatch):
+    def test_cross_validate_dispatches_to_registered_solver_adapter(self, backend, monkeypatch):
         from physai.solvers import solver as solver_module
 
-        trainer = _build_poisson_trainer(max_epochs=1)
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         monkeypatch.setitem(
             solver_module._SOLVER_BACKENDS,
             "test_cross_validate_adapter",
@@ -896,13 +978,13 @@ class TestTrainerCrossValidateGeometryPath:
     Dedalus, so it needs no optional dependency beyond scipy (already a
     hard dependency of this package)."""
 
-    def test_cross_validate_poisson_on_ball_returns_finite_errors(self):
+    def test_cross_validate_poisson_on_ball_returns_finite_errors(self, backend):
         # A tiny 2D Poisson trainer whose exact solution (u=0, zero
         # source, zero Dirichlet boundary) exactly matches
         # solve_geometry("poisson")'s default zero source too, so even an
         # undertrained model should show a small, always-finite error.
         geo = ball([0.5, 0.5], 0.4)
-        trainer = _build_poisson_trainer(max_epochs=5)
+        trainer = _build_poisson_trainer(backend, max_epochs=5)
         result = trainer.cross_validate(
             geometry=geo,
             pde="poisson",
@@ -914,9 +996,9 @@ class TestTrainerCrossValidateGeometryPath:
         assert np.isfinite(result["l2_rel"])
         assert result["n_compared"] > 0
 
-    def test_cross_validate_helmholtz_pde_params_forwarded(self):
+    def test_cross_validate_helmholtz_pde_params_forwarded(self, backend):
         geo = box([(0.0, 1.0), (0.0, 1.0)])
-        trainer = _build_poisson_trainer(max_epochs=1)
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         result = trainer.cross_validate(
             geometry=geo,
             pde="helmholtz",
@@ -926,13 +1008,13 @@ class TestTrainerCrossValidateGeometryPath:
         )
         assert np.isfinite(result["l2_abs"])
 
-    def test_cross_validate_uses_model_output_index(self):
+    def test_cross_validate_uses_model_output_index(self, backend):
         """model_output_index selects which output column of a
         multi-output model is compared — must not error for index 0 on a
         single-output PINN, the only case this Trainer setup can exercise
         directly."""
         geo = ball([0.5, 0.5], 0.3)
-        trainer = _build_poisson_trainer(max_epochs=1)
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         result = trainer.cross_validate(
             geometry=geo, pde="poisson",
             bc_value=lambda x: np.zeros(len(x)),
@@ -946,14 +1028,14 @@ class TestTrainerCrossValidateGeometryPath:
 # ---------------------------------------------------------------------------
 
 class TestTrainerLiveDashboard:
-    def test_live_dashboard_true_attaches_rich_callback(self):
+    def test_live_dashboard_true_attaches_rich_callback(self, backend):
         from physai.dashboard import RichDashboardCallback
-        trainer = _build_poisson_trainer(max_epochs=1)
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
         # _build_poisson_trainer doesn't expose live_dashboard, so build a
         # second Trainer directly to check attachment, without training it
         # (avoid needing a live terminal during the actual run below).
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
-        spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
+        spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name=backend.name,
                             n_collocation=8, n_bc_points=4, max_epochs=1, target_loss=-1.0)
         config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes,
@@ -965,14 +1047,14 @@ class TestTrainerLiveDashboard:
         assert len(t.callbacks) == 1
         assert isinstance(t.callbacks[0], RichDashboardCallback)
 
-    def test_live_dashboard_appended_when_callbacks_also_given(self):
+    def test_live_dashboard_appended_when_callbacks_also_given(self, backend):
         from physai.dashboard import RichDashboardCallback
 
         class _Recorder(Callback):
             pass
 
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
-        spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
+        spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name=backend.name,
                             n_collocation=8, n_bc_points=4, max_epochs=1, target_loss=-1.0)
         config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes,
@@ -986,13 +1068,18 @@ class TestTrainerLiveDashboard:
         assert t.callbacks[0] is rec
         assert isinstance(t.callbacks[1], RichDashboardCallback)
 
-    def test_live_dashboard_full_training_run_renders_and_exports_log(self, tmp_path, monkeypatch):
+    @pytest.mark.timeout(600)  # eager jax/tf training is slow; avoid false timeout kills
+    def test_live_dashboard_full_training_run_renders_and_exports_log(self, backend, tmp_path, monkeypatch):
         from physai.dashboard import RichDashboardCallback
         monkeypatch.chdir(tmp_path)  # RichDashboardCallback's log_file is a relative path
 
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
-        spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name="torch",
-                            n_collocation=8, n_bc_points=4, max_epochs=3, target_loss=-1.0)
+        spec = ProblemSpec(pde_name="poisson", domain=domain, backend_name=backend.name,
+                            n_collocation=8, n_bc_points=4, max_epochs=3, target_loss=-1.0,
+                            # This test is about dashboard rendering/export, not L-BFGS (covered by
+                            # TestTrainerLBFGSPhase). The default L-BFGS phase makes jax compile
+                            # optax's line-search scan for minutes and tf run slow eager steps.
+                            use_lbfgs_phase=False)
         config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
         model = PINN(backend, layer_sizes=config.model.layer_sizes,
                      activation=config.model.activation)
@@ -1009,7 +1096,7 @@ class TestTrainerLiveDashboard:
         assert "training complete" in dashboard.logs[-1].lower()
         assert (tmp_path / "physai_session.log").exists()
 
-    def test_pdf_report_exports_with_headless_matplotlib(self, monkeypatch):
+    def test_pdf_report_exports_with_headless_matplotlib(self, backend, monkeypatch):
         from types import SimpleNamespace
         from pathlib import Path
         import matplotlib
@@ -1081,7 +1168,9 @@ def _make_spectral_element_config(n_elements=2, n_modes=4, rank=2, max_epochs=2)
 
 
 class TestTrainerSpectralElement:
-    def test_for_spectral_element_wrong_arch_raises(self):
+    def test_for_spectral_element_wrong_arch_raises(self, torch_backend):
+        import torch
+        backend = torch_backend
         config = _make_spectral_element_config()
         config = dataclasses.replace(
             config, model=dataclasses.replace(config.model, arch="pinn"),
@@ -1090,16 +1179,21 @@ class TestTrainerSpectralElement:
         with pytest.raises(ValueError, match="spectral_element"):
             Trainer.for_spectral_element(config, [{2: 1.0}], t_points, nonlinear_fn=None)
 
-    def test_for_spectral_element_builds_valid_trainer(self):
+    def test_for_spectral_element_builds_valid_trainer(self, torch_backend):
+        import torch
+        backend = torch_backend
         config = _make_spectral_element_config()
         t_points = backend.tensor(torch.rand(3, 1))
         trainer = Trainer.for_spectral_element(config, [{2: 1.0}], t_points, nonlinear_fn=None)
+        from physai.models.spectral_element import USENOCPModule
         assert isinstance(trainer.model, USENOCPModule)
         assert trainer.residual is None
         assert trainer._composite is None
         assert trainer.config.model.arch == "spectral_element"
 
-    def test_spectral_element_predict_uses_space_time_coordinates(self):
+    def test_spectral_element_predict_uses_space_time_coordinates(self, torch_backend):
+        import torch
+        backend = torch_backend
         config = _make_spectral_element_config()
         t_points = backend.tensor(torch.rand(3, 1))
         trainer = Trainer.for_spectral_element(
@@ -1109,7 +1203,9 @@ class TestTrainerSpectralElement:
         assert prediction.shape == (3, 1)
         assert torch.isfinite(prediction).all()
 
-    def test_train_dispatches_to_spectral_element_loop_and_saves_checkpoint(self, tmp_path):
+    def test_train_dispatches_to_spectral_element_loop_and_saves_checkpoint(self, torch_backend, tmp_path):
+        import torch
+        backend = torch_backend
         config = _make_spectral_element_config(max_epochs=3)
         t_points = backend.tensor(torch.rand(3, 1))
         trainer = Trainer.for_spectral_element(config, [{2: 1.0}], t_points, nonlinear_fn=None)
@@ -1121,7 +1217,9 @@ class TestTrainerSpectralElement:
         assert "loss_pde" in history.terms
         assert checkpoint.is_file()
 
-    def test_spectral_element_train_end_to_end_callbacks_fire(self):
+    def test_spectral_element_train_end_to_end_callbacks_fire(self, torch_backend):
+        import torch
+        backend = torch_backend
         events = []
 
         class _RecordingCallback(Callback):
@@ -1143,7 +1241,9 @@ class TestTrainerSpectralElement:
         trainer.train()
         assert events == ["begin", "epoch_0", "epoch_1", "end"]
 
-    def test_spectral_element_respects_target_loss_early_stop(self):
+    def test_spectral_element_respects_target_loss_early_stop(self, torch_backend):
+        import torch
+        backend = torch_backend
         config = _make_spectral_element_config(max_epochs=10_000)
         config = dataclasses.replace(
             config, problem=dataclasses.replace(config.problem, target_loss=float("inf")),
@@ -1153,7 +1253,9 @@ class TestTrainerSpectralElement:
         history = trainer.train()
         assert len(history.steps) == 1  # stops after the very first step
 
-    def test_spectral_element_stop_flag_halts_training(self):
+    def test_spectral_element_stop_flag_halts_training(self, torch_backend):
+        import torch
+        backend = torch_backend
         config = _make_spectral_element_config(max_epochs=10_000)
         t_points = backend.tensor(torch.rand(2, 1))
         trainer = Trainer.for_spectral_element(config, [{2: 1.0}], t_points, nonlinear_fn=None)
@@ -1170,3 +1272,114 @@ class TestTrainerSpectralElement:
 if __name__ == "__main__":
     import sys
     sys.exit(pytest.main([__file__, "-v"]))
+
+# ---------------------------------------------------------------------------
+# Robustness upgrades: atomic checkpoints, NaN guard, seeding, best/keep_last,
+# restore-best early stopping
+# ---------------------------------------------------------------------------
+
+class TestTrainerRobustness:
+    def test_checkpoint_write_is_atomic_and_leaves_no_temp_files(self, backend, tmp_path):
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
+        trainer.save_checkpoint(str(tmp_path / "a"))
+        trainer.save_checkpoint(str(tmp_path / "a.npz"))  # explicit suffix accepted
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["a.npz"]
+
+    def test_failed_write_keeps_previous_checkpoint(self, backend, tmp_path, monkeypatch):
+        from physai import trainer as tr
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
+        trainer.save_checkpoint(str(tmp_path / "a"))
+        before = (tmp_path / "a.npz").read_bytes()
+
+        def boom(*a, **k):
+            raise OSError("disk full")
+        monkeypatch.setattr(tr.np, "savez", boom)
+        with pytest.raises(OSError):
+            trainer.save_checkpoint(str(tmp_path / "a"))
+        assert (tmp_path / "a.npz").read_bytes() == before
+        assert [p.name for p in tmp_path.iterdir()] == ["a.npz"]
+
+    def test_invalid_nan_policy_rejected(self, backend):
+        t = _build_poisson_trainer(backend, max_epochs=1)
+        with pytest.raises(ValueError, match="nan_policy"):
+            Trainer(backend, t.config, t.model, t.residual,
+                    collocation_points=t._coll, nan_policy="explode")
+
+    def test_nan_loss_stops_with_warning(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=10)
+        trainer._single_step = lambda: (float("nan"), {"pde": float("nan")})
+        with pytest.warns(RuntimeWarning, match="non-finite"):
+            trainer.train()
+        assert trainer.diverged is True
+        assert len(trainer.history.steps) == 0
+
+    def test_nan_loss_raises_when_requested(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=10)
+        trainer.nan_policy = "raise"
+        trainer._single_step = lambda: (float("inf"), {})
+        with pytest.raises(FloatingPointError):
+            trainer.train()
+
+    def test_nan_policy_ignore_keeps_old_behaviour(self, backend):
+        trainer = _build_poisson_trainer(backend, max_epochs=3)
+        trainer.nan_policy = "ignore"
+        trainer._single_step = lambda: (float("nan"), {})
+        trainer.train()
+        assert trainer.diverged is False
+        assert len(trainer.history.steps) == 3
+
+    def test_seed_makes_numpy_stream_reproducible(self, backend):
+        from physai.trainer import set_global_seed
+        set_global_seed(123, backend)
+        a = np.random.rand(4)
+        set_global_seed(123, backend)
+        assert np.array_equal(a, np.random.rand(4))
+
+    def test_checkpoint_callback_keep_last_and_best(self, backend, tmp_path):
+        trainer = _build_poisson_trainer(backend, max_epochs=1)
+        cb = CheckpointCallback(str(tmp_path), every=1, keep_last=2, save_best=True)
+        for step, loss in enumerate([3.0, 2.0, 2.5, 1.0, 1.5]):
+            cb.on_epoch_end(trainer, step, loss, {})
+        names = sorted(p.name for p in tmp_path.iterdir())
+        assert names == ["best.npz", "ckpt_step0000003.npz", "ckpt_step0000004.npz"]
+
+    def test_checkpoint_callback_rejects_bad_keep_last(self, tmp_path):
+        with pytest.raises(ValueError):
+            CheckpointCallback(str(tmp_path), keep_last=0)
+
+    def test_early_stopping_rejects_bad_monitor(self):
+        with pytest.raises(ValueError):
+            EarlyStoppingCallback(monitor="accuracy")
+
+    def test_early_stopping_ignores_non_finite_loss(self):
+        cb = EarlyStoppingCallback(patience=2)
+
+        class _T:
+            _stop_flag = False
+        t = _T()
+        cb.on_epoch_end(t, 0, 1.0, {})
+        cb.on_epoch_end(t, 1, float("nan"), {})
+        assert cb._best == 1.0
+
+    def test_early_stopping_restore_best_reloads_parameters(self, torch_backend):
+        import torch
+        trainer = _build_poisson_trainer(torch_backend, max_epochs=1)
+        cb = EarlyStoppingCallback(patience=1, restore_best=True)
+        cb.on_train_begin(trainer)
+        best = _param_arrays(torch_backend, trainer)
+        cb.on_epoch_end(trainer, 0, 1.0, {})          # snapshot taken here
+        with torch.no_grad():
+            for p in trainer.model.parameters():
+                p.add_(5.0)
+        cb.on_epoch_end(trainer, 1, 2.0, {})          # worse -> stop
+        assert trainer._stop_flag is True
+        cb.on_train_end(trainer)
+        restored = _param_arrays(torch_backend, trainer)
+        for k in best:
+            np.testing.assert_allclose(restored[k], best[k], rtol=1e-6)
+
+    def test_load_checkpoint_warns_on_mismatched_archive(self, torch_backend, tmp_path):
+        trainer = _build_poisson_trainer(torch_backend, max_epochs=1)
+        np.savez(tmp_path / "bad.npz", _step=np.array(0), **{"param::nope": np.zeros(1)})
+        with pytest.warns(RuntimeWarning, match="does not match"):
+            trainer.load_checkpoint(str(tmp_path / "bad.npz"))

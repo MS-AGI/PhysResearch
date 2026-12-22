@@ -9,6 +9,10 @@
 | **Collocation points** | The points where the PDE is enforced. The residual is averaged over them, like Monte-Carlo quadrature. |
 | **Cross-validation** (in PhysAI) | Comparing the network with an *independent classical solver*, not the ML sense of train/test splits. |
 | **Deep Ritz** | Minimising an energy functional directly, the neural version of the Rayleigh–Ritz method. |
+| **Adjoint method** | One extra linear solve that gives the gradient of an objective with respect to many design parameters. |
+| **Continuation** | Following a solution as a parameter changes, including around folds. |
+| **Finite element / finite volume** | Classical mesh methods: local basis functions, or conserved cell averages. |
+| **Fisher information** | How sharply data constrain parameters; its inverse approximates their covariance. |
 | **GNN** | Graph neural network: nodes exchange learned messages along edges; see [that guide](guide_i_g_d.md#graph-neural-networks). |
 | **Dirichlet / Neumann / Robin / periodic** | Boundary-condition types, as usual. |
 | **Epoch / step** | One optimiser iteration. PhysAI's `max_epochs` counts these. |

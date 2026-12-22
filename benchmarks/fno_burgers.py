@@ -40,11 +40,7 @@ def _burgers_pairs(samples: int = 80, grid_size: int = 128, seed: int = 42) -> t
 
 
 def run(backend_name: str, steps: int, seed: int = 42) -> tuple[float, ...]:
-    backend = (
-        get_backend("torch", device="cpu")
-        if backend_name == "torch"
-        else get_backend(backend_name)
-    )
+    backend = get_backend(backend_name)
     domain = DomainSpec(
         spatial_dims=1,
         bounds=[(0.0, 2.0 * math.pi)],

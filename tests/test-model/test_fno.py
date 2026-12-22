@@ -6,9 +6,12 @@ build_fno, and the complex-tensor helper functions. TorchBackend only.
 """
 import numpy as np
 import pytest
-torch = pytest.importorskip("torch", reason="PyTorch is required for FNO tests")
+try:
+    import torch  # only for the remaining torch-specific lines
+except ImportError:
+    torch = None
 
-from physai.backends.torch_backend import TorchBackend
+from _backends import _each_backend, assert_close, to_np, uniform, complex_dtype, torch_only  # noqa: F401
 from physai.models.fno import (
     FNO,
     build_fno,
@@ -20,11 +23,11 @@ from physai.models.fno import (
     _embed_modes,
 )
 
-backend = TorchBackend()
+backend = None  # set per backend by _each_backend
 
 
 def _randn(*shape):
-    return backend.tensor(torch.randn(*shape))
+    return backend.tensor(uniform(*shape) - 0.5)
 
 
 # ---------------------------------------------------------------------------
@@ -47,6 +50,7 @@ class TestComplexWeight:
         params = w.parameters()
         assert params == [w.re, w.im]
 
+    @torch_only
     def test_parameters_are_leaf_and_require_grad(self):
         w = ComplexWeight(backend, shape=(2, 2))
         assert w.re.requires_grad and w.im.requires_grad
@@ -59,16 +63,15 @@ class TestComplexWeight:
 
 class TestComplexHelpers:
     def test_split_join_roundtrip(self):
-        z = backend.tensor(
-            torch.randn(4, 5, dtype=torch.cfloat), dtype=torch.cfloat,
-        )
+        data = uniform(4, 5) + 1j * uniform(4, 5, seed=1)
+        z = backend.tensor(data.astype(np.complex64), dtype=complex_dtype(backend))
         re, im = _split_complex(backend, z)
         z2 = _join_complex(backend, re, im)
-        torch.testing.assert_close(z, z2)
+        assert_close(backend, z, z2)
 
     def test_split_matches_real_imag_attributes(self):
         z = backend.tensor(
-            [1.0 + 2.0j, 3.0 - 1.0j], dtype=torch.cfloat,
+            [1.0 + 2.0j, 3.0 - 1.0j], dtype=complex_dtype(backend),
         )
         re, im = _split_complex(backend, z)
         np.testing.assert_allclose(backend.to_numpy(re), [1.0, 3.0])
@@ -82,8 +85,8 @@ class TestComplexHelpers:
         # low block preserved
         np.testing.assert_allclose(backend.to_numpy(out[0, 0, :2, :3]), np.ones((2, 3)))
         # everything else zero-padded
-        assert torch.all(out[0, 0, 2:, :] == 0)
-        assert torch.all(out[0, 0, :, 3:] == 0)
+        assert np.all(to_np(backend, out[0, 0, 2:, :]) == 0)
+        assert np.all(to_np(backend, out[0, 0, :, 3:]) == 0)
 
 
 # ---------------------------------------------------------------------------
@@ -101,8 +104,8 @@ class TestSpectralConv1D:
         conv = SpectralConv(backend, in_channels=2, out_channels=2, modes=(4,))
         v = _randn(1, 2, 16)
         out = conv(v)
-        assert out.dtype == torch.float32
-        assert torch.isfinite(out).all()
+        assert to_np(backend, out).dtype == np.float32
+        assert np.isfinite(to_np(backend, out)).all()
 
     def test_parameters_length_two(self):
         conv = SpectralConv(backend, in_channels=3, out_channels=3, modes=(4,))
@@ -120,7 +123,7 @@ class TestSpectralConv2D:
         conv = SpectralConv(backend, in_channels=2, out_channels=2, modes=(3, 3))
         v = _randn(1, 2, 12, 12)
         out = conv(v)
-        assert torch.isfinite(out).all()
+        assert np.isfinite(to_np(backend, out)).all()
 
 
 class TestSpectralConvND:
@@ -129,7 +132,7 @@ class TestSpectralConvND:
         v = _randn(1, 2, 8, 8, 8)
         out = conv(v)
         assert out.shape == (1, 2, 8, 8, 8)
-        assert torch.isfinite(out).all()
+        assert np.isfinite(to_np(backend, out)).all()
 
     def test_ndim_dispatch(self):
         conv1 = SpectralConv(backend, 2, 2, modes=(4,))
@@ -162,13 +165,13 @@ class TestFNOLayer:
         layer = FNOLayer(backend, width=4, modes=(3,), activation=act)
         v = _randn(1, 4, 12)
         out = layer(v)
-        assert torch.isfinite(out).all()
+        assert np.isfinite(to_np(backend, out)).all()
 
     def test_unknown_activation_falls_back_to_tanh(self):
         layer = FNOLayer(backend, width=4, modes=(3,), activation="not_a_real_one")
         v = _randn(1, 4, 12)
         out = layer(v)
-        assert torch.isfinite(out).all()
+        assert np.isfinite(to_np(backend, out)).all()
 
     def test_parameters_include_spectral_and_local_linear(self):
         layer = FNOLayer(backend, width=4, modes=(3,), activation="tanh")
@@ -206,7 +209,7 @@ class TestFNO1D:
         fno = FNO(backend, n_input_channels=1, n_output_channels=1, modes=(4,), width=8, n_layers=1)
         v = _randn(1, 1, 16)
         out = fno.forward(v)
-        assert torch.isfinite(out).all()
+        assert np.isfinite(to_np(backend, out)).all()
 
 
 class TestFNO2D:
@@ -234,12 +237,12 @@ class TestFNOParametersAndRepr:
         fno = FNO(backend, n_input_channels=1, n_output_channels=1, modes=(4,), width=8, n_layers=2)
         params = fno.parameters()
         assert len(params) > 0
-        assert all(isinstance(p, torch.Tensor) for p in params)
+        assert all(to_np(backend, p).size > 0 for p in params)
 
     def test_repr_contains_key_fields(self):
         fno = FNO(backend, n_input_channels=1, n_output_channels=1, modes=(4, 4), width=16, n_layers=3)
         r = repr(fno)
-        assert "torch" in r
+        assert backend.name in r
         assert "ndim=2" in r
         assert "layers=3" in r
 

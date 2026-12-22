@@ -48,21 +48,94 @@ corner or front) tells you where to add points.
 ## 4. Check conserved quantities
 
 Evaluate integrals the physics says must be constant or monotonic: total
-mass, momentum, energy, norm ∫|ψ|² dx, entropy production. Quadrature on a
-fine grid is enough. These are strong, equation-specific tests that a
-mean-square residual does not guarantee.
+mass, momentum, energy, norm ∫|ψ|² dx, entropy production. These are strong,
+equation-specific tests that a mean-square residual does not guarantee.
+`physai.verification` does the quadrature and the drift bookkeeping for you;
+see [Check the physics with `physai.verification`](#check-the-physics-with-physaiverification).
 
 ## 5. Check against limits and symmetries
 
 Test a known asymptotic limit, a symmetry (parity, translation), a scaling
 law, or a dispersion relation. For wave-type problems, compare the spectrum
-(`plot_spectrum`) with the expected modes.
+(`plot_spectrum`) with the expected modes. Constraints such as ∇·B = 0, Gauss's
+law, gauge conditions and the Einstein constraint equations, and symmetry
+checks on a computed field, are in `physai.verification` too.
 
 ## 6. Repeat with different seeds and point sets
 
 Rerun with two or three seeds (`physai.set_global_seed`) and different sample
 points. If the answer changes at the level you care about, it is not yet
 trustworthy. Report the spread.
+
+## Native reference solvers
+
+For problems that need no external package,
+[`physai.numerics.solvers`](tools.md#classical-numerics) provides finite
+elements, shock-capturing finite volumes and stiff time-steppers. Refine the mesh
+or step first, so you know the reference has converged.
+
+## Check the physics with `physai.verification`
+
+A small residual is a statement about the *equation*. `physai.verification`
+tests the *solution*: whether it conserves what the physics says it must,
+satisfies the constraints that come with the equation, and respects its
+symmetries. It uses NumPy and SciPy only (SymPy for `find_lie_symmetries`), so
+it works with any backend and with fields that did not come from PhysAI.
+
+Everything operates on a `GriddedSolution`: named fields on a tensor grid. Build
+one from arrays, from a callable such as the `model_fn` a solver returns, or
+from the dictionary returned by `autosolve` (evaluated on a grid you choose):
+
+```python
+import numpy as np
+from physai.verification import GriddedSolution, check_conservation, wave_energy
+
+x = np.linspace(0.0, 2 * np.pi, 128, endpoint=False)
+t = np.linspace(0.0, 2.0, 41)
+X, T = np.meshgrid(x, t, indexing="ij")           # axis order = array order
+sol = GriddedSolution({"x": x, "t": t}, {"u": np.sin(X - T)}, periodic=["x"])
+
+report = check_conservation(sol, {"energy": wave_energy("u", c=1.0)},
+                            time_axis="t", tol=1e-3)
+print(report)            # PASS/FAIL per quantity: initial value, max drift, tolerance
+assert report.passed
+```
+
+| Check | Functions |
+| --- | --- |
+| **Conservation over time** (field solutions) | `check_conservation` with `total`, `norm_squared`, `first_moment`, `wave_energy`, `wave_momentum`, `schrodinger_energy`, or your own density via `integral_over_space` |
+| **Conservation along a trajectory** | `check_conservation_trajectory` with `angular_momentum`, `runge_lenz` or any callable invariant of the state |
+| **Local conservation** (continuity equations) | `check_continuity`, with `wave_energy_current` and `schrodinger_charge_current` |
+| **Constraints** | `check_divergence_free` (∇·B = 0, incompressibility), `check_gauss_law`, `check_lorenz_gauge`, `check_coulomb_gauge`, `check_de_donder_gauge` |
+| **General relativity** | `check_einstein_equations`, `check_einstein_constraints`, plus `christoffel`, `riemann` and `einstein_tensor` for a metric given as a function |
+| **Symmetry of the solution** | `check_equivariance` and `check_gauge_invariance`, with the group actions `rotation_2d`, `rotation_3d`, `translation` and `lorentz_boost` |
+| **Symmetry of the equation** | `find_lie_symmetries`: Lie point symmetries within a polynomial ansatz |
+| **Symmetry by construction** | `invariant_features` and `InvariantModel`, so a network cannot break the symmetry |
+
+Each check returns a result object with `passed`, a one-line `summary()` and
+the underlying numbers (`max_abs_drift`, `relative_l2`, and so on), so a script
+can assert on it and a person can read it.
+
+How to read the results:
+
+* Tolerances are relative by default. For a quantity that starts at zero (a
+  momentum, say) pass `scale={"name": value}` or `relative=False`; otherwise the
+  drift is measured against a value that is not meaningful.
+* Derivative-based checks (`check_divergence_free`, the gauge and Gauss checks)
+  trim `trim=2` grid points from each edge, where finite differences are least
+  accurate. A violation that scales with grid spacing is discretisation, not
+  physics; refine the grid and see whether it falls.
+* `check_equivariance` tests the *solution*. A symmetric equation with an
+  asymmetric initial condition correctly fails it. Use `find_lie_symmetries` to
+  ask what the *equation* allows.
+* For the Einstein checks, the metric must be given as a function of
+  coordinates; the curvature is found by finite differences with a round-off
+  allowance, so a flat metric is not flagged for numerical noise.
+
+A passing check does not prove the solution is right; a failing one is a clear
+sign it is wrong, and often says where. The domain toolkits in
+[`physai.domains`](domains.md) supply independent reference trajectories to
+check against.
 
 ## Independent numerical solvers
 

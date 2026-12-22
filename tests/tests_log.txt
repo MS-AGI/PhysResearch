@@ -1721,3 +1721,1113 @@ src/physai/visualization_nd.py                303     47    84%   61, 483-519, 5
 src/physai/workbench_local.py                  57     30    47%   42-48, 57-59, 70-92, 116-132, 136
 -------------------------------------------------------------------------
 TOTAL                                       13387   2297    83%
+
+==================================================================== test session starts ====================================================================
+platform win32 -- Python 3.13.3, pytest-8.4.2, pluggy-1.6.0
+rootdir: D:\desktop2\public-impact\python-packages\physai-library
+configfile: pyproject.toml
+plugins: anyio-4.9.0, hydra-core-1.3.8, jaxtyping-0.3.11, langsmith-0.3.42, cov-7.1.0, instafail-0.5.0, timeout-2.4.0, xdist-3.9.0, zarr-3.4.2
+6 workers [2750 items] skipped                                                                                                                               
+...................................................................................................................................................... [  5%]
+.............................................s.......................................................................................s................ [ 10%]
+...................................................................................................................................................... [ 16%]
+..................................................................................................s................................................... [ 21%]
+...................................................................................................................................................... [ 27%]
+...................................................................................................................................................... [ 32%]
+...................................................................................................................................................... [ 38%]
+...........................................................................................................................sssssssssssss.ssssssss..... [ 43%]
+...................................................................................................................................................... [ 49%]
+............................................................................................................ssssss..............ssssss.ss.ssssssssss.. [ 54%]
+.......................................sss............................................................................................................ [ 60%]
+...................................................................................................................................................... [ 65%]
+...................................................................................................................................................... [ 70%]
+...................................................................................................................................................... [ 76%]
+...................................................................................................................................................... [ 81%]
+...................................................................................................................................................... [ 87%]
+...................................................................................................................................................... [ 92%]
+............................................................X......................................................................................... [ 98%]
+................................................ss                                                                                                     [100%]
+===================================================================== warnings summary ======================================================================
+tests/test-backend/tf_test.py: 5 warnings
+tests/test_inverse.py: 3 warnings
+tests/test-trainer-backend/tf_train_test.py: 3 warnings
+tests/test_trainer.py: 12 warnings
+tests/test_backend_grad_modes.py: 6 warnings
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: FunctionDef.__init__ missing 1 required positional argument: 'name'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py: 5 warnings
+tests/test_inverse.py: 3 warnings
+tests/test-trainer-backend/tf_train_test.py: 3 warnings
+tests/test_trainer.py: 12 warnings
+tests/test_backend_grad_modes.py: 6 warnings
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: FunctionDef.__init__ missing 1 required positional argument: 'args'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py: 19 warnings
+tests/test_inverse.py: 13 warnings
+tests/test-trainer-backend/tf_train_test.py: 13 warnings
+tests/test_trainer.py: 50 warnings
+tests/test_backend_grad_modes.py: 24 warnings
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: Constant.__init__ missing 1 required positional argument: 'value'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py::TestAutodiff::test_jacobian
+tests/test_inverse.py::TestInverseResidual::test_substitutes_value_and_restores_attribute[tensorflow]
+tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_train_produces_finite_history
+tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[tensorflow]
+tests/test_trainer.py::TestTrainerLiveDashboard::test_live_dashboard_full_training_run_renders_and_exports_log[tensorflow]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: withitem.__init__ missing 1 required positional argument: 'context_expr'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py: 14 warnings
+tests/test_inverse.py: 12 warnings
+tests/test-trainer-backend/tf_train_test.py: 12 warnings
+tests/test_trainer.py: 61 warnings
+tests/test_backend_grad_modes.py: 37 warnings
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: Call.__init__ missing 1 required positional argument: 'func'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py: 13 warnings
+tests/test_inverse.py: 11 warnings
+tests/test-trainer-backend/tf_train_test.py: 11 warnings
+tests/test_trainer.py: 68 warnings
+tests/test_backend_grad_modes.py: 46 warnings
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: Attribute.__init__ missing 1 required positional argument: 'attr'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py: 13 warnings
+tests/test_inverse.py: 11 warnings
+tests/test-trainer-backend/tf_train_test.py: 11 warnings
+tests/test_trainer.py: 68 warnings
+tests/test_backend_grad_modes.py: 46 warnings
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: Attribute.__init__ missing 1 required positional argument: 'value'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py: 11 warnings
+tests/test_inverse.py: 7 warnings
+tests/test-trainer-backend/tf_train_test.py: 7 warnings
+tests/test_trainer.py: 18 warnings
+tests/test_backend_grad_modes.py: 4 warnings
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: keyword.__init__ missing 1 required positional argument: 'value'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: alias.__init__ missing 1 required positional argument: 'name'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: Lambda.__init__ missing 1 required positional argument: 'body'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: Lambda.__init__ missing 1 required positional argument: 'args'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: BinOp.__init__ missing 1 required positional argument: 'right'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: BinOp.__init__ missing 1 required positional argument: 'op'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: BinOp.__init__ missing 1 required positional argument: 'left'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test-trainer-backend/jax_train_test.py::TestTrainerJAX::test_grad_clip_norm_path_runs_without_error
+  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:2217: UserWarning: Trainer(compile=True): the first jax.jit call failed (TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]
+  The error occurred while tracing the function step at D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:2143 for jit. This concrete value was not available in Python because it depends on the values of the arguments params['params']['Dense_0']['bias'], params['params']['Dense_0']['kernel'], params['params']['Dense_1']['bias'], params['params']['Dense_1']['kernel'], params['params']['Dense_2']['bias'], params['params']['Dense_2']['kernel'], params['params']['Dense_3']['bias'], params['params']['Dense_3']['kernel'], params['params']['Dense_4']['bias'], params['params']['Dense_4']['kernel'], params['params']['Dense_5']['bias'], params['params']['Dense_5']['kernel'], weights[0], and weights[1].
+  See https://docs.jax.dev/en/latest/errors.html#jax.errors.TracerArrayConversionError). Falling back to eager execution for the rest of training. Set compile=False to skip this attempt next time.
+    return self._step_jax()
+
+tests/test_discovery.py::test_burgers_strong_form_low_noise[savgol]
+  D:\desktop2\public-impact\python-packages\physai-library\tests\test_discovery.py:318: UserWarning: [u] the data are nearly noise-free but the held-out error is 0.106 with 2 terms: the true equation is likely outside the library (e.g. non-conservative terms need method='strong' with derivative_factors=2, or a larger max_derivative/max_power).
+    r = discover_pde(_noisy(u, 0.005), c, periodic=True, method="strong",
+
+tests/test_deprecated_api_usage.py::test_library_does_not_reference_deprecated_dependency_apis[physai\\trainer.py]
+tests/test_deprecated_api_usage.py::test_library_does_not_reference_deprecated_dependency_apis[physai\\trainer.py]
+tests/test_future_deprecations.py::test_library_does_not_pass_deprecated_dependency_parameters
+tests/test_future_deprecations.py::test_library_does_not_pass_deprecated_dependency_parameters
+tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
+tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[tensorflow]
+tests/test_trainer.py::TestTrainerLBFGSPhase::test_lbfgs_phase_runs_and_stays_finite[tensorflow]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\tensorflow_probability\python\__init__.py:57: DeprecationWarning: distutils Version classes are deprecated. Use packaging.version instead.
+    if (distutils.version.LooseVersion(tf.__version__) <
+
+tests/test_deprecated_api_usage.py::test_library_does_not_reference_deprecated_dependency_apis[physai\\trainer.py]
+tests/test_deprecated_api_usage.py::test_library_does_not_reference_deprecated_dependency_apis[physai\\trainer.py]
+tests/test_future_deprecations.py::test_library_does_not_pass_deprecated_dependency_parameters
+tests/test_future_deprecations.py::test_library_does_not_pass_deprecated_dependency_parameters
+tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
+tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[tensorflow]
+tests/test_trainer.py::TestTrainerLBFGSPhase::test_lbfgs_phase_runs_and_stays_finite[tensorflow]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\tensorflow_probability\python\__init__.py:58: DeprecationWarning: distutils Version classes are deprecated. Use packaging.version instead.
+    distutils.version.LooseVersion(required_tensorflow_version)):
+
+tests/test_hardware_aware.py::test_trainer_minibatch_trains_and_full_batch_is_default
+tests/test_laplacian_backends.py::test_laplacian_is_per_sample_hessian_trace[forward-torch_backend-TorchBackend]
+tests/test_pde_residual.py::test_zero_field_satisfies_homogeneous_pde[fitzhugh_nagumo]
+tests/test_pde_residual.py::test_viscous_wave_damped_standing_wave_manufactured_solution
+tests/test_pde_residual.py::test_zero_field_satisfies_homogeneous_pde[allen_cahn]
+tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_grad_norm_adapts_weights_and_stays_finite[torch]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\torch\jit\_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+tests/test_hardware_aware.py::test_minibatch_ignored_with_warning_under_compile
+  D:\desktop2\public-impact\python-packages\physai-library\tests\test_hardware_aware.py:411: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
+    tr = Trainer(b, cfg, m, build_residual("poisson", b), collocation_points=pts, compile=True)
+
+tests/test_losses.py::TestRegularisationLosses::test_sobolev_loss_positive_for_nonconstant_function
+  D:\desktop2\public-impact\python-packages\physai-library\tests\test_losses.py:237: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:821.)
+    out = float(sobolev_loss(backend, model_fn, x, grad_fn, order=1, weight=1.0))
+
+tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite[torch]
+  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+    total, breakdown = trainer._composite()
+
+tests/test_simulator.py::test_heat_equation_matches_analytic_gaussian
+tests/test_simulator.py::test_2d_pde_and_errors
+tests/test_simulator.py::test_animate_morph_runs_without_display
+tests/test_utils_and_viz.py::test_animate_nd_field_2d_slice_mode
+tests/test_utils_and_viz.py::test_animate_nd_field_project_mode
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\matplotlib\animation.py:908: UserWarning: Animation was deleted without rendering anything. This is most likely not intended. To prevent deletion, assign the Animation to a variable, e.g. `anim`, that exists until you output the Animation using `plt.show()` or `anim.save()`.
+    warnings.warn(
+
+tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite[tensorflow]
+  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'tensorflow' (call set_tape(tape) with an open persistent GradientTape each step). Falling back to static (fixed) weights until it is.
+    total, breakdown = trainer._composite()
+
+tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite[paddle]
+  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'paddle' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+    total, breakdown = trainer._composite()
+
+tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[torch]
+  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+    total, breakdown = trainer._composite()
+
+tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[tensorflow]
+  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'tensorflow' (call set_tape(tape) with an open persistent GradientTape each step). Falling back to static (fixed) weights until it is.
+    total, breakdown = trainer._composite()
+
+tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[paddle]
+  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'paddle' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+    total, breakdown = trainer._composite()
+
+tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
+tests/test_trainer.py::TestTrainerCompile::test_get_composite_fn_returns_same_compiled_instance_across_calls
+tests/test_trainer.py::TestTrainerCompile::test_compile_unsupported_backend_warns_once_and_falls_back
+  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:163: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
+    trainer = Trainer(
+
+tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\torch\_inductor\lowering.py:2540: FutureWarning: `torch._prims_common.check` is deprecated and will be removed in the future. Please use `torch._check*` functions instead.
+    check(
+
+tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
+  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:1941: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (InductorError: InvalidCxxCompiler: Compiler: cl is not found.
+  
+  Set TORCHDYNAMO_VERBOSE=1 for the full Dynamo stack trace (please do this especially if you're reporting a bug to PyTorch). For even more developer context, set TORCH_LOGS="+dynamo"
+  ). Falling back to eager execution for the rest of training instead of crashing. Set compile=False to skip this attempt entirely next time.
+    total, breakdown = self._get_composite_fn()()
+
+tests/test_trainer.py::TestTrainerLiveDashboard::test_live_dashboard_full_training_run_renders_and_exports_log[tensorflow]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\keras\src\optimizers\base_optimizer.py:857: UserWarning: Gradients do not exist for variables ['dense_109/bias:0'] when minimizing the loss. If using `model.compile()`, did you forget to provide a `loss` argument?
+    warnings.warn(
+
+tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
+tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[tensorflow]
+tests/test_trainer.py::TestTrainerLBFGSPhase::test_lbfgs_phase_runs_and_stays_finite[tensorflow]
+  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:2412: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physai[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
+    warnings.warn(
+
+tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[paddle]
+tests/test_trainer.py::TestTrainerLBFGSPhase::test_lbfgs_phase_runs_and_stays_finite[paddle]
+  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:2310: UserWarning: True L-BFGS fine-tuning is not yet wired up for the paddle backend (paddle.incubate.optimizer.functional.minimize_lbfgs has a functional, flatten-all-params calling convention that needs its own tested integration, not a blind port of the torch/tf paths). Falling back to low-LR fine-tuning.
+    warnings.warn(
+
+tests/test_api_rewrites.py::test_library_does_not_use_removed_tensorflow_apis_with_replacements
+tests/test_api_rewrites.py::test_library_does_not_use_removed_tensorflow_apis_with_replacements
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\tensorflow\tools\compatibility\tf_upgrade_v2.py:1455: DeprecationWarning: ast.Str is deprecated and will be removed in Python 3.14; use ast.Constant instead
+    arg_value_ast=ast.Str("NHWC")),
+
+tests/test_api_rewrites.py::test_library_does_not_use_removed_tensorflow_apis_with_replacements
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\tensorflow\tools\compatibility\tf_upgrade_v2.py:1459: DeprecationWarning: ast.Str is deprecated and will be removed in Python 3.14; use ast.Constant instead
+    arg_value_ast=ast.Str("NHWC")),
+
+tests/test_api_rewrites.py::test_library_does_not_use_removed_tensorflow_apis_with_replacements
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\tensorflow\tools\compatibility\tf_upgrade_v2.py:1496: DeprecationWarning: ast.Str is deprecated and will be removed in Python 3.14; use ast.Constant instead
+    arg_value_ast=ast.Str("h5")),
+
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: Assert.__init__ missing 1 required positional argument: 'test'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: GeneratorExp.__init__ missing 1 required positional argument: 'elt'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: comprehension.__init__ missing 1 required positional argument: 'target'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: comprehension.__init__ missing 1 required positional argument: 'is_async'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: comprehension.__init__ missing 1 required positional argument: 'iter'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: Compare.__init__ missing 1 required positional argument: 'left'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: Expr.__init__ missing 1 required positional argument: 'value'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+  C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\gast\astn.py:20: DeprecationWarning: ListComp.__init__ missing 1 required positional argument: 'elt'. This will become an error in Python 3.15.
+    new_node = getattr(to, cls)()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================================== 2696 passed, 54 skipped, 1 xpassed, 752 warnings in 503.89s (0:08:23) ===========================================
+
+pytest .\tests\test_equations_vs_reference.py -n auto -v --instafail
+==================================================================== test session starts ====================================================================
+platform win32 -- Python 3.13.3, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\DELL\AppData\Local\Programs\Python\Python313\python.exe
+cachedir: .pytest_cache
+rootdir: D:\desktop2\public-impact\python-packages\physai-library
+configfile: pyproject.toml
+plugins: anyio-4.9.0, hydra-core-1.3.8, jaxtyping-0.3.11, langsmith-0.3.42, cov-7.1.0, instafail-0.5.0, timeout-2.4.0, xdist-3.9.0, zarr-3.4.2
+6 workers [181 items]   
+scheduling tests via LoadScheduling
+
+tests/test_equations_vs_reference.py::test_dirac_reference_matrices_are_a_valid_representation[1] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[euler_tricomi] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[allen_cahn] 
+tests/test_equations_vs_reference.py::test_einstein_efe_alias_is_the_same_class 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[klein_gordon_nonlinear_2d] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[gierer_meinhardt] 
+[gw1] [  0%] PASSED tests/test_equations_vs_reference.py::test_einstein_efe_alias_is_the_same_class 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[poisson] 
+[gw0] [  1%] PASSED tests/test_equations_vs_reference.py::test_dirac_reference_matrices_are_a_valid_representation[1] 
+tests/test_equations_vs_reference.py::test_dirac_reference_matrices_are_a_valid_representation[2] 
+[gw0] [  1%] PASSED tests/test_equations_vs_reference.py::test_dirac_reference_matrices_are_a_valid_representation[2] 
+tests/test_equations_vs_reference.py::test_dirac_reference_matrices_are_a_valid_representation[3] 
+[gw0] [  2%] PASSED tests/test_equations_vs_reference.py::test_dirac_reference_matrices_are_a_valid_representation[3] 
+tests/test_equations_vs_reference.py::test_einstein_reference_is_right_de_sitter 
+[gw0] [  2%] PASSED tests/test_equations_vs_reference.py::test_einstein_reference_is_right_de_sitter 
+tests/test_equations_vs_reference.py::test_einstein_reference_is_right_schwarzschild 
+[gw2] [  3%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[euler_tricomi] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[stokes] 
+[gw0] [  3%] PASSED tests/test_equations_vs_reference.py::test_einstein_reference_is_right_schwarzschild 
+tests/test_equations_vs_reference.py::test_einstein_field_matches_reference[vacuum+Lambda] 
+[gw1] [  4%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[poisson] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[helmholtz] 
+[gw1] [  4%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[helmholtz] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[darcy] 
+[gw3] [  5%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[allen_cahn] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[cahn_hilliard] 
+[gw5] [  6%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[klein_gordon_nonlinear_2d] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[sine_gordon_2d] 
+[gw3] [  6%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[cahn_hilliard] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[cahn_hilliard_2d] 
+[gw5] [  7%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[sine_gordon_2d] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[phonon] 
+[gw4] [  7%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[gierer_meinhardt] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[fitzhugh_nagumo[documented form]] 
+[gw1] [  8%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[darcy] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[biharmonic] 
+[gw2] [  8%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[stokes] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[brinkman_darcy] 
+[gw4] [  9%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[fitzhugh_nagumo[documented form]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[perona_malik] 
+[gw2] [  9%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[brinkman_darcy] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[heat] 
+[gw4] [ 10%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[perona_malik] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[dendritic_solidification[documented form]] 
+[gw3] [ 11%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[cahn_hilliard_2d] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[porous_medium] 
+[gw3] [ 11%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[porous_medium] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[phase_field_crystal] 
+[gw2] [ 12%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[heat] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[reaction_diffusion[default R]] 
+[gw2] [ 12%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[reaction_diffusion[default R]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[reaction_diffusion[custom R]] 
+[gw2] [ 13%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[reaction_diffusion[custom R]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[fisher_kpp] 
+[gw2] [ 13%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[fisher_kpp] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[shallow_water_2d] 
+[gw2] [ 14%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[shallow_water_2d] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[boussinesq_convection] 
+[gw4] [ 14%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[dendritic_solidification[documented form]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[wave] 
+[gw4] [ 15%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[wave] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[viscous_wave] 
+[gw1] [ 16%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[biharmonic] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[biharmonic_steady] 
+[gw2] [ 16%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[boussinesq_convection] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[relativistic_fluid[c=1]] 
+[gw5] [ 17%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[phonon] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[advection] 
+[gw4] [ 17%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[viscous_wave] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[klein_gordon] 
+[gw2] [ 18%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[relativistic_fluid[c=1]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[relativistic_fluid[c=3]] 
+[gw5] [ 18%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[advection] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[advection[float64 velocity]] 
+[gw5] [ 19%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[advection[float64 velocity]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[burgers] 
+[gw4] [ 19%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[klein_gordon] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[complex_ginzburg_landau_2d] 
+[gw5] [ 20%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[burgers] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[burgers_2d] 
+[gw2] [ 20%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[relativistic_fluid[c=3]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[quantum_relativistic_fluid] 
+[gw0] [ 21%] PASSED tests/test_equations_vs_reference.py::test_einstein_field_matches_reference[vacuum+Lambda] 
+tests/test_equations_vs_reference.py::test_einstein_field_matches_reference[Lambda+T] 
+[gw4] [ 22%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[complex_ginzburg_landau_2d] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[radhakrishnan_kundu_lakshmanan[documented form]] 
+[gw5] [ 22%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[burgers_2d] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[drift_diffusion_poisson] 
+[gw5] [ 23%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[drift_diffusion_poisson] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[black_scholes_2d] 
+[gw4] [ 23%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[radhakrishnan_kundu_lakshmanan[documented form]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[bose_einstein[harmonic trap]] 
+[gw5] [ 24%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[black_scholes_2d] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[heston_volatility] 
+[gw4] [ 24%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[bose_einstein[harmonic trap]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[bose_einstein[custom trap]] 
+[gw5] [ 25%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[heston_volatility] 
+tests/test_equations_vs_reference.py::test_residual_matches_its_own_documented_form[NOTSET] 
+[gw5] [ 25%] SKIPPED tests/test_equations_vs_reference.py::test_residual_matches_its_own_documented_form[NOTSET] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[helmholtz:k] 
+[gw5] [ 26%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[helmholtz:k] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[stokes:mu] 
+[gw4] [ 27%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[bose_einstein[custom trap]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[dirac[1+1D]] 
+[gw1] [ 27%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[biharmonic_steady] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[eikonal] 
+[gw5] [ 28%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[stokes:mu] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[brinkman_darcy:mu_eff] 
+[gw1] [ 28%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[eikonal] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[heat:alpha] 
+[gw4] [ 29%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[dirac[1+1D]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[dirac[2+1D]] 
+[gw1] [ 29%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[heat:alpha] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[reaction_diffusion[default R]:D] 
+[gw5] [ 30%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[brinkman_darcy:mu_eff] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[brinkman_darcy:darcy_coeff] 
+[gw1] [ 30%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[reaction_diffusion[default R]:D] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[reaction_diffusion[custom R]:D] 
+[gw2] [ 31%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[quantum_relativistic_fluid] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[fermi_gas[m=1]] 
+[gw1] [ 32%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[reaction_diffusion[custom R]:D] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fisher_kpp:D] 
+[gw5] [ 32%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[brinkman_darcy:darcy_coeff] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[cahn_hilliard_2d:gamma] 
+[gw1] [ 33%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fisher_kpp:D] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fisher_kpp:r] 
+[gw4] [ 33%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[dirac[2+1D]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[dirac[3+1D]] 
+[gw1] [ 34%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fisher_kpp:r] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[allen_cahn:epsilon] 
+[gw2] [ 34%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[fermi_gas[m=1]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[fermi_gas[m=1.7]] 
+[gw5] [ 35%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[cahn_hilliard_2d:gamma] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[porous_medium:m] 
+[gw2] [ 35%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[fermi_gas[m=1.7]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[schrodinger] 
+[gw5] [ 36%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[porous_medium:m] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[phase_field_crystal:epsilon] 
+[gw1] [ 37%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[allen_cahn:epsilon] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[cahn_hilliard:epsilon] 
+[gw2] [ 37%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[schrodinger] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[nls] 
+[gw2] [ 38%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[nls] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[nlse_2d] 
+[gw1] [ 38%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[cahn_hilliard:epsilon] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gray_scott:k] 
+[gw2] [ 39%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[nlse_2d] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fitzhugh_nagumo[documented form]:D_v] 
+[gw1] [ 39%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gray_scott:k] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gierer_meinhardt:D_a] 
+[gw2] [ 40%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fitzhugh_nagumo[documented form]:D_v] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fitzhugh_nagumo[documented form]:D_w] 
+[gw1] [ 40%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gierer_meinhardt:D_a] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gierer_meinhardt:D_i] 
+[gw2] [ 41%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fitzhugh_nagumo[documented form]:D_w] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fitzhugh_nagumo[documented form]:a] 
+[gw1] [ 41%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gierer_meinhardt:D_i] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gierer_meinhardt:mu_a] 
+[gw2] [ 42%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fitzhugh_nagumo[documented form]:a] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fitzhugh_nagumo[documented form]:b] 
+[gw1] [ 43%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gierer_meinhardt:mu_a] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gierer_meinhardt:mu_i] 
+[gw2] [ 43%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fitzhugh_nagumo[documented form]:b] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fitzhugh_nagumo[documented form]:I] 
+[gw1] [ 44%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gierer_meinhardt:mu_i] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gierer_meinhardt:rho_a] 
+[gw2] [ 44%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fitzhugh_nagumo[documented form]:I] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[perona_malik:K] 
+[gw1] [ 45%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gierer_meinhardt:rho_a] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dendritic_solidification[documented form]:epsilon] 
+[gw2] [ 45%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[perona_malik:K] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[klein_gordon:c] 
+[gw2] [ 46%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[klein_gordon:c] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[klein_gordon:m] 
+[gw2] [ 46%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[klein_gordon:m] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[klein_gordon_nonlinear_2d:m] 
+[gw0] [ 47%] PASSED tests/test_equations_vs_reference.py::test_einstein_field_matches_reference[Lambda+T] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[kdv] 
+[gw2] [ 48%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[klein_gordon_nonlinear_2d:m] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[klein_gordon_nonlinear_2d:gamma] 
+[gw2] [ 48%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[klein_gordon_nonlinear_2d:gamma] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[phonon:mass] 
+[gw4] [ 49%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[dirac[3+1D]] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[fokker_planck] 
+[gw3] [ 49%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[phase_field_crystal] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[swift_hohenberg] 
+[gw3] [ 50%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[swift_hohenberg] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[gray_scott] 
+[gw0] [ 50%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[kdv] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[kuramoto_sivashinsky] 
+[gw1] [ 51%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dendritic_solidification[documented form]:epsilon] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dendritic_solidification[documented form]:K] 
+[gw3] [ 51%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[gray_scott] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[burgers:nu] 
+[gw1] [ 52%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dendritic_solidification[documented form]:K] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[wave:c] 
+[gw4] [ 53%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[fokker_planck] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[fokker_planck_2d] 
+[gw0] [ 53%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[kuramoto_sivashinsky] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[kadomtsev_petviashvili] 
+[gw3] [ 54%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[burgers:nu] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[burgers_2d:nu] 
+[gw4] [ 54%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[fokker_planck_2d] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[kadomtsev_petviashvili:lam] 
+[gw1] [ 55%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[wave:c] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[viscous_wave:c] 
+[gw3] [ 55%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[burgers_2d:nu] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[kuramoto_sivashinsky:alpha] 
+[gw0] [ 56%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[kadomtsev_petviashvili] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[boussinesq_wave] 
+[gw4] [ 56%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[kadomtsev_petviashvili:lam] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[regularised_long_wave:mu] 
+[gw3] [ 57%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[kuramoto_sivashinsky:alpha] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[kuramoto_sivashinsky:beta] 
+[gw4] [ 58%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[regularised_long_wave:mu] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[navier_stokes:rho] 
+[gw3] [ 58%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[kuramoto_sivashinsky:beta] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[euler:gamma] 
+[gw0] [ 59%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[boussinesq_wave] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[regularised_long_wave] 
+[gw0] [ 59%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[regularised_long_wave] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[navier_stokes] 
+[gw1] [ 60%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[viscous_wave:c] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[viscous_wave:nu] 
+[gw4] [ 60%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[navier_stokes:rho] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[navier_stokes:mu] 
+[gw1] [ 61%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[viscous_wave:nu] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[boussinesq_convection:Ra] 
+[gw2] [ 61%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[phonon:mass] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[phonon:spring_constant] 
+[gw3] [ 62%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[euler:gamma] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[shallow_water_2d:g] 
+[gw4] [ 62%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[navier_stokes:mu] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[quantum_relativistic_fluid:speed_of_light] 
+[gw2] [ 63%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[phonon:spring_constant] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[phonon:lattice_spacing] 
+[gw3] [ 64%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[shallow_water_2d:g] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[boussinesq_convection:Pr] 
+[gw2] [ 64%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[phonon:lattice_spacing] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[advection:velocity] 
+[gw2] [ 65%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[advection:velocity] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[advection[float64 velocity]:velocity] 
+[gw2] [ 65%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[advection[float64 velocity]:velocity] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fermi_gas[m=1.7]:mass] 
+[gw2] [ 66%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fermi_gas[m=1.7]:mass] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fermi_gas[m=1.7]:hbar] 
+[gw1] [ 66%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[boussinesq_convection:Ra] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[relativistic_fluid[c=1]:speed_of_light] 
+[gw2] [ 67%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fermi_gas[m=1.7]:hbar] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fermi_gas[m=1.7]:spin_degeneracy] 
+[gw2] [ 67%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fermi_gas[m=1.7]:spin_degeneracy] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[schrodinger:hbar] 
+[gw2] [ 68%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[schrodinger:hbar] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[schrodinger:mass] 
+[gw0] [ 69%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[navier_stokes] 
+tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[euler] 
+[gw1] [ 69%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[relativistic_fluid[c=1]:speed_of_light] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[relativistic_fluid[c=3]:speed_of_light] 
+[gw3] [ 70%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[boussinesq_convection:Pr] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fermi_gas[m=1]:mass] 
+[gw2] [ 70%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[schrodinger:mass] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[nls:hbar] 
+[gw3] [ 71%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fermi_gas[m=1]:mass] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fermi_gas[m=1]:hbar] 
+[gw2] [ 71%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[nls:hbar] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[complex_ginzburg_landau_2d:c3] 
+[gw1] [ 72%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[relativistic_fluid[c=3]:speed_of_light] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[nlse_2d:beta] 
+[gw3] [ 72%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fermi_gas[m=1]:hbar] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fermi_gas[m=1]:spin_degeneracy] 
+[gw0] [ 73%] PASSED tests/test_equations_vs_reference.py::test_residual_matches_textbook_equation[euler] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[nls:mass] 
+[gw3] [ 74%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fermi_gas[m=1]:spin_degeneracy] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[radhakrishnan_kundu_lakshmanan[documented form]:beta] 
+[gw1] [ 74%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[nlse_2d:beta] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[complex_ginzburg_landau_2d:c1] 
+[gw2] [ 75%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[complex_ginzburg_landau_2d:c3] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[radhakrishnan_kundu_lakshmanan[documented form]:alpha] 
+[gw0] [ 75%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[nls:mass] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[nls:g] 
+[gw1] [ 76%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[complex_ginzburg_landau_2d:c1] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[harmonic trap]:mass] 
+[gw0] [ 76%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[nls:g] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[harmonic trap]:interaction_g] 
+[gw3] [ 77%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[radhakrishnan_kundu_lakshmanan[documented form]:beta] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[radhakrishnan_kundu_lakshmanan[documented form]:gamma] 
+[gw2] [ 77%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[radhakrishnan_kundu_lakshmanan[documented form]:alpha] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[harmonic trap]:hbar] 
+[gw1] [ 78%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[harmonic trap]:mass] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[harmonic trap]:trap_omega] 
+[gw0] [ 79%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[harmonic trap]:interaction_g] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[custom trap]:mass] 
+[gw3] [ 79%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[radhakrishnan_kundu_lakshmanan[documented form]:gamma] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[custom trap]:hbar] 
+[gw1] [ 80%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[harmonic trap]:trap_omega] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[1+1D]:mass] 
+[gw2] [ 80%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[harmonic trap]:hbar] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[custom trap]:interaction_g] 
+[gw4] [ 81%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[quantum_relativistic_fluid:speed_of_light] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[quantum_relativistic_fluid:mass] 
+[gw0] [ 81%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[custom trap]:mass] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[1+1D]:speed_of_light] 
+[gw3] [ 82%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[custom trap]:hbar] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[1+1D]:hbar] 
+[gw1] [ 82%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[1+1D]:mass] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[2+1D]:mass] 
+[gw2] [ 83%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[bose_einstein[custom trap]:interaction_g] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[2+1D]:speed_of_light] 
+[gw5] [ 83%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[phase_field_crystal:epsilon] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[swift_hohenberg:r] 
+[gw4] [ 84%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[quantum_relativistic_fluid:mass] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[quantum_relativistic_fluid:hbar] 
+[gw3] [ 85%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[1+1D]:hbar] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[3+1D]:mass] 
+[gw5] [ 85%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[swift_hohenberg:r] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gray_scott:D_u] 
+[gw0] [ 86%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[1+1D]:speed_of_light] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[2+1D]:hbar] 
+[gw1] [ 86%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[2+1D]:mass] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[3+1D]:speed_of_light] 
+[gw2] [ 87%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[2+1D]:speed_of_light] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[3+1D]:hbar] 
+[gw5] [ 87%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gray_scott:D_u] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gray_scott:D_v] 
+[gw4] [ 88%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[quantum_relativistic_fluid:hbar] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fokker_planck_2d:drift] 
+[gw5] [ 88%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gray_scott:D_v] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gray_scott:F] 
+[gw4] [ 89%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fokker_planck_2d:drift] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[black_scholes_2d:r] 
+[gw0] [ 90%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[2+1D]:hbar] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[drift_diffusion_poisson:D_n] 
+[gw5] [ 90%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[gray_scott:F] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[black_scholes_2d:sigma1] 
+[gw4] [ 91%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[black_scholes_2d:r] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[black_scholes_2d:sigma2] 
+[gw5] [ 91%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[black_scholes_2d:sigma1] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[heston_volatility:r] 
+[gw4] [ 92%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[black_scholes_2d:sigma2] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[heston_volatility:kappa] 
+[gw5] [ 92%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[heston_volatility:r] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[heston_volatility:theta] 
+[gw4] [ 93%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[heston_volatility:kappa] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[heston_volatility:sigma] 
+[gw5] [ 93%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[heston_volatility:theta] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[heston_volatility:rho] 
+[gw4] [ 94%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[heston_volatility:sigma] 
+tests/test_equations_vs_reference.py::test_every_registry_name_is_covered 
+[gw4] [ 95%] PASSED tests/test_equations_vs_reference.py::test_every_registry_name_is_covered 
+[gw5] [ 95%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[heston_volatility:rho] 
+[gw0] [ 96%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[drift_diffusion_poisson:D_n] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[black_scholes_2d:rho] 
+[gw0] [ 96%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[black_scholes_2d:rho] 
+[gw3] [ 97%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[3+1D]:mass] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fokker_planck_2d:D] 
+[gw3] [ 97%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[fokker_planck_2d:D] 
+[gw1] [ 98%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[3+1D]:speed_of_light] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[drift_diffusion_poisson:mu_n] 
+[gw2] [ 98%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dirac[3+1D]:hbar] 
+tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[drift_diffusion_poisson:scaling_factor] 
+[gw1] [ 99%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[drift_diffusion_poisson:mu_n] 
+[gw2] [100%] PASSED tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[drift_diffusion_poisson:scaling_factor] 
+
+========================================================= 180 passed, 1 skipped in 95.68s (0:01:35) =========================================================
+
+================================================================== test session starts ===================================================================
+platform linux -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0
+rootdir: /teamspace/studios/this_studio/physai-library
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.16.0, cov-7.1.0, xdist-3.9.0
+4 workers [4112 items] skipped                                                                                                                           
+.................................................................................................................................................. [  3%]
+....................................................................s..................................................s.......................... [  7%]
+.................................................................................................................................................. [ 10%]
+.................................................................................................................................................. [ 14%]
+.................................................................................................................................................. [ 17%]
+.................................................................................................................................................. [ 21%]
+.................................................s................................................................................................ [ 24%]
+.................................................................................................................................................. [ 28%]
+.....................................ssss.s.......s............................................................................................... [ 31%]
+............................................s.........................................................................................F........... [ 35%]
+.................................................................................................................................................. [ 39%]
+.................................................................................................................................................. [ 42%]
+.................................................................................................................................................. [ 46%]
+.................................................x...............................xx...x...................x..x..........x..........xx.x..x......xx [ 49%]
+....xx.x.......x.x....x........................................................................................................................... [ 53%]
+.................................................................................................................................................. [ 56%]
+.................................................................................................................................................. [ 60%]
+................................................................sssss.ssssss.ssssssssss........................................................... [ 63%]
+...........................ssssss..............ssssss.ss.ssssssssss.....................................................sss....................... [ 67%]
+.................................................................................................................................................. [ 71%]
+.................................................................................................................................................. [ 74%]
+.................................................................................................................................................. [ 78%]
+.................................................................................................................................................. [ 81%]
+.................................................................................................................................................. [ 85%]
+.................................................................................................................................................. [ 88%]
+....................................................................................................s............................................. [ 92%]
+.........................................................................................................................s............s........... [ 95%]
+..........................................................................................................................ss...................X.. [ 99%]
+........................                                                                                                                           [100%]
+======================================================================== FAILURES ========================================================================
+_______________________________________________________ test_memory_estimator_tracks_measured_peak _______________________________________________________
+[gw3] linux -- Python 3.13.13 /teamspace/studios/this_studio/.venv/bin/python3
+
+torch_backend_framework = <module 'torch' from '/teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/torch/__init__.py'>
+
+    def test_memory_estimator_tracks_measured_peak(torch_backend_framework):
+        """Estimator must stay within a small factor of real torch peak memory (CPU RSS)."""
+        code = textwrap.dedent("""
+            import json, re, numpy as np
+            def hwm():
+                return int(re.search(r"VmHWM:\\s+(\\d+) kB", open("/proc/self/status").read()).group(1)) * 1024
+            def reset_hwm():
+                open("/proc/self/clear_refs", "w").write("5")
+            from physai.backends import get_backend
+            from physai.models.pinn import PINN
+            from physai.core.pde_residual import build_residual
+            from physai.core.auto_optimizer import _estimate_training_bytes, ModelConfig, get_pde_meta
+            b = get_backend("torch"); n, w, d, dim = 16384, 128, 5, 2
+            ls = (dim,) + (w,) * d + (1,)
+            m = PINN(b, layer_sizes=ls, activation="tanh", use_residual=False)
+            x = b.tensor(np.random.rand(n, dim).astype(np.float32))
+            reset_hwm(); base = hwm()
+            r = build_residual("poisson", b)(m.model_fn, x)
+            (r ** 2).mean().backward()
+            peak = hwm()
+            mc = ModelConfig(arch="pinn", layer_sizes=ls, activation="tanh", use_residual=False)
+            est = _estimate_training_bytes(mc, get_pde_meta("poisson"), dim, n, "float32", False, n)
+            print(json.dumps({"measured": peak - base, "est": est}))
+        """)
+        try:   # peak-RSS reset needs Linux /proc; maxrss is inherited across fork and unusable
+            open("/proc/self/clear_refs", "w").write("5")
+        except OSError:
+            pytest.skip("needs resettable /proc VmHWM (Linux)")
+        # The measurement needs a standalone child process. MPI/PMI launchers
+        # inject client variables that can make that child try to join a parent
+        # job even though it was launched as an ordinary Python subprocess.
+        subprocess_env = os.environ.copy()
+        for key in tuple(subprocess_env):
+            if key.startswith(("PMI_", "PMIX_", "OMPI_")):
+                subprocess_env.pop(key)
+        out = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True,
+            timeout=300, env=subprocess_env,
+        )
+>       assert out.returncode == 0, out.stderr[-500:]
+E       AssertionError: Traceback (most recent call last):
+E           File "<string>", line 7, in <module>
+E             from physai.backends import get_backend
+E         ModuleNotFoundError: No module named 'physai'
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/teamspace/studios/this_studio/.venv/bin/python3', '-c', '\nimport json, re, numpy as np\ndef ..., line 7, in <module>\n    from physai.backends import get_backend\nModuleNotFoundError: No module named \'physai\'\n').returncode
+
+tests/test_hardware_aware.py:319: AssertionError
+==================================================================== warnings summary ====================================================================
+tests/test_trainer.py:382
+tests/test_trainer.py:382
+tests/test_trainer.py:382
+tests/test_trainer.py:382
+  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:382: PytestUnknownMarkWarning: Unknown pytest.mark.timeout - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.timeout(600)  # eager jax/tf training is slow; avoid false timeout kills
+
+tests/test_trainer.py:393
+tests/test_trainer.py:393
+tests/test_trainer.py:393
+tests/test_trainer.py:393
+  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:393: PytestUnknownMarkWarning: Unknown pytest.mark.timeout - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.timeout(600)  # eager jax/tf training is slow; avoid false timeout kills
+
+tests/test_trainer.py:1070
+tests/test_trainer.py:1070
+tests/test_trainer.py:1070
+tests/test_trainer.py:1070
+  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:1070: PytestUnknownMarkWarning: Unknown pytest.mark.timeout - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.timeout(600)  # eager jax/tf training is slow; avoid false timeout kills
+
+tests/test_auto_solver.py: 11 warnings
+tests/test_backend_grad_modes.py: 46 warnings
+tests/test-backend/tf_test.py: 13 warnings
+tests/test-trainer-backend/tf_train_test.py: 11 warnings
+tests/test_inverse.py: 11 warnings
+tests/test_trainer.py: 46 warnings
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: Attribute.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_auto_solver.py: 7 warnings
+tests/test_backend_grad_modes.py: 31 warnings
+tests/test-backend/tf_test.py: 7 warnings
+tests/test-trainer-backend/tf_train_test.py: 7 warnings
+tests/test_inverse.py: 7 warnings
+tests/test_trainer.py: 31 warnings
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: Call.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_auto_solver.py: 3 warnings
+tests/test-backend/tf_test.py: 3 warnings
+tests/test-trainer-backend/tf_train_test.py: 3 warnings
+tests/test_inverse.py: 3 warnings
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: keyword.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_auto_solver.py::test_autosolve_fits_data_and_returns_named_evaluation_values[tensorflow]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test-backend/tf_test.py::TestAutodiff::test_jacobian
+tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_train_produces_finite_history
+tests/test_inverse.py::TestInverseResidual::test_substitutes_value_and_restores_attribute[tensorflow]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: Try.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_auto_solver.py: 1 warning
+tests/test_backend_grad_modes.py: 4 warnings
+tests/test-backend/tf_test.py: 1 warning
+tests/test-trainer-backend/tf_train_test.py: 1 warning
+tests/test_inverse.py: 1 warning
+tests/test_trainer.py: 4 warnings
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: FunctionDef.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[torch_backend-TorchBackend]
+tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_grad_norm_adapts_weights_and_stays_finite[torch]
+tests/test_hardware_aware.py::test_trainer_minibatch_trains_and_full_batch_is_default
+tests/test_pde_residual.py::test_cahn_hilliard_2d_tanh_front_manufactured_solution[torch]
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/torch/_decomp/decompositions_for_jvp.py:93: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    graph = torch.jit._script.script(decomp_fn).graph
+
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[torch_backend-TorchBackend]
+tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_grad_norm_adapts_weights_and_stays_finite[torch]
+tests/test_hardware_aware.py::test_trainer_minibatch_trains_and_full_batch_is_default
+tests/test_pde_residual.py::test_cahn_hilliard_2d_tanh_front_manufactured_solution[torch]
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/torch/jit/_recursive.py:991: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    return torch.jit._script.script(fn, _rcb=rcb)
+
+tests/test_backend_grad_modes.py: 5 warnings
+tests/test_trainer.py: 5 warnings
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: Tuple.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: GeneratorExp.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: Assert.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: Compare.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: Store.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_backend_grad_modes.py: 13 warnings
+tests/test_trainer.py: 13 warnings
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: Load.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: Expr.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_backend_grad_modes.py: 4 warnings
+tests/test-backend/tf_test.py: 2 warnings
+tests/test_trainer.py: 4 warnings
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: Constant.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: Dict.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_scalar_functions[tensorflow_backend-TensorFlowBackend]
+tests/test_trainer.py::TestTrainerDiffMode::test_spatial_grad_finite_across_modes[tensorflow-forward]
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: ListComp.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: BinOp.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/gast/astn.py:23: DeprecationWarning: Lambda.__init__ got an unexpected keyword argument '___pyct_anno'. Support for arbitrary keyword arguments is deprecated and will be removed in Python 3.15.
+    new_node = cls(
+
+tests/test-model/test_hamiltonian_models.py::test_lnn_builds_and_trains_through_the_shared_trainer
+tests/test_trainer.py::TestTrainerSpectralElement::test_train_dispatches_to_spectral_element_loop_and_saves_checkpoint
+tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+    warn_once(FP_FUSION_DEFAULT_WARNING)
+
+tests/test-trainer-backend/jax_train_test.py::TestTrainerJAX::test_grad_clip_norm_path_runs_without_error
+  /teamspace/studios/this_studio/physai-library/src/physai/trainer.py:2217: UserWarning: Trainer(compile=True): the first jax.jit call failed (TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]
+  The error occurred while tracing the function step at /teamspace/studios/this_studio/physai-library/src/physai/trainer.py:2143 for jit. This concrete value was not available in Python because it depends on the values of the arguments params['params']['Dense_0']['bias'], params['params']['Dense_0']['kernel'], params['params']['Dense_1']['bias'], params['params']['Dense_1']['kernel'], params['params']['Dense_2']['bias'], params['params']['Dense_2']['kernel'], params['params']['Dense_3']['bias'], params['params']['Dense_3']['kernel'], params['params']['Dense_4']['bias'], params['params']['Dense_4']['kernel'], params['params']['Dense_5']['bias'], params['params']['Dense_5']['kernel'], weights[0], and weights[1].
+  See https://docs.jax.dev/en/latest/101/errors.html#jax.errors.TracerArrayConversionError). Falling back to eager execution for the rest of training. Set compile=False to skip this attempt next time.
+    return self._step_jax()
+
+tests/test_discovery.py::test_burgers_strong_form_low_noise[savgol]
+  /teamspace/studios/this_studio/physai-library/tests/test_discovery.py:318: UserWarning: [u] the data are nearly noise-free but the held-out error is 0.106 with 2 terms: the true equation is likely outside the library (e.g. non-conservative terms need method='strong' with derivative_factors=2, or a larger max_derivative/max_power).
+    r = discover_pde(_noisy(u, 0.005), c, periodic=True, method="strong",
+
+tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
+tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[tensorflow]
+tests/test_trainer.py::TestTrainerLBFGSPhase::test_lbfgs_phase_runs_and_stays_finite[tensorflow]
+  /teamspace/studios/this_studio/physai-library/src/physai/trainer.py:2412: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physai[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
+    warnings.warn(
+
+tests/test_hardware_aware.py::test_trainer_minibatch_trains_and_full_batch_is_default
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/torch/autograd/graph.py:1113: UserWarning: Attempting to run cuBLAS, but there was no current CUDA context! Attempting to set the primary context... (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/cuda/CublasHandlePool.cpp:821.)
+    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+
+tests/test_hardware_aware.py::test_minibatch_ignored_with_warning_under_compile
+  /teamspace/studios/this_studio/physai-library/tests/test_hardware_aware.py:411: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
+    tr = Trainer(b, cfg, m, build_residual("poisson", b), collocation_points=pts, compile=True)
+
+tests/test_losses.py::TestRegularisationLosses::test_sobolev_loss_positive_for_nonconstant_function
+  /teamspace/studios/this_studio/physai-library/tests/test_losses.py:237: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+    out = float(sobolev_loss(backend, model_fn, x, grad_fn, order=1, weight=1.0))
+
+tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[paddle]
+tests/test_trainer.py::TestTrainerLBFGSPhase::test_lbfgs_phase_runs_and_stays_finite[paddle]
+  /teamspace/studios/this_studio/physai-library/src/physai/trainer.py:2310: UserWarning: True L-BFGS fine-tuning is not yet wired up for the paddle backend (paddle.incubate.optimizer.functional.minimize_lbfgs has a functional, flatten-all-params calling convention that needs its own tested integration, not a blind port of the torch/tf paths). Falling back to low-LR fine-tuning.
+    warnings.warn(
+
+tests/test_simulator.py::test_2d_pde_and_errors
+tests/test_simulator.py::test_morph_endpoints_function_and_implicit
+tests/test_tensor_engine.py::test_raised_derivative_and_box_operator[jax]
+tests/test_trainer.py::TestTrainerTrainingLoop::test_loss_is_finite_and_history_populated[tensorflow]
+tests/test_utils_and_viz.py::test_animate_nd_field_project_mode
+tests/test_utils_and_viz.py::test_animate_nd_field_save
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/matplotlib/animation.py:920: UserWarning: Animation was deleted without rendering anything. This is most likely not intended. To prevent deletion, assign the Animation to a variable, e.g. `anim`, that exists until you output the Animation using `plt.show()` or `anim.save()`.
+    warnings.warn(
+
+tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite[torch]
+  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+    total, breakdown = trainer._composite()
+
+tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite[tensorflow]
+  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'tensorflow' (call set_tape(tape) with an open persistent GradientTape each step). Falling back to static (fixed) weights until it is.
+    total, breakdown = trainer._composite()
+
+tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite[paddle]
+  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'paddle' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+    total, breakdown = trainer._composite()
+
+tests/test_trainer.py::TestTrainerCompile::test_compile_unsupported_backend_warns_once_and_falls_back
+tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
+tests/test_trainer.py::TestTrainerCompile::test_get_composite_fn_returns_same_compiled_instance_across_calls
+  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:163: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
+    trainer = Trainer(
+
+tests/test_trainer.py::TestTrainerLiveDashboard::test_live_dashboard_full_training_run_renders_and_exports_log[tensorflow]
+  /teamspace/studios/this_studio/.venv/lib/python3.13/site-packages/keras/src/optimizers/base_optimizer.py:867: UserWarning: Gradients do not exist for variables ['dense_104/bias:0'] when minimizing the loss. If using `model.compile()`, did you forget to provide a `loss` argument?
+    warnings.warn(
+
+tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[torch]
+  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+    total, breakdown = trainer._composite()
+
+tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[tensorflow]
+  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'tensorflow' (call set_tape(tape) with an open persistent GradientTape each step). Falling back to static (fixed) weights until it is.
+    total, breakdown = trainer._composite()
+
+tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[paddle]
+  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'paddle' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+    total, breakdown = trainer._composite()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+===================================================================== tests coverage =====================================================================
+____________________________________________________ coverage: platform linux, python 3.13.13-final-0 ____________________________________________________
+
+Name                                        Stmts   Miss  Cover
+---------------------------------------------------------------
+src/physai/__init__.py                         18      0   100%
+src/physai/_rng.py                              9      0   100%
+src/physai/backends/__init__.py                34      8    76%
+src/physai/backends/_forward_ad.py             28      1    96%
+src/physai/backends/base.py                   112      3    97%
+src/physai/backends/jax_backend.py            274     30    89%
+src/physai/backends/paddle_backend.py         294     17    94%
+src/physai/backends/tensorflow_backend.py     382     32    92%
+src/physai/backends/torch_backend.py          263     44    83%
+src/physai/chat_setup.py                      141     59    58%
+src/physai/core/__init__.py                    12      0   100%
+src/physai/core/_tensor_parser.py             473    100    79%
+src/physai/core/auto_optimizer.py             622     59    91%
+src/physai/core/discover_ode.py               177     14    92%
+src/physai/core/discovery.py                  749     52    93%
+src/physai/core/inverse.py                    445     68    85%
+src/physai/core/latex_pde.py                  438     87    80%
+src/physai/core/losses.py                     364     30    92%
+src/physai/core/pde_residual.py              1478     70    95%
+src/physai/core/tensor_calculus.py           1360    378    72%
+src/physai/dashboard/__init__.py                2      0   100%
+src/physai/dashboard/live.py                  294     59    80%
+src/physai/domains/__init__.py                 13      2    85%
+src/physai/domains/angular_momentum.py        283     39    86%
+src/physai/domains/condensed.py               168      0   100%
+src/physai/domains/cosmology.py               185      0   100%
+src/physai/domains/eigenvalues.py             909    142    84%
+src/physai/domains/eqs_from_tfposa.py         419     30    93%
+src/physai/domains/fluids_plasma.py           349     27    92%
+src/physai/domains/nbody.py                   223      0   100%
+src/physai/domains/optics.py                  115      0   100%
+src/physai/domains/particle.py                206      0   100%
+src/physai/domains/qft.py                     449     10    98%
+src/physai/domains/quantum.py                 478    194    59%
+src/physai/domains/spectral.py                475    147    69%
+src/physai/domains/statsmech.py               375      0   100%
+src/physai/domains/stochastic.py              154      0   100%
+src/physai/experiment/__init__.py               8      0   100%
+src/physai/experiment/design.py               273     16    94%
+src/physai/experiment/fitting.py              491     54    89%
+src/physai/experiment/io.py                   855    190    78%
+src/physai/experiment/lineshapes.py           171      5    97%
+src/physai/experiment/preprocess.py           483     37    92%
+src/physai/experiment/signals.py              385     37    90%
+src/physai/geometry.py                        663    145    78%
+src/physai/hardware.py                        729    276    62%
+src/physai/integro/__init__.py                  8      0   100%
+src/physai/integro/classical.py               126     18    86%
+src/physai/integro/deep_ritz_nonlocal.py       27      5    81%
+src/physai/integro/dynamics.py                 61     12    80%
+src/physai/integro/grid.py                     78     19    76%
+src/physai/integro/operators.py                37      1    97%
+src/physai/integro/quadrature.py               66      2    97%
+src/physai/integro/residual.py                 53      3    94%
+src/physai/models/__init__.py                  11      0   100%
+src/physai/models/deep_ritz.py                327    110    66%
+src/physai/models/deeponet.py                 160     11    93%
+src/physai/models/fno.py                      324     84    74%
+src/physai/models/gnn.py                      450    113    75%
+src/physai/models/hnn.py                       81     19    77%
+src/physai/models/lnn.py                      164     48    71%
+src/physai/models/pinn.py                     104      2    98%
+src/physai/models/spectral_element.py         342     42    88%
+src/physai/models/spectralpinn.py              96     20    79%
+src/physai/models/sympnet.py                  433     99    77%
+src/physai/numerics/__init__.py                 6      1    83%
+src/physai/numerics/analysis.py               413    151    63%
+src/physai/numerics/solvers.py                812    337    58%
+src/physai/setup_notice.py                     60     35    42%
+src/physai/simulator.py                      1824    307    83%
+src/physai/solver_setup.py                    142     45    68%
+src/physai/solvers/__init__.py                  5      0   100%
+src/physai/solvers/auto_solver.py             849    358    58%
+src/physai/solvers/solver.py                  801    518    35%
+src/physai/trainer.py                        1356    285    79%
+src/physai/units/__init__.py                   10      0   100%
+src/physai/units/constants.py                  79      0   100%
+src/physai/units/dimcheck.py                  319     45    86%
+src/physai/units/dimensions.py                 87      0   100%
+src/physai/units/library.py                    43      0   100%
+src/physai/units/nondim.py                    367     22    94%
+src/physai/units/quantity.py                  142      1    99%
+src/physai/units/registry.py                  181      1    99%
+src/physai/units/systems.py                   150      8    95%
+src/physai/uq/__init__.py                      10      0   100%
+src/physai/uq/_problem.py                     226     34    85%
+src/physai/uq/bootstrap.py                     48      7    85%
+src/physai/uq/fisher.py                        80      9    89%
+src/physai/uq/mcmc.py                         116      9    92%
+src/physai/uq/plots.py                         34     27    21%
+src/physai/uq/priors.py                       127     32    75%
+src/physai/uq/profile.py                      141     34    76%
+src/physai/uq/propagate.py                     46      4    91%
+src/physai/uq/results.py                      118     55    53%
+src/physai/utils.py                           470     18    96%
+src/physai/verification/__init__.py             5      0   100%
+src/physai/verification/_grid.py              109     12    89%
+src/physai/verification/conservation.py       173     12    93%
+src/physai/verification/constraints.py        192     12    94%
+src/physai/verification/symmetry.py           315     17    95%
+src/physai/visualization.py                   295      9    97%
+src/physai/visualization_nd.py                303     20    93%
+src/physai/workbench_local.py                  57     30    47%
+---------------------------------------------------------------
+TOTAL                                       30287   5525    82%
+================================================================ short test summary info =================================================================
+FAILED tests/test_hardware_aware.py::test_memory_estimator_tracks_measured_peak - AssertionError: Traceback (most recent call last):
+============================== 1 failed, 4028 passed, 64 skipped, 19 xfailed, 1 xpassed, 378 warnings in 816.82s (0:13:36) ===============================

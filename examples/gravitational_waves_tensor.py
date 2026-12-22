@@ -32,6 +32,17 @@ def exact(points):
     return h
 
 
+def spatial_boundary_points(rng, per_face, dtype):
+    """Sample points on all 6 spatial faces of BOX over t in [0, T_END]."""
+    faces = []
+    for axis, (lo, hi) in enumerate(BOX):
+        for bound in (lo, hi):
+            bounds = list(BOX) + [(0.0, T_END)]
+            bounds[axis] = (bound, bound)
+            faces.append(uniform_points(rng, bounds, per_face, dtype))
+    return np.concatenate(faces, axis=0)
+
+
 def register():
     ctx = CadabraTensorContext()
     ctx.add_index_space("st", 4, metric_name="g", coordinates=("t", "x", "y", "z"),
@@ -53,16 +64,18 @@ def run(steps=MAX_EPOCHS, backend_name="torch", target=TARGET_LOSS):
     register()
     domain = DomainSpec(spatial_dims=3, bounds=BOX, time_domain=(0.0, T_END))
     spec = ProblemSpec(pde_name="gw_tt", model_arch="pinn", domain=domain, backend_name=backend_name,
-                       n_collocation=1024, n_bc_points=256, max_epochs=steps, target_loss=target)
+                       n_collocation=4096, n_bc_points=768, max_epochs=steps, target_loss=target)
     backend, config, dtype = auto_setup(spec, backend_name)
     backend.seed(0)
     model = pinn_from_config(backend, config)
     rng = np.random.default_rng(0)
     coll = uniform_points(rng, BOX + [(0.0, T_END)], config.training.n_collocation, dtype)
-    # a wave equation needs two time slices: h at t = 0 and at t = T_END
-    slices = {t: uniform_points(rng, BOX + [(t, t)], config.training.n_bc_points, dtype) for t in (0.0, T_END)}
+    # Time slices at t = 0 and t = T_END plus spatial boundary faces x, y, z = +/-1.
+    slices = {t: uniform_points(rng, BOX + [(t, t)], 512, dtype) for t in (0.0, T_END)}
+    bc_pts = spatial_boundary_points(rng, per_face=128, dtype=dtype)
     trainer = Trainer(
         backend, config, model, build_residual("gw_tt", backend), collocation_points=backend.tensor(coll),
+        bc_points=backend.tensor(bc_pts), bc_values=backend.tensor(exact(bc_pts)),
         ic_points=backend.tensor(slices[0.0]), ic_values=backend.tensor(exact(slices[0.0])),
         data_points=backend.tensor(slices[T_END]), data_values=backend.tensor(exact(slices[T_END])),
         log_every=500,

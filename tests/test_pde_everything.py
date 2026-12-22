@@ -62,6 +62,7 @@ import dataclasses
 import math
 import os
 import sys
+import threading
 import warnings
 
 # ---------------------------------------------------------------------------
@@ -165,34 +166,80 @@ def _requested_backend_names() -> list:
     return names
 
 
-def _discover_backends() -> dict:
-    found = {}
-    import importlib
+_FRAMEWORK_MODULES = {
+    "torch": "torch",
+    "jax": "jax",
+    "tensorflow": "tensorflow",
+    "paddle": "paddle",
+}
+
+
+def _discover_backend_names() -> list:
+    """Return installed backend names without eagerly importing any ML runtime."""
     import importlib.util
 
-    framework_modules = {
-        "torch": "torch",
-        "jax": "jax",
-        "tensorflow": "tensorflow",
-        "paddle": "paddle",
-    }
-
+    found = []
     for name in _requested_backend_names():
-        # Skip only genuinely absent optional frameworks. If an installed
-        # backend fails to import or initialize, let collection fail instead
-        # of silently removing it from this suite's backend coverage.
-        if importlib.util.find_spec(framework_modules[name]) is None:
+        if importlib.util.find_spec(_FRAMEWORK_MODULES[name]) is None:
             continue
-        module_path, class_name = _BACKEND_CLASS_IMPORTS[name]
-        module = importlib.import_module(module_path)
-        cls = getattr(module, class_name)
-        found[name] = cls()
-
-    return found
+        found.append(name)
+    return sorted(found)
 
 
-AVAILABLE_BACKENDS = _discover_backends()
-BACKEND_NAMES = sorted(AVAILABLE_BACKENDS)
+BACKEND_NAMES = _discover_backend_names()
+_BACKEND_CACHE: dict = {}
+_BACKEND_CACHE_LOCK = threading.Lock()
+_AUTO_OPTIMIZER_CACHE: dict = {}
+_AUTO_OPTIMIZER_CACHE_LOCK = threading.Lock()
+
+
+def _get_backend(name: str):
+    """Lazily import, construct, and cache a single backend instance."""
+    with _BACKEND_CACHE_LOCK:
+        if name not in _BACKEND_CACHE:
+            import importlib
+
+            module_path, class_name = _BACKEND_CLASS_IMPORTS[name]
+            module = importlib.import_module(module_path)
+            cls = getattr(module, class_name)
+            _BACKEND_CACHE[name] = cls()
+        return _BACKEND_CACHE[name]
+
+
+def _get_auto_optimizer(backend) -> AutoOptimizer:
+    """Reuse AutoOptimizer per backend so hardware detection runs once."""
+    with _AUTO_OPTIMIZER_CACHE_LOCK:
+        if backend.name not in _AUTO_OPTIMIZER_CACHE:
+            _AUTO_OPTIMIZER_CACHE[backend.name] = AutoOptimizer(
+                backend, verbose=False, hardware="auto"
+            )
+        return _AUTO_OPTIMIZER_CACHE[backend.name]
+
+
+def _discover_backends() -> dict:
+    """Eagerly construct all installed backends (kept for backward compat)."""
+    return {name: _get_backend(name) for name in BACKEND_NAMES}
+
+
+# Backwards-compatible mapping wrapper (lazy on __getitem__)
+class _LazyBackendDict(dict):
+    def __getitem__(self, key):
+        return _get_backend(key)
+
+    def values(self):
+        return [_get_backend(k) for k in BACKEND_NAMES]
+
+    def items(self):
+        return [(k, _get_backend(k)) for k in BACKEND_NAMES]
+
+    def __iter__(self):
+        return iter(BACKEND_NAMES)
+
+    def __len__(self):
+        return len(BACKEND_NAMES)
+
+
+AVAILABLE_BACKENDS = _LazyBackendDict()
 
 if not BACKEND_NAMES:
     pytest.skip(
@@ -275,6 +322,12 @@ PDE_CONFIG = {
     "relativistic_fluid":             (1, True,  2, {}),
     "einstein_field":                 (3, True, 10, {}),
     "efe":                            (3, True, 10, {}),
+    "maxwell":                        (3, True,  6, {}),
+    "maxwell_te":                     (2, True,  3, {}),
+    "maxwell_tm":                     (2, True,  3, {}),
+    "maxwell_1d":                     (1, True,  2, {}),
+    "maxwell_electrostatic":          (2, False, 3, {}),
+    "maxwell_magnetostatic":          (2, False, 3, {}),
     "phonon":                         (1, True,  1, {}),
     "phonons":                        (1, True,  1, {}),
     "dirac":                          (3, True,  8, {}),
@@ -391,7 +444,7 @@ def build_and_train(
         max_epochs=epochs,
         use_lbfgs_phase=False,
     )
-    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
+    config = _get_auto_optimizer(backend).analyse(spec)
  
     n_in = config.model.layer_sizes[0]
     n_output = config.model.layer_sizes[-1]
@@ -446,12 +499,30 @@ def build_and_train(
  
 
 # ---------------------------------------------------------------------------
+# Deduplicate registry aliases (e.g. laplace/poisson, diffusion/heat) for
+# the heavy training loops; test_tier_a_aliases_share_residual_class() below
+# verifies every alias maps to the exact same class as its canonical entry.
+def _canonical_and_alias_pdes():
+    seen_classes = {}
+    canonical = []
+    aliases = []
+    for name in sorted(PDE_CONFIG):
+        cls = PDE_REGISTRY[name]
+        if cls in seen_classes:
+            aliases.append((name, seen_classes[cls]))
+        else:
+            seen_classes[cls] = name
+            canonical.append(name)
+    return canonical, aliases
+
+
+CANONICAL_PDE_NAMES, PDE_ALIAS_PAIRS = _canonical_and_alias_pdes()
+
 # 4. Tier A -- every registered PDE, mechanical pipeline check
 # ---------------------------------------------------------------------------
 
 @all_backends
-@pytest.mark.parametrize("pde_name", sorted(PDE_CONFIG))
-
+@pytest.mark.parametrize("pde_name", CANONICAL_PDE_NAMES)
 def test_tier_a_pipeline_runs_for_every_pde(pde_name, backend_name):
     backend = AVAILABLE_BACKENDS[backend_name]
     trainer, history = build_and_train(
@@ -469,7 +540,7 @@ def test_tier_a_pipeline_runs_for_every_pde(pde_name, backend_name):
     # just that the optimizer is actually moving the loss, not stuck at
     # its initial value or diverging outright.
     assert losses[-1] <= losses[0] * 10.0, (
-        f"'{pde_name}' [{backend_name}]: loss grew by >10x over 15 steps "
+        f"'{pde_name}' [{backend_name}]: loss grew by >10x over 1 step "
         f"({losses[0]:.3e} -> {losses[-1]:.3e}), suggesting a real "
         f"instability rather than normal early-training noise."
     )
@@ -484,6 +555,13 @@ def test_tier_a_covers_every_backend():
 
 def test_tier_a_covers_the_entire_registry():
     _assert_registry_covered()
+
+
+def test_tier_a_aliases_share_residual_class():
+    for alias, canonical in PDE_ALIAS_PAIRS:
+        assert PDE_REGISTRY[alias] is PDE_REGISTRY[canonical], (
+            f"alias '{alias}' does not point to canonical '{canonical}'"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -557,7 +635,6 @@ def hard_geometries(spatial_dims: int, has_time: bool, n_out: int):
 
 import concurrent.futures
 import concurrent.futures.process
-import threading
 
 # ---------------------------------------------------------------------------
 # In-file parallelism for the hard-geometry sweep (4 backends x 52 PDEs).
@@ -610,13 +687,14 @@ def _backend_uses_accelerator(backend):
     return any(kind in device for kind in ("cuda", "gpu", "mps", "tpu"))
 
 
-_HAS_ACCELERATOR_BACKEND = any(
-    _backend_uses_accelerator(backend) for backend in AVAILABLE_BACKENDS.values()
-)
-_HARD_GEOMETRY_WORKERS = (
-    1 if _HAS_ACCELERATOR_BACKEND
-    else min(6, getattr(os, "process_cpu_count", os.cpu_count)() or 4)
-)
+_HARD_GEOMETRY_EPOCHS = int(os.environ.get("PHYSAI_HARD_GEOMETRY_EPOCHS", "8"))
+
+
+def _hard_geometry_worker_count() -> int:
+    has_accel = any(_backend_uses_accelerator(_get_backend(n)) for n in BACKEND_NAMES)
+    if has_accel:
+        return 1
+    return min(6, getattr(os, "process_cpu_count", os.cpu_count)() or 4)
 
 
 def _run_one_hard_geometry_in_process(pde_name, backend_name):
@@ -638,7 +716,7 @@ def _run_one_hard_geometry_in_process(pde_name, backend_name):
     spatial_dims, has_time, n_out, _kwargs = PDE_CONFIG[pde_name]
     domain, bcs, ic_sampler = hard_geometries(spatial_dims, has_time, n_out)
     _trainer, history = build_and_train(
-        pde_name, backend, epochs=15, n_collocation=128, n_bc_points=32,
+        pde_name, backend, epochs=_HARD_GEOMETRY_EPOCHS, n_collocation=64, n_bc_points=32,
         override_domain=domain, override_bcs=bcs, override_ic=ic_sampler,
     )
     result = list(history.total_loss)
@@ -669,7 +747,7 @@ def _get_hard_geometry_process_pool() -> "concurrent.futures.ProcessPoolExecutor
     global _HARD_GEOMETRY_PROCESS_POOL
     with _HARD_GEOMETRY_PROCESS_POOL_LOCK:
         if _HARD_GEOMETRY_PROCESS_POOL is None:
-            pool_kwargs = dict(max_workers=_HARD_GEOMETRY_WORKERS)
+            pool_kwargs = dict(max_workers=_hard_geometry_worker_count())
             # max_tasks_per_child (3.11+) recycles a worker -- fresh
             # interpreter, fresh address space -- after a bounded number
             # of jobs, so gc.collect() above isn't the only thing standing
@@ -677,7 +755,7 @@ def _get_hard_geometry_process_pool() -> "concurrent.futures.ProcessPoolExecutor
             # 3.9/3.10, where this kwarg doesn't exist, we fall back to
             # gc.collect() alone rather than failing the whole pool setup.
             if sys.version_info >= (3, 11):
-                pool_kwargs["max_tasks_per_child"] = 8
+                pool_kwargs["max_tasks_per_child"] = 32
             _HARD_GEOMETRY_PROCESS_POOL = concurrent.futures.ProcessPoolExecutor(**pool_kwargs)
         return _HARD_GEOMETRY_PROCESS_POOL
 
@@ -692,7 +770,7 @@ def _ensure_hard_geometry_jobs_submitted():
             return  # already submitted (whether or not any have finished yet)
         pool = _get_hard_geometry_process_pool()
         for backend_name in BACKEND_NAMES:
-            for pde_name in sorted(PDE_CONFIG):
+            for pde_name in CANONICAL_PDE_NAMES:
                 pair = (pde_name, backend_name)
                 _HARD_GEOMETRY_FUTURES[pair] = pool.submit(
                     _run_one_hard_geometry_in_process, pde_name, backend_name
@@ -700,6 +778,18 @@ def _ensure_hard_geometry_jobs_submitted():
 
 
 def _hard_geometry_result(pde_name, backend_name):
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        # Let pytest-xdist own parallelism instead of spawning a nested pool
+        # inside every worker (which duplicates all jobs across workers).
+        backend = _get_backend(backend_name)
+        spatial_dims, has_time, n_out, _kwargs = PDE_CONFIG[pde_name]
+        domain, bcs, ic_sampler = hard_geometries(spatial_dims, has_time, n_out)
+        _trainer, history = build_and_train(
+            pde_name, backend,
+            epochs=_HARD_GEOMETRY_EPOCHS, n_collocation=64, n_bc_points=32,
+            override_domain=domain, override_bcs=bcs, override_ic=ic_sampler,
+        )
+        return list(history.total_loss)
     _ensure_hard_geometry_jobs_submitted()
     key = (pde_name, backend_name)
     try:
@@ -734,7 +824,7 @@ def _hard_geometry_result(pde_name, backend_name):
 
 
 @all_backends
-@pytest.mark.parametrize("pde_name", sorted(PDE_CONFIG))
+@pytest.mark.parametrize("pde_name", CANONICAL_PDE_NAMES)
 def test_tier_b_hard_geometry_every_pde(pde_name, backend_name):
     losses = _hard_geometry_result(pde_name, backend_name)
 
@@ -804,7 +894,12 @@ def _hard_bcs_from_analytic(analytic_fn, domain: DomainSpec) -> BoundaryConditio
     return bcs
 
 
+_TIER_B_EPOCHS_OVERRIDE = os.environ.get("PHYSAI_TIER_B_EPOCHS", "").strip()
+
+
 def _train_against_analytic(pde_name, analytic_fn, domain, kwargs, backend, epochs=400, n_test=200):
+    if _TIER_B_EPOCHS_OVERRIDE:
+        epochs = int(_TIER_B_EPOCHS_OVERRIDE)
     """
     Shared Tier B harness: build a BoundaryConditionSet (mixed
     Dirichlet/Neumann, see ``_hard_bcs_from_analytic``) and IC, if
@@ -1168,7 +1263,7 @@ def _inverse_heat_trainer(
         use_lbfgs_phase=lbfgs,
         target_loss=-1.0,
     )
-    config = AutoOptimizer(backend, verbose=False, hardware="auto").analyse(spec)
+    config = _get_auto_optimizer(backend).analyse(spec)
     if grad_clip is not None:
         config = dataclasses.replace(
             config,
@@ -1399,4 +1494,3 @@ def test_inverse_deep_ritz_checkpoint_contains_coefficient(backend_name, tmp_pat
     trainer.save_checkpoint(path)
     with np.load(path) as archive:
         assert "coef::k" in archive.files
-

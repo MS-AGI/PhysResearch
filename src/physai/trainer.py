@@ -24,6 +24,9 @@ Design constraints
 """
 from __future__ import annotations
 
+import math
+import os
+import tempfile
 import time
 import warnings
 from dataclasses import dataclass, field
@@ -42,6 +45,9 @@ from physai.core.auto_optimizer import (
 )
 from physai.core.losses import (
     WeightedLossComposite,
+    causal_weighted_loss,
+    data_loss,
+    mse_loss,
     dirichlet_loss,
     neumann_loss,
     robin_loss,
@@ -56,6 +62,17 @@ from physai.core.inverse import (
 from physai.core.pde_residual import build_residual, MixedResidual, PDEResidual
 from physai.geometry import BoundaryConditionSet, Geometry
 from physai.hardware import apply_runtime_settings
+# Single seeding implementation lives in physai.utils; re-exported here so
+# ``from physai.trainer import set_global_seed`` keeps working.
+from physai.utils import (
+    JSONLogger,
+    combine_gradients,
+    compute_metrics,
+    grid_loss,
+    set_global_seed,
+    suggest_lr,
+)
+from physai._rng import resolve_rng
 
 
 def _checkpoint_base_path(path: Union[str, Path]) -> str:
@@ -64,6 +81,34 @@ def _checkpoint_base_path(path: Union[str, Path]) -> str:
         checkpoint_path = checkpoint_path.with_suffix("")
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
     return str(checkpoint_path)
+
+
+def _atomic_savez(path: Union[str, Path], **arrays: Any) -> None:
+    """Write an ``.npz`` archive atomically.
+
+    The archive is written to a temporary file in the destination directory
+    and moved into place with ``os.replace``, so a crash or kill mid-write
+    leaves either the previous complete file or the new complete file --
+    never a truncated checkpoint.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.stem + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            np.savez(fh, **arrays)
+            fh.flush()
+            try:
+                os.fsync(fh.fileno())
+            except OSError:  # pragma: no cover - fsync unsupported on some FS
+                pass
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -129,7 +174,7 @@ class TrainingHistory:
             arrays["val_loss"] = np.array(self.val_loss)
         for k, v in self.coefficients.items():
             arrays[f"coef_{k}"] = np.array(v)
-        np.savez(path, **arrays)
+        _atomic_savez(path if str(path).endswith('.npz') else str(path) + '.npz', **arrays)
 
 
 # ---------------------------------------------------------------------------
@@ -164,36 +209,117 @@ class Callback:
 
 
 class EarlyStoppingCallback(Callback):
-    """Stop training when total loss does not improve by ``min_delta`` for
-    ``patience`` consecutive log intervals."""
+    """Stop training when the monitored quantity stops improving.
 
-    def __init__(self, patience: int = 20, min_delta: float = 1e-8) -> None:
-        self.patience   = patience
-        self.min_delta  = min_delta
-        self._best      = float("inf")
+    Parameters
+    ----------
+    patience     : log intervals without improvement before stopping.
+    min_delta    : minimum decrease that counts as an improvement.
+    monitor      : ``"loss"`` (training loss, default) or ``"val_loss"``
+                   (latest validation loss; steps without one are skipped).
+    restore_best : on stop / train end, reload the parameters from the best
+                   monitored step (in-memory snapshot, no disk I/O).
+    """
+
+    def __init__(
+        self,
+        patience: int = 20,
+        min_delta: float = 1e-8,
+        *,
+        monitor: str = "loss",
+        restore_best: bool = False,
+    ) -> None:
+        if monitor not in ("loss", "val_loss"):
+            raise ValueError("EarlyStoppingCallback: monitor must be 'loss' or 'val_loss'.")
+        self.patience     = patience
+        self.min_delta    = min_delta
+        self.monitor      = monitor
+        self.restore_best = restore_best
+        self._best        = float("inf")
+        self._best_step: Optional[int] = None
+        self._best_state: Optional[Dict[str, np.ndarray]] = None
+        self._no_improve  = 0
+        self._seen_val    = 0
+
+    def on_train_begin(self, trainer):
+        self._best, self._best_step, self._best_state = float("inf"), None, None
         self._no_improve = 0
+        self._seen_val = 0
 
     def on_epoch_end(self, trainer, step, loss, breakdown):
-        if self._best - loss > self.min_delta:
-            self._best       = loss
+        if self.monitor == "val_loss":
+            hist = getattr(trainer, "history", None)
+            if hist is None or not hist.val_loss or hist.steps[-1:] != [step] or \
+                    len(hist.val_loss) == self._seen_val:
+                return
+            self._seen_val = len(hist.val_loss)
+            value = hist.val_loss[-1]
+        else:
+            value = loss
+        if not math.isfinite(value):
+            return
+        if self._best - value > self.min_delta:
+            self._best       = value
+            self._best_step  = step
             self._no_improve = 0
+            if self.restore_best and hasattr(trainer, "_snapshot_state"):
+                self._best_state = trainer._snapshot_state()
         else:
             self._no_improve += 1
         if self._no_improve >= self.patience:
             trainer._stop_flag = True
 
+    def on_train_end(self, trainer):
+        if self.restore_best and self._best_state is not None:
+            trainer._restore_state(self._best_state)
+
 
 class CheckpointCallback(Callback):
-    """Save model parameters to disk every ``every`` steps."""
+    """Save model parameters to disk every ``every`` steps.
 
-    def __init__(self, directory: str, every: int = 1000) -> None:
+    Parameters
+    ----------
+    directory : output directory (created if missing).
+    every     : save interval in steps.
+    keep_last : if set, keep only the newest ``keep_last`` periodic
+                checkpoints (``best.npz`` is never pruned).
+    save_best : also keep ``best.npz``, rewritten whenever the training
+                loss reaches a new minimum.
+    """
+
+    def __init__(
+        self,
+        directory: str,
+        every: int = 1000,
+        *,
+        keep_last: Optional[int] = None,
+        save_best: bool = False,
+    ) -> None:
+        if keep_last is not None and keep_last < 1:
+            raise ValueError("CheckpointCallback: keep_last must be >= 1 or None.")
         self.directory = Path(directory)
         self.every     = every
+        self.keep_last = keep_last
+        self.save_best = save_best
+        self._best     = float("inf")
+        self._saved: List[Path] = []
         self.directory.mkdir(parents=True, exist_ok=True)
 
     def on_epoch_end(self, trainer, step, loss, breakdown):
         if step % self.every == 0:
-            trainer.save_checkpoint(str(self.directory / f"ckpt_step{step:07d}"))
+            base = self.directory / f"ckpt_step{step:07d}"
+            trainer.save_checkpoint(str(base))
+            self._saved.append(base.with_suffix(".npz"))
+            if self.keep_last is not None:
+                while len(self._saved) > self.keep_last:
+                    old = self._saved.pop(0)
+                    try:
+                        old.unlink()
+                    except FileNotFoundError:
+                        pass
+        if self.save_best and math.isfinite(loss) and loss < self._best:
+            self._best = loss
+            trainer.save_checkpoint(str(self.directory / "best"))
 
 
 class PrintCallback(Callback):
@@ -238,6 +364,35 @@ class PrintCallback(Callback):
 # ---------------------------------------------------------------------------
 # Backend-specific gradient-clip shim
 # ---------------------------------------------------------------------------
+
+class JSONLoggerCallback(Callback):
+    """Append one JSON-Lines record per ``every`` steps (loss, lr, per-term values)
+    using :class:`physai.utils.JSONLogger`. The file is closed when training ends."""
+
+    def __init__(self, path: Union[str, Path], every: int = 1, overwrite: bool = True) -> None:
+        self.path = str(path)
+        self.every = max(1, int(every))
+        self.overwrite = overwrite
+        self._logger: Optional[JSONLogger] = None
+
+    def on_train_begin(self, trainer):
+        if self._logger is None:
+            self._logger = JSONLogger(self.path, overwrite=self.overwrite)
+
+    def on_epoch_end(self, trainer, step, loss, breakdown):
+        if self._logger is None or step % self.every != 0:
+            return
+        lr = trainer.history.lr[-1] if trainer.history.lr else None
+        self._logger.log(
+            step=int(step), loss=float(loss), lr=lr,
+            **{f"term_{k}": float(v) for k, v in breakdown.items()},
+        )
+
+    def on_train_end(self, trainer):
+        if self._logger is not None:
+            self._logger.close()
+            self._logger = None
+
 
 def _clip_gradients(
     backend: AbstractBackend,
@@ -392,6 +547,10 @@ class Trainer:
     val_values         : validation values            (optional)
     callbacks          : list of Callback instances
     log_every          : log interval in steps
+    nan_policy         : what to do on a non-finite loss: 'stop' (warn, halt,
+                         skip L-BFGS; default), 'raise' (FloatingPointError)
+                         or 'ignore' (previous behaviour)
+    seed               : if given, seed Python/NumPy/framework RNGs first
     auto_optimizer     : AutoOptimizer instance for RAR (created if None)
     coefficient_lr_scale : learning-rate multiplier for the *scalar* trainable coefficients
                          (torch only; other backends share one rate). A positive coefficient
@@ -447,6 +606,16 @@ class Trainer:
     that architecture so it cannot silently optimize the wrong objective.
     """
 
+    nan_policy: str = "stop"
+    seed: Optional[int] = None
+    diverged: bool = False
+    # Training-tool routing (see TrainingConfig); defaults = historical behaviour.
+    _data_norm: str = "mse"
+    _operator_loss: str = "mse"
+    _grad_combination: str = "sum"
+    _causal_chunks: int = 0
+    _causal_min_weight: Optional[float] = None
+
     def __init__(
         self,
         backend: AbstractBackend,
@@ -472,6 +641,8 @@ class Trainer:
         val_values: Optional[Tensor] = None,
         callbacks: Optional[List[Callback]] = None,
         log_every: int = 100,
+        nan_policy: str = "stop",
+        seed: Optional[int] = None,
         auto_optimizer: Optional[AutoOptimizer] = None,
         trainable_coefficients: Optional[Sequence[Union[TrainableCoefficient, TrainableField]]] = None,
         coefficient_lr_scale: float = 3.0,
@@ -482,6 +653,7 @@ class Trainer:
         diff_mode: str = "reverse",
         compile: Optional[bool] = None,
         compile_kwargs: Optional[Dict[str, Any]] = None,
+        extra_loss_terms: Optional[Sequence[Tuple[str, Callable[[], Tensor], float]]] = None,
     ) -> None:
         """
         live_dashboard : if True, attach a live ``rich`` terminal dashboard
@@ -503,6 +675,12 @@ class Trainer:
             Taylor mode is a second-order derivative operation, not a
             general first-order strategy. Default "reverse" matches prior
             behavior exactly.
+        extra_loss_terms : optional ``[(name, fn, weight), ...]`` registered next to the
+            PDE / BC / IC / data terms. ``fn`` is a zero-argument closure returning a
+            scalar tensor, e.g. a structural penalty from ``physai.core.losses``
+            (``divergence_penalty``, ``curl_penalty_2d``, ``sobolev_loss``,
+            ``spectral_energy_loss`` ...). They take part in adaptive weighting and in
+            ``TrainingConfig.gradient_combination`` like any other term.
         compile : if True, compile the per-step loss computation. Default
             ``None`` means True on the JAX backend and False on every other
             backend; pass ``compile=False`` to force eager execution on JAX.
@@ -625,6 +803,14 @@ class Trainer:
 
         if not isinstance(log_every, int) or isinstance(log_every, bool) or log_every <= 0:
             raise ValueError("Trainer: log_every must be a positive integer.")
+        if nan_policy not in ("stop", "raise", "ignore"):
+            raise ValueError("Trainer: nan_policy must be 'stop', 'raise' or 'ignore'.")
+        if seed is not None:
+            # deterministic=False: the Trainer never forced cuDNN determinism; only
+            # the explicit public ``physai.set_global_seed(seed)`` does by default.
+            set_global_seed(seed, backend, deterministic=False)
+        self.nan_policy = nan_policy
+        self.seed       = seed
         if boundary_conditions is not None and n_bc_samples is not None:
             if not isinstance(n_bc_samples, int) or isinstance(n_bc_samples, bool) or n_bc_samples <= 0:
                 raise ValueError("Trainer: n_bc_samples must be a positive integer.")
@@ -941,6 +1127,10 @@ class Trainer:
             weight_decay   = tc.weight_decay if tc.weight_decay > 0 else 0.0,
         )
 
+        self._data_norm = str(getattr(tc, "data_loss_norm", "mse"))
+        self._operator_loss = str(getattr(tc, "operator_loss", "mse"))
+        self._causal_chunks = self._resolve_causal(tc)
+
         # Loss composite. The balancing strategy is chosen by AutoOptimizer
         # (TrainingConfig.loss_strategy): gradient-norm self-adaptive
         # weights for residual-based PINN training by default.
@@ -968,6 +1158,9 @@ class Trainer:
             self.resample_boundary_conditions()
 
         self._setup_loss_terms()
+        for _name, _fn, _weight in (extra_loss_terms or ()):
+            self.add_loss_term(_name, _fn, _weight)
+        self._grad_combination = self._resolve_gradient_combination(tc)
 
     # ------------------------------------------------------------------
     # Alternate constructor — "spectral_element" arch (USENO)
@@ -1257,6 +1450,52 @@ class Trainer:
             return "fixed"
         return strategy
 
+    def _resolve_causal(self, tc: Any) -> int:
+        """Number of causal time chunks, or 0 where causal training cannot run."""
+        n = int(getattr(tc, "causal_chunks", 0) or 0)
+        if n < 2:
+            return 0
+        reason = None
+        if self.residual is None or self._coll is None:
+            reason = "it needs a PDE residual and collocation points"
+        elif self.backend.name not in ("torch", "paddle"):
+            reason = f"boolean-mask bucketing is eager-only (backend {self.backend.name!r})"
+        elif self._compile:
+            reason = "it is not supported with compile=True"
+        if reason:
+            warnings.warn(f"causal_chunks={n} ignored: {reason}; using the plain PDE loss.",
+                          UserWarning, stacklevel=3)
+            return 0
+        return n
+
+    def _resolve_gradient_combination(self, tc: Any) -> str:
+        """``TrainingConfig.gradient_combination``, downgraded to ``"sum"`` (with a warning)
+        wherever per-term gradients cannot be formed."""
+        method = str(getattr(tc, "gradient_combination", "sum"))
+        if method == "sum":
+            return "sum"
+        reason = None
+        if self.backend.name != "torch":
+            reason = f"only implemented for the torch backend (got {self.backend.name!r})"
+        elif self._compile:
+            reason = "it is not supported with compile=True"
+        elif self._loss_strategy == "uncertainty":
+            reason = "the 'uncertainty' strategy defines its own total loss"
+        elif len(self._composite.terms) < 2:
+            reason = "it needs at least two loss terms"
+        if reason:
+            warnings.warn(f"gradient_combination={method!r} ignored: {reason}; summing gradients.",
+                          UserWarning, stacklevel=3)
+            return "sum"
+        return method
+
+    def add_loss_term(self, name: str, fn: Callable[[], Tensor], weight: float = 1.0) -> None:
+        """Register an extra loss term. Prefer ``extra_loss_terms=`` in the constructor:
+        terms added later are not counted when ``gradient_combination`` is resolved."""
+        if any(t.name == name for t in self._composite.terms):
+            raise ValueError(f"Trainer: a loss term named {name!r} already exists.")
+        self._composite.add(name, fn, weight=float(weight))
+
     def _prepare_adaptive_losses(self, tape: Any = None) -> None:
         """Give the composite what ``grad_norm`` needs on torch / paddle /
         tensorflow: the shared parameter list and, on TF, the live tape."""
@@ -1356,15 +1595,43 @@ class Trainer:
         """
         b = self.backend
         pts = self._collocation_batch()
+        if self._causal_chunks:
+            loss = self._causal_pde_loss(pts)
+            if loss is not None:
+                return loss
         if isinstance(self.residual, PDEResidual) or hasattr(self.residual, "loss"):
             return self.residual.loss(self.model.model_fn, pts)
         res = self.residual(self.model.model_fn, pts)
-        return b.mean(b.square(res))
+        return mse_loss(b, res)
+
+    def _causal_pde_loss(self, pts: Tensor) -> Optional[Tensor]:
+        """Causal-training PDE loss (Wang et al. 2022): time-ordered chunks, each weighted
+        by ``exp(-tol * cumulative earlier loss)``. Returns ``None`` (and disables itself)
+        for residuals that return a dict of fields, which keep their own ``.loss``."""
+        b = self.backend
+        tc = self.config.training
+        res = self.residual(self.model.model_fn, pts)
+        if isinstance(res, dict):
+            warnings.warn("causal_chunks ignored: the residual returns several fields "
+                          "(MixedResidual); using its own loss.", UserWarning, stacklevel=2)
+            self._causal_chunks = 0
+            return None
+        n = self._causal_chunks
+        axis = int(getattr(tc, "causal_time_axis", -1))
+        t = np.asarray(b.to_numpy(pts))[:, axis]
+        edges = np.quantile(t, np.linspace(0.0, 1.0, n + 1)[1:-1])
+        bucket = np.digitize(t, edges).astype(np.float32)
+        loss, weights = causal_weighted_loss(
+            b, res, b.tensor(bucket), n, causality_tol=float(getattr(tc, "causal_tol", 1.0)),
+        )
+        # min weight -> 1 over training means later times are being "unlocked".
+        self._causal_min_weight = float(np.min(b.to_numpy(weights)))
+        return loss
 
     def _bc_loss(self) -> Tensor:
         b   = self.backend
         u   = self.model.model_fn(self._bc_pts)
-        return b.mean(b.square(u - self._bc_val))
+        return data_loss(b, u, self._bc_val, norm=self._data_norm)
 
     # -- arbitrary-geometry boundary conditions ------------------------
 
@@ -1400,7 +1667,7 @@ class Trainer:
         # normals in particular are a property of the spatial geometry and
         # must not see a time column.
         time_domain = self.config.problem.domain.time_domain
-        rng = np.random.default_rng()
+        rng = resolve_rng(None)  # follows Trainer(seed=...) / physai.set_global_seed
 
         def _pad_time(pts_np: np.ndarray) -> np.ndarray:
             if time_domain is None:
@@ -1507,12 +1774,12 @@ class Trainer:
     def _ic_loss(self) -> Tensor:
         b   = self.backend
         u   = self.model.model_fn(self._ic_pts)
-        return b.mean(b.square(u - self._ic_val))
+        return data_loss(b, u, self._ic_val, norm=self._data_norm)
 
     def _data_loss(self) -> Tensor:
         b   = self.backend
         u   = self.model.model_fn(self._d_pts)
-        return b.mean(b.square(u - self._d_val))
+        return data_loss(b, u, self._d_val, norm=self._data_norm)
 
     def _grid_batch(self, inputs: Tensor, targets: Tensor, step: int) -> Tuple[Tensor, Tensor]:
         """Select a contiguous minibatch of complete grid samples."""
@@ -1536,21 +1803,21 @@ class Trainer:
         b = self.backend
         inputs, targets = self._grid_batch(self._grid_x, self._grid_y, self._step)
         prediction = self._grid_forward(inputs)
-        return b.mean(b.square(prediction - targets))
+        return grid_loss(b, self._operator_loss, prediction, targets)
 
     def _val_loss(self) -> Optional[float]:
         if self._grid_vx is not None:
             b = self.backend
             with _no_grad_context(b):
                 prediction = self._grid_forward(self._grid_vx)
-                val = b.mean(b.square(prediction - self._grid_vy))
+                val = grid_loss(b, self._operator_loss, prediction, self._grid_vy)
             return float(b.to_numpy(val))
         if self._v_pts is None:
             return None
         b = self.backend
         with _no_grad_context(b):
             u   = self.model.model_fn(self._v_pts)
-            val = b.mean(b.square(u - self._v_val))
+            val = mse_loss(b, u - self._v_val)
         return float(b.to_numpy(val))
 
     def _apply_lr(self, lr: float) -> None:
@@ -1672,7 +1939,10 @@ class Trainer:
         self._optimizer.zero_grad()
         self._prepare_adaptive_losses()
         total, breakdown = self._get_composite_fn()()
-        total.backward()
+        if self._grad_combination != "sum":
+            self._combined_backward(breakdown)
+        else:
+            total.backward()
 
         if tc.grad_clip_norm is not None:
             _clip_gradients(b, self._all_params(), tc.grad_clip_norm)
@@ -1682,6 +1952,33 @@ class Trainer:
         total_val = float(total.item())
         bd_val    = {k: float(v.item()) for k, v in breakdown.items()}
         return total_val, bd_val
+
+    def _combined_backward(self, breakdown: Dict[str, Any]) -> None:
+        """Fill ``p.grad`` with ``utils.combine_gradients`` of the per-term (weighted)
+        gradients (ConFIG / PCGrad) instead of their plain sum."""
+        import torch
+        params = [p for p in self._all_params() if p.requires_grad]
+        weights = {t.name: t.weight for t in self._composite.terms}
+        sizes = [int(p.numel()) for p in params]
+        rows = []
+        for name, value in breakdown.items():
+            if not getattr(value, "requires_grad", False):
+                rows.append(np.zeros(sum(sizes)))      # constant term (e.g. empty BC region)
+                continue
+            grads = torch.autograd.grad(
+                weights.get(name, 1.0) * value, params, retain_graph=True, allow_unused=True,
+            )
+            rows.append(np.concatenate([
+                np.zeros(n) if g is None else g.detach().cpu().numpy().astype(np.float64).ravel()
+                for n, g in zip(sizes, grads)
+            ]))
+        direction = combine_gradients(np.stack(rows), self._grad_combination)
+        offset = 0
+        for p, n in zip(params, sizes):
+            p.grad = torch.as_tensor(
+                direction[offset:offset + n].reshape(tuple(p.shape)), dtype=p.dtype, device=p.device,
+            )
+            offset += n
 
     # ------------------------------------------------------------------
     # Single training step — PaddlePaddle path
@@ -2043,6 +2340,7 @@ class Trainer:
 
     def _lbfgs_phase_jax(self) -> None:
         try:
+            import jax
             import optax
         except ImportError:
             warnings.warn(
@@ -2089,15 +2387,33 @@ class Trainer:
         lbfgs_state = lbfgs_opt.init(params)
         value_and_grad_fun = optax.value_and_grad_from_state(_loss_only)
 
-        for _ in range(tc.lbfgs_max_iter):
-            value, grad = value_and_grad_fun(params, state=lbfgs_state)
-            updates, lbfgs_state = lbfgs_opt.update(
-                grad, lbfgs_state, params,
+        def _iterate(p: Any, state: Any) -> Tuple[Any, Any]:
+            value, grad = value_and_grad_fun(p, state=state)
+            updates, state = lbfgs_opt.update(
+                grad, state, p,
                 value=value, grad=grad, value_fn=_loss_only,
             )
-            params = optax.apply_updates(params, updates)
-            self._jax_bind(params)
+            return optax.apply_updates(p, updates), state
 
+        # Compiled like the Adam step: eager L-BFGS on JAX is orders of magnitude slower.
+        iterate = jax.jit(_iterate, **self._compile_kwargs) if self._compile else _iterate
+
+        for i in range(tc.lbfgs_max_iter):
+            try:
+                params, lbfgs_state = iterate(params, lbfgs_state)
+            except Exception as exc:  # noqa: BLE001
+                if i or iterate is _iterate:
+                    raise
+                warnings.warn(
+                    f"JAX L-BFGS could not be compiled ({type(exc).__name__}: {exc}); "
+                    f"running it eagerly.",
+                    UserWarning,
+                )
+                self._jax_bind(params)  # a failed trace can leave tracers bound
+                iterate = _iterate
+                params, lbfgs_state = iterate(params, lbfgs_state)
+
+        self._jax_bind(params)
         self._jax_params = params
         # One concrete (non-traced) evaluation to record a final history
         # point for the L-BFGS phase — per-iteration history isn't
@@ -2241,6 +2557,7 @@ class Trainer:
         tc         = self.config.training
         max_epochs = (extra_epochs or 0) + self.config.problem.max_epochs
         self._t0   = time.perf_counter()
+        self.diverged = False
 
         self._check_inverse_sensitivity()
 
@@ -2257,6 +2574,17 @@ class Trainer:
 
             # Gradient step
             total_val, bd_val = self._single_step()
+
+            if self.nan_policy != "ignore" and not math.isfinite(total_val):
+                self.diverged = True
+                msg = (f"Trainer: non-finite loss ({total_val}) at step {step}; "
+                       f"parameters are no longer trustworthy.")
+                if self.nan_policy == "raise":
+                    raise FloatingPointError(msg)
+                warnings.warn(msg + " Stopping training (nan_policy='stop').",
+                              RuntimeWarning, stacklevel=2)
+                self._stop_flag = True
+                break
 
             # RAR resampling
             self._maybe_rar(step)
@@ -2314,14 +2642,25 @@ class Trainer:
         can't collide with either backend's own naming convention, is what
         actually keeps save and load in agreement.
         """
-        b        = self.backend
-        state    = {"_step": np.array(self._step)}
+        path = str(path)
+        if path.endswith(".npz"):
+            path = path[:-4]
+        _atomic_savez(path + ".npz", **self._snapshot_state())
+
+    def _snapshot_state(self) -> Dict[str, np.ndarray]:
+        """Copy of model (and coefficient) state as plain numpy arrays."""
+        b     = self.backend
+        state = {"_step": np.array(self._step)}
         for name, param in dict(self.model.named_parameters()).items():
-            state[f"param::{name}"] = b.to_numpy(param)
+            state[f"param::{name}"] = np.array(b.to_numpy(param), copy=True)
         cs = getattr(self, "_coef_set", None)
         if cs is not None:
-            state.update(cs.state_arrays())
-        np.savez(path + ".npz", **state)
+            state.update({k: np.array(v, copy=True) for k, v in cs.state_arrays().items()})
+        return state
+
+    def _restore_state(self, state: Dict[str, np.ndarray]) -> None:
+        """Inverse of :meth:`_snapshot_state` (shared by load_checkpoint)."""
+        self._apply_state(state)
 
     def load_checkpoint(self, path: str) -> None:
         """
@@ -2329,8 +2668,12 @@ class Trainer:
         Only PyTorch in-place copy is supported for now; JAX/TF require
         re-initialisation from the loaded arrays.
         """
-        archive    = np.load(path if path.endswith(".npz") else path + ".npz",
-                             allow_pickle=False)
+        with np.load(path if path.endswith(".npz") else path + ".npz",
+                     allow_pickle=False) as _npz:
+            archive = {k: _npz[k] for k in _npz.files}
+        self._apply_state(archive)
+
+    def _apply_state(self, archive: Dict[str, np.ndarray]) -> None:
         self._step = int(archive["_step"])
         b          = self.backend
         prefix     = "param::"
@@ -2349,12 +2692,20 @@ class Trainer:
             # way — this is strictly more general, not a behavior change
             # for existing PINN/FNO checkpoints.
             named = dict(self.model.named_parameters())
+            matched = 0
             for key, arr in archive.items():
                 if key.startswith(prefix):
                     pname = key[len(prefix):]
                     if pname in named:
                         with torch.no_grad():
                             named[pname].copy_(torch.tensor(arr))
+                        matched += 1
+            if matched != len(named):
+                warnings.warn(
+                    f"load_checkpoint: restored {matched} of {len(named)} model "
+                    f"parameters; the checkpoint does not match this model.",
+                    RuntimeWarning, stacklevel=2,
+                )
         elif b.name == "tensorflow":
             # Rebuild the *same* name -> variable mapping save_checkpoint
             # used (named_parameters() is a pure function of parameter
@@ -2401,15 +2752,78 @@ class Trainer:
             if cs is None:
                 self._jax_params = restored
             else:
-                cs.load_state({k: archive[k] for k in archive.files})
+                cs.load_state(dict(archive))
                 self._jax_params = {"model": restored, "coef": cs.jax_tree}
                 self._jax_bind(self._jax_params)
         if cs is not None and b.name != "jax":
-            cs.load_state({k: archive[k] for k in archive.files})
+            cs.load_state(dict(archive))
 
     # ------------------------------------------------------------------
     # Prediction
     # ------------------------------------------------------------------
+
+    def evaluate(self, points: Tensor, reference: Any) -> Dict[str, float]:
+        """Accuracy of the model against ``reference`` values at ``points``:
+        ``rel_l2``, ``rel_linf``, ``rmse`` and ``r2`` (``utils.compute_metrics``)."""
+        pred = np.asarray(self.backend.to_numpy(self.predict(points)))
+        ref = reference if isinstance(reference, np.ndarray) else self.backend.to_numpy(reference)
+        ref = np.asarray(ref)
+        if ref.shape != pred.shape and ref.size == pred.size:
+            ref = ref.reshape(pred.shape)
+        return compute_metrics(pred, ref)
+
+    def find_lr(
+        self,
+        lr_min: float = 1e-7,
+        lr_max: float = 1.0,
+        n_steps: int = 100,
+        smooth: float = 0.8,
+        diverge_factor: float = 4.0,
+    ) -> Optional[float]:
+        """Learning-rate range test (torch only).
+
+        Sweeps the rate geometrically from ``lr_min`` to ``lr_max`` with real optimizer steps,
+        stops early once the loss exceeds ``diverge_factor`` times its best value, and returns
+        the rate at the steepest descent of the smoothed curve (``utils.suggest_lr``), or
+        ``None`` if the sweep is inconclusive. Model, optimizer and loss-composite state are
+        restored afterwards, so training can start as if nothing happened. The swept values
+        are kept on ``trainer.lr_range_test`` as ``(lrs, losses)``.
+        """
+        import copy
+        if self.backend.name != "torch":
+            raise NotImplementedError("Trainer.find_lr is implemented for the torch backend only.")
+        if not (0 < lr_min < lr_max) or n_steps < 4:
+            raise ValueError("find_lr: need 0 < lr_min < lr_max and n_steps >= 4.")
+        terms = self._composite.terms
+        saved = (
+            self._snapshot_state(),
+            copy.deepcopy(self._optimizer.state_dict()),
+            self._composite._step,
+            [t.weight for t in terms],
+            [len(t.history) for t in terms],
+        )
+        lrs = np.geomspace(lr_min, lr_max, int(n_steps))
+        losses: List[float] = []
+        best = math.inf
+        try:
+            for lr in lrs:
+                self._apply_lr(float(lr))
+                loss, _ = self._single_step()
+                losses.append(loss)
+                if not math.isfinite(loss) or loss > diverge_factor * best:
+                    break
+                best = min(best, loss)
+        finally:
+            state, opt_state, comp_step, weights, hist_len = saved
+            self._restore_state(state)
+            self._optimizer.load_state_dict(opt_state)
+            self._composite._step = comp_step
+            for t, w, n in zip(terms, weights, hist_len):
+                t.weight = w
+                del t.history[n:]
+        used = lrs[:len(losses)]
+        self.lr_range_test = (used, np.asarray(losses))
+        return suggest_lr(used, losses, smooth)
 
     def predict(self, points: Tensor) -> Tensor:
         """Evaluate the trained model at ``points`` without gradient tracking."""
@@ -2698,4 +3112,5 @@ __all__ = [
     "EarlyStoppingCallback",
     "CheckpointCallback",
     "PrintCallback",
+    "JSONLoggerCallback",
 ]

@@ -16,22 +16,29 @@ in one place, the equations that are already built in (including Maxwell,
 Dirac and Einstein), the three ways to solve, what `AutoOptimizer` decides for
 you, and how to check the result.
 
-## What PhysAI covers
+## Tools
 
-| Task | What PhysAI offers | Read |
+Neural and classical methods, data analysis and symbolic work are all tools for physics, and none is an add-on to another.
+
+| Tool | What it does | Read |
 | --- | --- | --- |
-| Define the equation | 57 built-in equations; your own in Python, LaTeX or tensor notation | [Tutorial 2](tutorial2.md), [Equation reference](reference.md) |
-| Simulate and graph formulas | LaTeX/plain-text curves, surfaces, roots, ODEs, maps, and SciPy special functions; includes an interactive Workbench dashboard | [Simulator and graphing](simulator.md) |
-| Describe the domain | Signed-distance primitives, CSG, imported meshes, mixed boundary conditions | [Boundaries and geometry](guide_b_and_g.md) |
-| Solve it | Neural: PINN, Fourier Neural Operator, spectral-element operator, Deep Ritz. Classical: Dedalus, embedded-boundary finite differences, native adapters | [Tutorial 1](tutorial1.md) |
-| Preserve structure | Hamiltonian, Lagrangian and symplectic models | [Hamiltonian and Lagrangian models](guide_h_and_l.md) |
-| Learn on meshes and point clouds | Message-passing graph neural network | [Graph neural networks](guide_i_g_d.md#graph-neural-networks) |
-| Learn operators | DeepONet | [Integral equations and operator learning](guide_i_g_d.md#deeponet) |
-| Solve integral equations | Volterra and Fredholm, classical and neural | [Integral equations and operator learning](guide_i_g_d.md#integro-differential-equations) |
-| Fit coefficients | Estimate unknown parameters from measurements | [Inverse problems](guide_inv.md) |
-| Discover equations | Sparse inference of an evolution equation from gridded data | [Data-to-PDE discovery](discovery.md) |
-| Check the answer | Cross-validation against classical solvers, exact solutions, conservation laws | [Validating a solution](guide_val.md) |
-| Measure and see | N-D visualization and animation; backend benchmarks | [Benchmarks](benchmarks.md) |
+| **Define equations** | 58 built-in equations, or your own in Python, LaTeX or tensor notation; action to Euler-Lagrange equations | [Define equations](reference.md) |
+| **Describe domains** | Signed-distance geometry, CSG, imported meshes, mixed boundary conditions | [Describe domains](guide_b_and_g.md) |
+| **Neural solvers** | PINN, Fourier Neural Operator, spectral-element operator, Deep Ritz, with `AutoOptimizer`, on PyTorch, JAX, TensorFlow or Paddle | [Neural solvers](tutorial1.md) |
+| **Classical solvers** | `autosolve`, finite elements, shock-capturing finite volume, stiff steppers; Dedalus and other external adapters | [Classical solvers](tools.md#classical-numerics) |
+| **Structured neural models** | Hamiltonian, Lagrangian and symplectic networks | [Structured neural models](guide_h_and_l.md) |
+| **Operators, graphs, integral equations** | DeepONet, graph neural networks, Volterra and Fredholm solvers | [Operators, graphs, integral equations](guide_i_g_d.md) |
+| **Spectra and stability** | Eigenmodes, band structures, dispersion, scattering, resonances | [Spectra and stability](tools.md#spectra-and-eigenvalues) |
+| **Bifurcations and asymptotics** | Continuation, Floquet multipliers, series expansions, WKB, multiple scales | [Bifurcations and asymptotics](tools.md#continuation-and-asymptotics) |
+| **Design and control** | Adjoint gradients, topology optimisation, optimal control | [Design and control](tools.md#classical-numerics) |
+| **Inverse problems** | Fit unknown coefficients and fields to measurements | [Inverse problems](guide_inv.md) |
+| **Equation discovery** | Sparse inference of an evolution equation from gridded data | [Equation discovery](discovery.md) |
+| **Experimental data** | Instrument readers, preprocessing, signal analysis, fitting, experiment design | [Experimental data](tools.md#experimental-data) |
+| **Uncertainty** | Fisher, profile likelihood, bootstrap, MCMC, error propagation | [Uncertainty](tools.md#uncertainty-quantification) |
+| **Units** | Quantities, constants, dimension checks, nondimensionalisation | [Units](tools.md#units-and-dimensions) |
+| **Verification** | Cross-validation, conservation, constraint and symmetry checks | [Verification](guide_val.md) |
+| **Domain toolkits** | Quantum, QFT, statistical mechanics, optics, fluids, plasma, N-body, cosmology | [Domain toolkits](domains.md) |
+| **Simulate and visualise** | Formula plotting, ODEs, N-D plots, animation, WorkBench | [Simulate and visualise](simulator.md) |
 
 ## Start here
 
@@ -51,7 +58,9 @@ you, and how to check the result.
 | Map input functions to solutions (operator learning) | [Integral equations and operator learning](guide_i_g_d.md#deeponet) |
 | Solve Volterra or Fredholm integral equations | [Integral equations and operator learning](guide_i_g_d.md#integro-differential-equations) |
 | Fit an unknown coefficient (diffusivity, coupling, …) to measurements | [Inverse problems](guide_inv.md) |
-| Decide whether a trained network is right | [Validating a solution](guide_val.md) |
+| Decide whether a trained network is right, including conservation laws and symmetries | [Validating a solution](guide_val.md) |
+| Use a ready-made reference: spin chains, QFT, lattice Monte Carlo, band structure, optics, fluids, N-body | [Domain toolkits](domains.md) |
+| Use units, eigen-solvers, classical numerics, experimental data or uncertainties | [Tools](tools.md) |
 | Look up a built-in equation, its sign conventions and its field ordering | [Equation reference](reference.md) |
 | Look up a numerical or machine-learning term | [Glossary](glossary.md) |
 | Fix an error or a bad result | [Troubleshooting](troubleshooting.md) |
@@ -81,7 +90,10 @@ pip install "physai[torch]"       # PyTorch backend (the default)
 ```
 
 Optional extras: `physai[dashboard]` (live terminal dashboard),
-`physai[all]` (everything). Classical reference solvers (Dedalus, FiPy,
+`physai[field-theory]` (Cadabra tensor notation, Linux), `physai[mesh]`,
+`physai[workbench-local]`, and `physai[all]` (every backend plus dashboard, chat,
+mesh and workbench-local). The domain toolkits and verification checks need no
+extra. Classical reference solvers (Dedalus, FiPy,
 FEniCS, Meep) are installed separately with Conda; see
 [Validating a solution](guide_val.md#installing-the-classical-solvers).
 
@@ -95,7 +107,7 @@ FEniCS, Meep) are installed separately with Conda; see
   gives the order for each built-in equation.
 * **Residual sign.** A residual is the left-hand side minus the right-hand
   side, so a perfect solution gives zero. `PoissonResidual` is `−Δu − f`.
-* **Units.** PhysAI is unit-agnostic. Work in non-dimensional variables of
-  order one; see [Concepts](concepts.md#nondimensionalise-first).
-* **Backends.** `get_backend("torch")` is the the most used path. **JAX**,
+* **Units.** Solvers take plain numbers. Work in non-dimensional variables of
+  order one ([`physai.units`](tools.md#units-and-dimensions) can help); see [Concepts](concepts.md#nondimensionalise-first).
+* **Backends.** `get_backend("torch")` is the most used path. **JAX**,
   TensorFlow and Paddle implement the same interface.

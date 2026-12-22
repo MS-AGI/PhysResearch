@@ -27,7 +27,10 @@ from physai.hardware import apply_precision
 def backend(request):
     if importlib.util.find_spec(request.param) is None:
         pytest.skip(f"{request.param} framework is not installed")
-    b = get_backend(request.param)
+    # cache=False: apply_precision mutates the backend instance, and the cached
+    # singleton is shared with every other test module (it leaked float64 into
+    # test_trainer.py's paddle runs).
+    b = get_backend(request.param, cache=False)
     apply_precision(b, "float64")   # before any tensor is created
     return b
 

@@ -203,6 +203,14 @@ class PINN:
             dtype        = dtype,
         )
 
+        # Flax modules hold no weights until initialised. Do it here so that
+        # forward(), parameters(), save() and repr() work straight away, as on
+        # the other backends. (Doing it lazily in forward() could store
+        # tracers when called under jit/grad.)
+        if backend.name == "jax" and hasattr(self._model, "init"):
+            dummy = backend.zeros((1, layer_sizes[0]))
+            self.set_jax_params(self._model.init(self._model.init_key, dummy))
+
     # ------------------------------------------------------------------
     # Forward pass
     # ------------------------------------------------------------------

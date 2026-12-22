@@ -335,6 +335,13 @@ class TensorFlowBackend(AbstractBackend):
         return tf.tanh(tensor)
 
     def matmul(self, a: "tf.Tensor", b: "tf.Tensor") -> "tf.Tensor":
+        # tf.matmul needs rank >= 2 on both sides; torch, jax and paddle also
+        # accept vectors, so treat 1-D operands the way they do.
+        a, b = tf.convert_to_tensor(a), tf.convert_to_tensor(b)
+        if b.shape.rank == 1:
+            return tf.tensordot(a, b, axes=[[-1], [0]])
+        if a.shape.rank == 1:
+            return tf.tensordot(a, b, axes=[[0], [-2]])
         return tf.matmul(a, b)
 
     def einsum(self, equation: str, *operands: "tf.Tensor") -> "tf.Tensor":
@@ -573,9 +580,9 @@ class TensorFlowBackend(AbstractBackend):
         @functools.wraps(func)
         def grad_fn(*args: Any, **kwargs: Any) -> Any:
             watched = [
-                tf.Variable(tf.identity(args[i]), trainable=True, dtype=self._dtype)
-                if not isinstance(args[i], tf.Variable)
-                else args[i]
+                args[i]
+                if isinstance(args[i], tf.Variable)
+                else tf.convert_to_tensor(args[i], dtype=self._dtype)
                 for i in argnums_list
             ]
             modified = list(args)
@@ -674,6 +681,11 @@ class TensorFlowBackend(AbstractBackend):
                 output = func(x)
                 scalar = tf.reduce_sum(output)
             grad = inner.gradient(scalar, x)
+            if grad is None:
+                return tf.zeros(
+                    tf.concat([tf.shape(x), tf.shape(x)], axis=0),
+                    dtype=x.dtype,
+                )
         hessian = outer.jacobian(grad, x)
         if hessian is None:
             return tf.zeros(
@@ -871,6 +883,8 @@ class TensorFlowBackend(AbstractBackend):
             self._device = kwargs["device"]
         if "mixed_precision" in kwargs and kwargs["mixed_precision"]:
             tf.keras.mixed_precision.set_global_policy("mixed_float16")
+        if "enable_tf32" in kwargs:
+            tf.config.experimental.enable_tensor_float_32_execution(bool(kwargs["enable_tf32"]))
 
     def seed(self, value: int) -> None:
         tf.random.set_seed(value)

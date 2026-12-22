@@ -90,6 +90,54 @@ jobs:
             name: Volterra integro-differential equation
             script: examples/volterra_integro_differential.py
             arguments: ""
+          - id: poisson-2d
+            name: Poisson 2-D
+            script: examples/poisson_2d.py
+            arguments: ""
+          - id: maxwell-cavity-tm
+            name: Maxwell TM cavity
+            script: examples/maxwell_cavity_tm.py
+            arguments: ""
+          - id: maxwell-conducting
+            name: Maxwell in a conductor
+            script: examples/maxwell_conducting_1d.py
+            arguments: ""
+          - id: maxwell-electrostatic
+            name: Maxwell electrostatics
+            script: examples/maxwell_electrostatic.py
+            arguments: ""
+          - id: experiment-peaks
+            name: Experiment peak fitting
+            script: examples/experiment_peak_fit.py
+            arguments: ""
+          - id: uq-decay
+            name: Uncertainty of a decay fit
+            script: examples/uq_decay_fit.py
+            arguments: ""
+          - id: units-pipe
+            name: Units and dimensionless numbers
+            script: examples/units_pipe_flow.py
+            arguments: ""
+          - id: domains-quantum-orbit
+            name: Quantum spins and Kepler orbit
+            script: examples/domains_quantum_orbit.py
+            arguments: ""
+          - id: experiment-periodogram
+            name: Periodogram of uneven samples
+            script: examples/experiment_periodogram.py
+            arguments: ""
+          - id: uq-bootstrap
+            name: Bootstrap line fit
+            script: examples/uq_bootstrap_line.py
+            arguments: ""
+          - id: domains-ising
+            name: 2-D Ising Monte Carlo
+            script: examples/domains_ising.py
+            arguments: ""
+          - id: domains-star-optics
+            name: Polytrope and thin film
+            script: examples/domains_star_optics.py
+            arguments: ""
     steps:
       - uses: actions/checkout@v4
         with:
@@ -156,5 +204,5 @@ jobs:
         run: >-
           python .github/summarize_workloads.py
           --title "Example workflow"
-          --expected heat-equation,custom-pde,inverse-heat-diffusivity,deep-ritz-poisson,hamiltonian-dynamics,lagrangian-dynamics,maxwell-animation,maxwell-latex,schwarzschild-residual,wave-cross-validation,dirac-equation,gravitational-waves-tensor,gnn-graph-diffusion,deeponet-antiderivative,volterra-integro-differential
+          --expected heat-equation,custom-pde,inverse-heat-diffusivity,deep-ritz-poisson,hamiltonian-dynamics,lagrangian-dynamics,maxwell-animation,maxwell-latex,schwarzschild-residual,wave-cross-validation,dirac-equation,gravitational-waves-tensor,gnn-graph-diffusion,deeponet-antiderivative,volterra-integro-differential,poisson-2d,maxwell-cavity-tm,maxwell-conducting,maxwell-electrostatic,experiment-peaks,uq-decay,units-pipe,domains-quantum-orbit,experiment-periodogram,uq-bootstrap,domains-ising,domains-star-optics
           --result-dir run-results

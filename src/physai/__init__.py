@@ -1,24 +1,74 @@
-from .models.pinn import *
-from .models.fno import *
-from .models.deeponet import *
-from .models.spectral_element import *
-from .models.spectralpinn import *
-from .models.hnn import *
-from .models.lnn import *
-from .models.sympnet import *
-from .models.gnn import *
-from .models.deep_ritz import *
-from .solvers import *
-from .integro import *
-from .core.losses import *
-from .core.auto_optimizer import *
-from .core.pde_residual import *
-from .core.inverse import *
-from .core.latex_pde import *
-from .core.tensor_calculus import *
+"""PhysAI: neural and classical solvers, equation discovery, simulation and verification.
+
+The flat ``physai.*`` namespace holds only the essentials: the model builders, the solver
+entry points, the training stack (``AutoOptimizer`` / ``Trainer``), the PDE-residual registry
+and LaTeX/tensor front-ends, inverse problems, geometry, plotting, utilities and the
+simulator.
+
+Everything else lives in a sub-package namespace and is *not* star-exported, because those
+modules define many short, generic names that would collide with each other and with the core
+API (``simulate``, ``slash``, ``total``, ``curl``, ``natural`` ...)::
+
+    physai.core        # every PDE residual class, all loss kernels, discovery internals
+    physai.domains     # quantum, statsmech, qft, optics, ...   (lazy)
+    physai.units       # Quantity, constants, dimensional analysis
+    physai.verification  # conservation, constraints, symmetry checks
+    physai.experiment  # experimental data: readers, preprocessing, signals, fitting, design
+    physai.uq          # uncertainty quantification: Fisher, profile likelihood, bootstrap, MCMC, propagation
+    physai.numerics    # stiff steppers, FEM, shock capturing, continuation, asymptotics, adjoint design
+    physai.integro     # integro-differential equations
+    physai.models / physai.solvers / physai.backends / physai.dashboard
+"""
+from importlib.metadata import PackageNotFoundError as _PackageNotFoundError, version as _version
+
+try:
+    __version__ = _version("physai")
+except _PackageNotFoundError:  # running from a source tree that was never installed
+    __version__ = "unknown"
+del _PackageNotFoundError, _version
+
+# -- models: builders and trainers only (layers/helpers stay in physai.models) -------------
+from .models import (
+    PINN, build_pinn,
+    FNO, build_fno,
+    DeepONet, build_deeponet,
+    USENOPINNTrainer, build_spectral_element_trainer,
+    HNN, build_hnn,
+    LNN, build_lnn, LagrangianFieldNetwork, LagrangianFieldResidual, build_field_lnn,
+    SympNet, SympNetTrainer, build_sympnet,
+    GNN, GNNTrainer, build_gnn, knn_graph, edge_features_from_coords, graph_laplacian,
+    DeepRitz, DeepRitzTrainer, build_deep_ritz,
+)
+
+# -- classical / auto solvers --------------------------------------------------------------
+from .solvers import (
+    Solver, autosolve, AutoSolver, AutoSolverConfig, AutoSolverOptimizer,
+    register_solver, register_equation_solver,
+)
+
+# -- core: configuration, residual registry, LaTeX/tensor input, inverse, discovery --------
+# Individual residual classes (PoissonResidual, HeatResidual, ...) and the loss kernels are
+# reached through ``physai.core`` / ``physai.core.losses``.
+from .core import (
+    AutoOptimizer, ProblemSpec, DomainSpec, RuntimeConfig, ModelConfig, TrainingConfig,
+    SchedulerConfig, PDEMeta,
+    PDEResidual, MixedResidual, PDE_REGISTRY, build_residual, register_pde, unregister_pde,
+    register_pde_meta,
+    LatexPDEResidual, build_latex_residual, register_latex_pde,
+    CadabraTensorContext, build_tensor_latex_residual, register_tensor_latex_pde,
+    TrainableCoefficient, TrainableField, CoefficientSet, InverseResidual,
+    WeightedLossComposite,
+    discover_ode, discover_pde,
+)
+
+# -- top-level modules (each defines a curated __all__) ------------------------------------
 from .trainer import *
 from .visualization import *
 from .visualization_nd import *
+from .geometry import *
+from .utils import *
+from .simulator import *
+
 from .chat_setup import set_chat_enabled, reset_chat_consent, ensure_chat_consent
 from .solver_setup import (
     install_solver_dependencies,
@@ -30,8 +80,6 @@ from .solver_setup import (
     set_dedalus_notice_enabled,
     reset_dedalus_notice,
 )
-from .geometry import *
-from .utils import *
 from .hardware import (
     DeviceInfo,
     HardwareProfile,
@@ -41,7 +89,9 @@ from .hardware import (
     apply_runtime_settings,
     apply_precision,
 )
-from .simulator import *
+
+# -- sub-package namespaces (never star-exported) ------------------------------------------
+from . import domains, experiment, integro, numerics, units, uq, verification
 
 # Non-blocking check for optional classical solver dependencies.
 # Never raises, never prompts/installs anything in CI/headless/cloud contexts —

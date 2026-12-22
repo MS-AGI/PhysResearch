@@ -482,3 +482,197 @@ def test_apply_precision_validation_and_jax_x64():
         physai.apply_precision(_backend(), "float16")
     with pytest.raises(ValueError):
         physai.apply_precision(_backend(name="nope"), "float64")
+
+
+# ------------------------------------------------- hardening / portability ----
+
+def test_fp64_table_blackwell_ultra_is_reduced():
+    assert hw._fp64_ratio_for_capability((10, 0)) == 0.5
+    assert hw._fp64_ratio_for_capability((10, 3)) == 1 / 64
+    assert hw._fp64_ratio_for_capability((12, 0)) == 1 / 64
+
+
+def test_windows_memory_fallback_without_psutil(monkeypatch):
+    monkeypatch.setitem(sys.modules, "psutil", None)                 # import psutil -> ImportError
+    monkeypatch.setattr(hw, "_read", lambda path: None)              # no /proc, no cgroups
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(hw, "_windows_memory", lambda: (8 * GIB, 3 * GIB))
+    assert hw._system_memory() == (8 * GIB, 3 * GIB)
+
+
+def test_darwin_available_memory_parsing():
+    txt = textwrap.dedent("""\
+        Mach Virtual Memory Statistics: (page size of 16384 bytes)
+        Pages free:                               1000.
+        Pages active:                             5000.
+        Pages inactive:                           3000.
+        Pages speculative:                         500.
+    """)
+    assert hw._parse_vm_stat(txt) == 4500 * 16384
+    assert hw._parse_vm_stat("garbage") is None
+
+
+def test_physical_core_parsing_from_cpuinfo():
+    blocks = []
+    for logical, (pid, cid) in enumerate([(0, 0), (0, 0), (0, 1), (0, 1)]):     # 2 cores, hyper-threaded
+        blocks.append(f"processor : {logical}\nphysical id : {pid}\ncore id : {cid}\n")
+    assert hw._parse_physical_cores("\n".join(blocks)) == 2
+    assert hw._parse_physical_cores("processor : 0\nmodel name : arm\n") is None
+
+
+def test_cpu_bf16_flag_from_cpuinfo(monkeypatch):
+    monkeypatch.setattr(hw, "_read", lambda p: "flags\t\t: fpu avx2 avx512_bf16 amx_tile")
+    assert hw._cpu_supports_bf16() is True
+    monkeypatch.setattr(hw, "_read", lambda p: "flags\t\t: fpu avx2")
+    assert hw._cpu_supports_bf16() is False
+    monkeypatch.setattr(hw, "_read", lambda p: None)
+    assert hw._cpu_supports_bf16() is False
+
+
+def _fake_smi(monkeypatch, *, reject_compute_cap=False, visible=None, calls=None):
+    out = {
+        "index,name,memory.total,memory.free,compute_cap,uuid":
+            "0, GPU A, 8192, 4096, 8.6, GPU-aaaa1111\n1, GPU B, 16384, 8192, 9.0, GPU-bbbb2222\n",
+        "index,name,memory.total,memory.free,uuid":
+            "0, GPU A, 8192, 4096, GPU-aaaa1111\n1, GPU B, 16384, 8192, GPU-bbbb2222\n",
+        "index,name,memory.total,memory.free":
+            "0, GPU A, 8192, 4096\n1, GPU B, 16384, 8192\n",
+    }
+
+    def run(cmd, **kw):
+        if calls is not None:
+            calls.append(cmd)
+        fields = cmd[1].split("=", 1)[1]
+        if reject_compute_cap and "compute_cap" in fields:
+            raise subprocess.CalledProcessError(2, cmd)
+        return NS(stdout=out[fields])
+
+    hw._clear_smi_cache()
+    monkeypatch.setattr(hw.shutil, "which", lambda name: "/usr/bin/nvidia-smi")
+    monkeypatch.setattr(hw.subprocess, "run", run)
+    if visible is None:
+        monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
+    else:
+        monkeypatch.setenv("CUDA_VISIBLE_DEVICES", visible)
+    yield
+    hw._clear_smi_cache()
+
+
+@pytest.fixture
+def smi_ok(monkeypatch):
+    yield from _fake_smi(monkeypatch)
+
+
+def test_nvidia_smi_parses_rows(smi_ok):
+    rows = hw._nvidia_smi(max_age=0)
+    assert [r["name"] for r in rows] == ["GPU A", "GPU B"]
+    assert rows[1]["cc"] == (9, 0) and rows[1]["free"] == 8192 * 1024 ** 2
+
+
+def test_nvidia_smi_old_driver_retries_without_compute_cap(monkeypatch):
+    for _ in _fake_smi(monkeypatch, reject_compute_cap=True):
+        rows = hw._nvidia_smi(max_age=0)
+        assert len(rows) == 2 and all(r["cc"] is None for r in rows)
+
+
+def test_nvidia_smi_cuda_visible_devices_uuid_and_index(monkeypatch):
+    for _ in _fake_smi(monkeypatch, visible="GPU-bbbb"):
+        rows = hw._nvidia_smi(max_age=0)
+        assert len(rows) == 1 and rows[0]["name"] == "GPU B"
+        assert rows[0]["index"] == 0 and rows[0]["physical_index"] == 1      # renumbered to logical order
+    for _ in _fake_smi(monkeypatch, visible="1"):
+        rows = hw._nvidia_smi(max_age=0)
+        assert [r["name"] for r in rows] == ["GPU B"] and rows[0]["index"] == 0
+    for _ in _fake_smi(monkeypatch, visible="-1"):
+        assert hw._nvidia_smi(max_age=0) == []
+
+
+def test_nvidia_smi_results_are_cached_briefly(monkeypatch):
+    calls = []
+    for _ in _fake_smi(monkeypatch, calls=calls):
+        hw._nvidia_smi(); hw._nvidia_smi(); hw._nvidia_smi()
+        assert len(calls) == 1
+        hw._nvidia_smi(max_age=0)
+        assert len(calls) == 2
+
+
+def test_best_device_prefer_speed_uses_measurements():
+    big = hw.DeviceInfo(id="cuda:0", kind="cuda", free_memory=24 * GIB, total_memory=24 * GIB, gflops_fp32=10_000.0)
+    fast = hw.DeviceInfo(id="cuda:1", kind="cuda", free_memory=8 * GIB, total_memory=8 * GIB, gflops_fp32=30_000.0)
+    p = dataclasses.replace(_profile(), devices=(big, fast))
+    assert p.best_device().id == "cuda:0"                                  # default stays memory-first
+    assert p.best_device("speed").id == "cuda:1"
+    assert p.recommended_device("torch", prefer="speed") == "cuda:1"
+    unmeasured = dataclasses.replace(fast, gflops_fp32=None)
+    p2 = dataclasses.replace(_profile(), devices=(big, unmeasured))
+    assert p2.best_device("speed").id == "cuda:0"                          # falls back to memory
+    with pytest.raises(ValueError):
+        p.best_device("fastest")
+
+
+def test_calibrate_measures_best_device_and_cpu_only_by_default(monkeypatch):
+    a = hw.DeviceInfo(id="cuda:0", kind="cuda", free_memory=2 * GIB, total_memory=8 * GIB, fp64_ratio=1 / 64)
+    b = hw.DeviceInfo(id="cuda:1", kind="cuda", free_memory=6 * GIB, total_memory=8 * GIB, fp64_ratio=1 / 64)
+    p = dataclasses.replace(_profile(), devices=(a, b))
+    seen = []
+
+    def fake(backend, dev, dtype, n, budget):
+        seen.append((dev.id, dtype, n))
+        return 1000.0 if dtype == "float32" else 500.0
+
+    monkeypatch.setattr(hw, "_matmul_gflops", fake)
+    c = hw.calibrate_hardware(p, seconds=0.01)
+    assert {d for d, _, _ in seen} == {"cuda:1", "cpu"}
+    assert c.devices[1].measured and c.devices[1].fp64_ratio == pytest.approx(0.5)
+    assert not c.devices[0].measured and c.devices[0].fp64_ratio == 1 / 64
+    assert any("all_devices=True" in n for n in c.notes)
+    assert all(n >= 768 for d, _, n in seen if d == "cpu")
+    seen.clear()
+    c2 = hw.calibrate_hardware(p, seconds=0.01, all_devices=True)
+    assert {d for d, _, _ in seen} == {"cuda:0", "cuda:1", "cpu"} and all(d.measured for d in c2.devices)
+
+
+def _fake_torch(monkeypatch, *, name="GPU A", total=8 * GIB, xpu=None, hip=None):
+    def props(i):
+        return NS(name=name, total_memory=total, major=8, minor=6)
+
+    def boom(i):
+        raise AssertionError("mem_get_info would create a CUDA context")
+
+    cuda = NS(is_available=lambda: True, device_count=lambda: 1, get_device_properties=props,
+              mem_get_info=boom, is_bf16_supported=lambda: True)
+    mod = NS(cuda=cuda, version=NS(hip=hip), backends=NS(mps=None), xpu=xpu)
+    monkeypatch.setitem(sys.modules, "torch", mod)
+    return mod
+
+
+def test_torch_detector_prefers_nvidia_smi_over_context_creating_probe(monkeypatch):
+    _fake_torch(monkeypatch, name="GPU A", total=8 * GIB)
+    row = dict(index=0, name="GPU A", total=8 * GIB + 100 * 1024 ** 2, free=5 * GIB, cc=(8, 6), uuid=None)
+    monkeypatch.setattr(hw, "_nvidia_smi", lambda *a, **k: [row])
+    cpu = hw.DeviceInfo(id="cpu", kind="cpu")
+    (d,) = hw._detect_torch(cpu)
+    assert d.free_memory == 5 * GIB and d.total_memory == 8 * GIB and d.supports_bf16
+
+
+def test_torch_detector_ignores_mismatched_smi_row(monkeypatch):
+    _fake_torch(monkeypatch, name="GPU A", total=8 * GIB)
+    row = dict(index=0, name="Different GPU", total=24 * GIB, free=20 * GIB, cc=(8, 9), uuid=None)
+    monkeypatch.setattr(hw, "_nvidia_smi", lambda *a, **k: [row])
+    mod = sys.modules["torch"]
+    mod.cuda.mem_get_info = lambda i: (3 * GIB, 8 * GIB)      # the fallback probe is allowed here
+    (d,) = hw._detect_torch(hw.DeviceInfo(id="cpu", kind="cpu"))
+    assert d.free_memory == 3 * GIB and d.total_memory == 8 * GIB
+
+
+def test_torch_detector_reports_intel_xpu(monkeypatch):
+    xpu = NS(is_available=lambda: True, device_count=lambda: 2,
+             get_device_properties=lambda i: NS(name=f"Arc {i}", total_memory=16 * GIB, has_fp64=False),
+             mem_get_info=lambda i: (10 * GIB, 16 * GIB))
+    mod = _fake_torch(monkeypatch, xpu=xpu)
+    mod.cuda.is_available = lambda: False
+    devs = hw._detect_torch(hw.DeviceInfo(id="cpu", kind="cpu"))
+    assert [d.id for d in devs] == ["xpu:0", "xpu:1"]
+    assert devs[0].kind == "xpu" and devs[0].free_memory == 10 * GIB and not devs[0].supports_fp64
+    prof = dataclasses.replace(_profile(), devices=tuple(devs))
+    assert prof.recommended_device("torch") == "xpu:0" and prof.device_for("xpu:1").id == "xpu:1"

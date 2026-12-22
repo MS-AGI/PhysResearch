@@ -38,6 +38,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
+from ._rng import resolve_rng
+
 _logger = logging.getLogger("physai")
 
 ArrayFn = Callable[[np.ndarray], np.ndarray]
@@ -126,7 +128,7 @@ class Geometry:
         """
         from . import utils as _utils  # local import to avoid a cycle
 
-        rng = rng or np.random.default_rng()
+        rng = resolve_rng(rng)
         collected: List[np.ndarray] = []
         got = 0
         tries = 0
@@ -179,12 +181,12 @@ class Geometry:
         boundary shell occupies a tiny fraction of the bounding box.
         """
         if self._exact_boundary_sampler is not None:
-            rng = rng or np.random.default_rng()
+            rng = resolve_rng(rng)
             return self._exact_boundary_sampler(n, rng)
 
         from . import utils as _utils
 
-        rng = rng or np.random.default_rng()
+        rng = resolve_rng(rng)
         diag = float(np.linalg.norm(
             [hi - lo for lo, hi in self.bounds]
         ))

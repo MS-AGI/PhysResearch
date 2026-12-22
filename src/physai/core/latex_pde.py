@@ -419,6 +419,28 @@ def _parse_equations(
     return tuple(parsed)
 
 
+def _check_units(sources, fields, coordinates, parameters, units, field_shapes, operators):
+    """Dimension-check equations against ``units={"fields":..,"coordinates":..,"parameters":..}``.
+
+    Symbols without a declared unit are inferred from the equations.  Raises :class:`DimensionError`
+    (a ``ValueError``) when the equations are dimensionally inconsistent.
+    """
+    from physai.units.dimcheck import check_equation_dimensions
+
+    allowed = {"fields", "coordinates", "parameters", "operators", "time_coordinate"}
+    unknown = set(units) - allowed
+    if unknown:
+        raise ValueError(f"unknown keys in units=: {sorted(unknown)}; expected a subset of {sorted(allowed)}")
+    declared = dict(units.get("parameters", {}))
+    return check_equation_dimensions(
+        sources, fields=fields, coordinates=coordinates,
+        field_units=units.get("fields"), coordinate_units=units.get("coordinates"),
+        parameters={name: declared.get(name) for name in {*parameters, *declared}},
+        field_shapes=field_shapes, operator_dimensions=units.get("operators"),
+        time_coordinate=units.get("time_coordinate", "t"),
+    )
+
+
 class LatexPDEResidual(PDEResidual):
     """Backend-differentiable residual compiled from LaTeX equations."""
 
@@ -435,6 +457,7 @@ class LatexPDEResidual(PDEResidual):
         operators: Optional[Mapping[str, Callable]] = None,
         operator_orders: Optional[Mapping[str, int]] = None,
         diff_mode: str = "reverse",
+        units: Optional[Mapping[str, Any]] = None,
     ) -> None:
         super().__init__(backend, diff_mode=diff_mode)
         self.fields = (fields,) if isinstance(fields, str) else tuple(fields)
@@ -455,6 +478,12 @@ class LatexPDEResidual(PDEResidual):
             equations, self.fields, self.coordinates, self.parameters,
             self.field_shapes, tuple(self.operators), self.operator_orders,
         )
+        self.dimension_report = None
+        if units is not None:
+            # Raises DimensionError when the equations are dimensionally inconsistent.
+            self.dimension_report = _check_units(
+                equations, self.fields, self.coordinates, self.parameters, units, self.field_shapes, self.operators,
+            )
         self._field_offsets = {}
         offset = 0
         for field in self.fields:
@@ -613,6 +642,7 @@ def build_latex_residual(
     operators: Optional[Mapping[str, Callable]] = None,
     operator_orders: Optional[Mapping[str, int]] = None,
     diff_mode: str = "reverse",
+    units: Optional[Mapping[str, Any]] = None,
 ) -> LatexPDEResidual:
     """Compile scalar residual equations, including explicitly indexed fields.
 
@@ -627,11 +657,16 @@ def build_latex_residual(
     and receives ``residual.space`` as the caller-supplied geometry/context.
     Set ``operator_orders`` when a custom operator differentiates its field
     arguments so AutoOptimizer receives the correct derivative-order hint.
+
+    Pass ``units={"fields": {"u": "K"}, "coordinates": {"x": "m", "t": "s"}, "parameters": {"k": "m/s"}}`` to
+    dimension-check the equations: an inconsistent equation (``u_t + k u_x`` with ``k`` in kg) raises
+    :class:`physai.units.DimensionError`, and unlisted parameters have their dimensions inferred; the result is
+    kept on ``residual.dimension_report``.
     """
     return LatexPDEResidual(
         backend, equations, fields=fields, coordinates=coordinates,
         field_shapes=field_shapes, parameters=parameters, space=space,
-        operators=operators, operator_orders=operator_orders, diff_mode=diff_mode,
+        operators=operators, operator_orders=operator_orders, diff_mode=diff_mode, units=units,
     )
 
 
@@ -649,8 +684,12 @@ def register_latex_pde(
     meta: Any = None,
     aliases: Sequence[str] = (),
     overwrite: bool = False,
+    units: Optional[Mapping[str, Any]] = None,
 ):
-    """Validate, compile, and register equations for build_residual(name, backend)."""
+    """Validate, compile, and register equations for build_residual(name, backend).
+
+    ``units`` (see :func:`build_latex_residual`) dimension-checks the equations once, at registration.
+    """
     fields = (fields,) if isinstance(fields, str) else tuple(fields)
     coordinates = (coordinates,) if isinstance(coordinates, str) else tuple(coordinates)
     shapes = {name: tuple(shape) for name, shape in (field_shapes or {}).items()}
@@ -661,6 +700,8 @@ def register_latex_pde(
     parsed = _parse_equations(
         sources, fields, coordinates, defaults, shapes, tuple(operator_map), operator_order_map,
     )
+    if units is not None:
+        _check_units(sources, fields, coordinates, defaults, units, shapes, operator_map)
 
     class RegisteredLatexResidual(LatexPDEResidual):
         def __init__(self, backend, *, diff_mode="reverse", **overrides):

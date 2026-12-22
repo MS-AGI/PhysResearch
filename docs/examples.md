@@ -3,7 +3,7 @@
 These scripts are runnable demonstrations of PhysAI features. Run commands
 from the repository root after installing PhysAI and its required dependencies.
 The manually triggered [Examples workflow](https://github.com/MS-AGI/PhysAI/blob/main/.github/workflows/example.yml)
-runs the 12 training examples in the first table and the three in the second, excludes the simulated live-dashboard
+runs the 24 training and analysis examples in the first table and the three in the second, excludes the simulated live-dashboard
 demo, and caps the inverse-heat example at 3000 epochs. The example's normal
 command-line default remains 5000 epochs.
 
@@ -21,6 +21,18 @@ command-line default remains 5000 epochs.
 | [Wave cross-validation](https://github.com/MS-AGI/PhysAI/blob/main/examples/wave_cross_validation.py) | Compare a first-order wave PINN with AutoSolve; `--reference solve-box` selects Dedalus | 2500 epochs | `python examples/wave_cross_validation.py` |
 | [Gravitational waves](https://github.com/MS-AGI/PhysAI/blob/main/examples/gravitational_waves_tensor.py) | Linearized gravity in tensor notation: symmetric `h_{mu nu}` packed to 10 channels, trained against an exact plane wave | 2000 epochs | `python examples/gravitational_waves_tensor.py` |
 | [Dirac equation](https://github.com/MS-AGI/PhysAI/blob/main/examples/dirac_eqn.py) | Train a 3+1-D Dirac-equation PINN | 1000 epochs | `python examples/dirac_eqn.py` |
+| [Poisson 2-D](https://github.com/MS-AGI/PhysAI/blob/main/examples/poisson_2d.py) | Simplest forward PINN against an exact solution | 2000 epochs | `python examples/poisson_2d.py` |
+| [Maxwell TM cavity](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_cavity_tm.py) | Built-in `maxwell_tm` standing wave | 2000 epochs | `python examples/maxwell_cavity_tm.py` |
+| [Maxwell in a conductor](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_conducting_1d.py) | Built-in `maxwell_1d` with conductivity | 2000 epochs | `python examples/maxwell_conducting_1d.py` |
+| [Maxwell electrostatics](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_electrostatic.py) | Built-in `maxwell_electrostatic` with a charge density | 2000 epochs | `python examples/maxwell_electrostatic.py` |
+| [Experiment peak fitting](https://github.com/MS-AGI/PhysAI/blob/main/examples/experiment_peak_fit.py) | `experiment`: fit two noisy peaks | no training | `python examples/experiment_peak_fit.py` |
+| [Uncertainty of a decay fit](https://github.com/MS-AGI/PhysAI/blob/main/examples/uq_decay_fit.py) | `uq`: Fisher, profile likelihood and MCMC | no training | `python examples/uq_decay_fit.py` |
+| [Units and dimensionless numbers](https://github.com/MS-AGI/PhysAI/blob/main/examples/units_pipe_flow.py) | `units`: conversion, Reynolds number, Buckingham pi | no training | `python examples/units_pipe_flow.py` |
+| [Quantum spins and Kepler orbit](https://github.com/MS-AGI/PhysAI/blob/main/examples/domains_quantum_orbit.py) | `domains`: exact diagonalisation and symplectic orbit | no training | `python examples/domains_quantum_orbit.py` |
+| [Periodogram of uneven samples](https://github.com/MS-AGI/PhysAI/blob/main/examples/experiment_periodogram.py) | `experiment`: Lomb-Scargle period search | no training | `python examples/experiment_periodogram.py` |
+| [Bootstrap line fit](https://github.com/MS-AGI/PhysAI/blob/main/examples/uq_bootstrap_line.py) | `uq`: bootstrap against Fisher errors | no training | `python examples/uq_bootstrap_line.py` |
+| [2-D Ising Monte Carlo](https://github.com/MS-AGI/PhysAI/blob/main/examples/domains_ising.py) | `domains`: statistical mechanics against Onsager's result | no training | `python examples/domains_ising.py` |
+| [Polytrope and thin film](https://github.com/MS-AGI/PhysAI/blob/main/examples/domains_star_optics.py) | `domains`: cosmology and optics checks | no training | `python examples/domains_star_optics.py` |
 | [Live dashboard demo](https://github.com/MS-AGI/PhysAI/blob/main/examples/live_dashboard_demo.py) | Simulated training metrics and chat in the dashboard | 2 steps in this command | `pip install "physai[dashboard]"` then `python examples/live_dashboard_demo.py --steps 2 --delay 0` |
 
 The gravitational-wave example needs Cadabra (`pip install "physai[field-theory]"`). The wave example uses AutoSolve by default. Its `solve-box` option requires the

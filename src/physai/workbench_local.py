@@ -1,7 +1,7 @@
 """
 physai/workbench_local.py
 
-Local execution runtime for PhysAI Workbench (https://physai-workbench.vertex.app
+Local execution runtime for PhysAI Workbench (https://physai-workbench.vercel.app
 and any other deployment of the physai-web frontend).
 
 Workbench runs entirely in the browser and never sends your script or data to

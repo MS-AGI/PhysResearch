@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
 
-from physai.core.discovery_ode import DiscoveredODE, discover_ode
+from physai.core.discover_ode import DiscoveredODE, discover_ode
 
 
 def _lorenz_data(n=5001, T=10.0):

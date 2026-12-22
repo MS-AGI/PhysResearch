@@ -1,6 +1,6 @@
 # Equation reference
 
-The complete table of all **57 distinct built-in residuals** gives the
+The complete table of all **58 distinct built-in residuals** gives the
 implemented equation, network outputs, point-coordinate order, aliases, and
 unit convention for each entry:
 
@@ -30,6 +30,7 @@ print(inspect.getdoc(PDE_REGISTRY["navier_stokes"]))
 print(inspect.signature(PDE_REGISTRY["navier_stokes"]))
 ```
 
-PhysAI does not provide unit conversion or dimensional-consistency checks.
+Residuals take plain numbers. [`physai.units`](tools.md#units-and-dimensions)
+provides unit conversion and dimensional checks when you call it.
 The [equation table](equations.md) states the unit convention for each
 residual; in most cases the caller must choose consistent units.

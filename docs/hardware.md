@@ -53,6 +53,13 @@ prof = physai.calibrate_hardware(prof)        # ~2 s: measures fp32/fp64 matmul 
 config = AutoOptimizer(backend, hardware=prof).analyse(spec)
 ```
 
+`physai.recommended_device("torch")` is a shortcut for the profile's best device
+string (`"cuda:0"`, `"mps"`, `"cpu"`, ...). `physai.apply_runtime_settings(backend, config.training)`
+applies the hardware-derived settings of a config (TF32 for torch and JAX, CPU
+thread count for torch and TensorFlow) to the running framework and returns the
+list of what it actually applied; settings the framework refuses after start-up
+are skipped, and a config made without a hardware profile is left untouched.
+
 Detection reads framework APIs (and `nvidia-smi` where a framework cannot report
 memory). The fp64:fp32 ratio on NVIDIA GPUs comes from a compute-capability
 table until you calibrate. You can also build a `HardwareProfile` by hand to

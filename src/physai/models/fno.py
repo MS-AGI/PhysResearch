@@ -326,6 +326,10 @@ class FNOLayer:
         # Override: we want a pure linear map. Remove activation from single-layer MLP.
         # For torch: self._W.net is nn.Sequential([Linear(w,w)])
         # This is correct: build_mlp with 2 layers and no activation in last layer.
+        if backend.name == "jax" and hasattr(self._W, "init"):
+            self._W.bound_params = self._W.init(
+                self._W.init_key, backend.zeros((1, width))
+            )
 
     def _act(self, x: Tensor) -> Tensor:
         b = self.backend
@@ -447,6 +451,8 @@ class FNO:
             use_residual = False,
         )
         self._jax_params: Optional[Dict[str, Any]] = None
+        if backend.name == "jax":
+            self.init_jax_params(backend.zeros((1, 1)))
 
     # ------------------------------------------------------------------
     # Grid encoding

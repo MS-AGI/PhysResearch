@@ -252,14 +252,13 @@ class TestAutodiff:
             backend.jvp(f, x, v)
 
     def test_grad_mode_forward_matches_reverse(self, backend):
-        # KNOWN LIMITATION: see test_jvp_double_backward_trick above —
-        # mode="forward" is implemented via self.jvp internally, so it
-        # inherits the same documented upstream Paddle limitation.
+        # mode="forward" is emulated; when jvp is unavailable in this Paddle
+        # build it falls back to a row-by-row reverse-mode Jacobian, so it
+        # must return the same value and shape as the full reverse Jacobian.
         f = lambda x: paddle.stack([x[0] * x[1], x[0] ** 2])
         x = backend.tensor([2.0, 3.0])
-        forward_fn = backend.grad(f, mode="forward")
-        with pytest.raises(NotImplementedError):
-            forward_fn(x)
+        J = backend.grad(f, mode="forward")(x)
+        np.testing.assert_allclose(np.asarray(J), [[3.0, 2.0], [4.0, 0.0]], atol=1e-4)
 
     def test_grad_mode_taylor_raises_not_implemented(self, backend):
         f = lambda x: paddle.sum(x ** 2)

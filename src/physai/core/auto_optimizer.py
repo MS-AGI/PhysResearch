@@ -50,6 +50,9 @@ from typing import TYPE_CHECKING
 from physai.backends.base import AbstractBackend
 from physai.geometry import Geometry
 from physai.hardware import DeviceInfo, HardwareProfile, detect_hardware
+from physai.utils import (
+    ADAPTIVE_STRATEGIES, GRADIENT_COMBINATIONS, GRID_LOSSES, adaptive_collocation,
+)
 
 if TYPE_CHECKING:  # only for type annotations; the backends are optional at runtime
     import jax
@@ -99,6 +102,12 @@ _PDE_META: Dict[str, PDEMeta] = {
     "eikonal":              PDEMeta("eikonal",        1, False, 1, False, "low",   "pinn"),
     "darcy":                PDEMeta("darcy",          2, False, 1, False, "low",   "fno"),
     "euler":                PDEMeta("euler",          1, True,  3, True,  "high",  "fno"),
+    "maxwell": PDEMeta("maxwell", 1, False, 6, False, "mixed", "pinn"),
+    "maxwell_te": PDEMeta("maxwell_te", 1, False, 3, False, "mixed", "pinn"),
+    "maxwell_tm": PDEMeta("maxwell_tm", 1, False, 3, False, "mixed", "pinn"),
+    "maxwell_1d": PDEMeta("maxwell_1d", 1, False, 2, False, "mixed", "pinn"),
+    "maxwell_electrostatic": PDEMeta("maxwell_electrostatic", 1, False, 3, False, "mixed", "pinn"),
+    "maxwell_magnetostatic": PDEMeta("maxwell_magnetostatic", 1, False, 3, False, "mixed", "pinn"),
     "biharmonic":           PDEMeta("biharmonic",     4, False, 1, True,  "low",   "pinn"),
     "stokes":               PDEMeta("stokes",         2, False, 3, False, "low",   "pinn"),
     "nls":                  PDEMeta("nls",            2, True,  2, True,  "mixed", "fno"),
@@ -215,6 +224,29 @@ _VALID_LOSS_STRATEGIES = (
     "auto", "fixed", "softmax_temp", "relobralo", "grad_norm", "uncertainty",
 )
 _VALID_RECOMMENDED_ARCH = ("pinn", "fno", "spectral_element", "both")
+
+#: Residual / data norms understood by ``physai.core.losses.data_loss``.
+_VALID_DATA_NORMS = ("mse", "mae", "log_cosh", "huber", "charbonnier")
+#: ``"rar"`` is the original top-k refinement; the others come from ``physai.utils``.
+_VALID_ADAPTIVE_SAMPLING = ("rar",) + tuple(ADAPTIVE_STRATEGIES)
+
+
+def _check_training_tools(owner: str, data_loss_norm: str, operator_loss: str,
+                          gradient_combination: str, causal_chunks: int,
+                          causal_tol: float, adaptive_sampling: str) -> None:
+    """Validate the options that route into ``physai.utils`` / ``physai.core.losses``."""
+    for label, value, allowed in (
+        ("data_loss_norm", data_loss_norm, _VALID_DATA_NORMS),
+        ("operator_loss", operator_loss, tuple(GRID_LOSSES)),
+        ("gradient_combination", gradient_combination, tuple(GRADIENT_COMBINATIONS)),
+        ("adaptive_sampling", adaptive_sampling, _VALID_ADAPTIVE_SAMPLING),
+    ):
+        if value not in allowed:
+            raise ValueError(f"{owner}.{label} must be one of {allowed}, got {value!r}.")
+    if isinstance(causal_chunks, bool) or not isinstance(causal_chunks, int) or causal_chunks < 0:
+        raise ValueError(f"{owner}.causal_chunks must be an integer >= 0 (0 or 1 disables causal training).")
+    if not causal_tol > 0:
+        raise ValueError(f"{owner}.causal_tol must be positive.")
 
 #: Field defaults used when a user-registered PDE supplies only part of its
 #: metadata (same values as the generic fallback in ``AutoOptimizer``).
@@ -368,6 +400,17 @@ class ProblemSpec:
                      terms are balanced. "auto" picks gradient-norm
                      self-adaptive weights for residual-based PINN training
                      and static weights elsewhere.
+    data_loss_norm : "mse" | "mae" | "log_cosh" | "huber" | "charbonnier" — norm applied to
+                     the IC / BC / observation mismatch (``core.losses.data_loss``).
+    operator_loss  : "mse" | "rel_l2" | "rel_h1" — loss for grid-supervised FNO / DeepONet
+                     training (``utils.grid_loss``).
+    gradient_combination : "sum" | "config" | "pcgrad" — how per-term gradients are merged
+                     into one update (``utils.combine_gradients``; torch, eager).
+    causal_chunks  : >= 2 enables causal training of the PDE loss (time-ordered chunks,
+                     ``core.losses.causal_weighted_loss``); 0 disables. ``causal_tol`` is
+                     its exponent. Needs a time column in the collocation points.
+    adaptive_sampling : "rar" (default) | "rad" | "rar_d" — collocation refinement rule used
+                     when RAR is enabled (``utils.adaptive_collocation``).
     """
     pde_name:         str
     domain:           DomainSpec
@@ -381,8 +424,20 @@ class ProblemSpec:
     extra_params:     Dict[str, Any] = field(default_factory=dict)
     field_shape:      Optional[Tuple[int, ...]] = None
     loss_strategy:    str            = "auto"
+    data_loss_norm:   str            = "mse"
+    operator_loss:    str            = "mse"
+    gradient_combination: str        = "sum"
+    causal_chunks:    int            = 0
+    causal_tol:       float          = 1.0
+    adaptive_sampling: str           = "rar"
 
     def __post_init__(self) -> None:
+        for _name in ("data_loss_norm", "operator_loss", "gradient_combination", "adaptive_sampling"):
+            setattr(self, _name, str(getattr(self, _name)).strip().lower())
+        _check_training_tools(
+            "ProblemSpec", self.data_loss_norm, self.operator_loss, self.gradient_combination,
+            self.causal_chunks, self.causal_tol, self.adaptive_sampling,
+        )
         self.loss_strategy = str(self.loss_strategy).strip().lower()
         if self.loss_strategy not in _VALID_LOSS_STRATEGIES:
             raise ValueError(
@@ -475,6 +530,23 @@ class TrainingConfig:
     # the collocation set instead of all points (eager backends only). Set by the
     # hardware planner when full-batch training would not fit in memory.
     minibatch_collocation:  bool           = False
+    # Training tools (``physai.utils`` / ``physai.core.losses``). Defaults reproduce the
+    # behaviour from before these options existed.
+    data_loss_norm:         str            = "mse"   # IC / BC / observation mismatch
+    operator_loss:          str            = "mse"   # grid-supervised FNO / DeepONet
+    gradient_combination:   str            = "sum"   # "sum" | "config" | "pcgrad"
+    causal_chunks:          int            = 0       # >= 2: causal PDE loss
+    causal_tol:             float          = 1.0
+    causal_time_axis:       int            = -1      # column of the time coordinate
+    adaptive_sampling:      str            = "rar"   # "rar" | "rad" | "rar_d"
+    rad_k:                  float          = 2.0
+    rad_c:                  float          = 0.0
+
+    def __post_init__(self) -> None:
+        _check_training_tools(
+            "TrainingConfig", self.data_loss_norm, self.operator_loss, self.gradient_combination,
+            self.causal_chunks, self.causal_tol, self.adaptive_sampling,
+        )
 
 
 @dataclass(frozen=True)
@@ -1343,6 +1415,12 @@ class AutoOptimizer:
             # Anchor on the PDE residual; Wang et al. smooth with EMA 0.9.
             grad_norm_target = "pde",
             grad_norm_ema    = 0.9 if loss_strategy == "grad_norm" else 0.0,
+            data_loss_norm   = spec.data_loss_norm,
+            operator_loss    = spec.operator_loss,
+            gradient_combination = spec.gradient_combination,
+            causal_chunks    = spec.causal_chunks,
+            causal_tol       = spec.causal_tol,
+            adaptive_sampling = spec.adaptive_sampling,
             **hw_fields,
         )
 
@@ -1400,6 +1478,10 @@ class AutoOptimizer:
         n_new    = int(n * frac)
         n_pool   = n_new * 10
         n_keep   = max(n - n_new, 1)
+        strategy = getattr(config.training, "adaptive_sampling", "rar")
+        if strategy == "rad":
+            # RAD redraws the whole set, so the pool must be larger than the set.
+            n_pool = max(n_pool, 2 * n)
 
         # Sample candidate pool uniformly, respecting the configured precision
         candidates = _uniform_sample(backend, domain, n_pool, dtype=config.training.dtype)
@@ -1440,6 +1522,18 @@ class AutoOptimizer:
         curr_np  = backend.to_numpy(current_points)
         cand_mag_np = backend.to_numpy(cand_mag)
         curr_mag_np = backend.to_numpy(curr_mag)
+
+        if strategy in ADAPTIVE_STRATEGIES:
+            # RAD / RAR-D (Wu et al., 2023): residual-weighted *sampling* from the pool
+            # instead of the deterministic top-k replacement below.
+            new_np = adaptive_collocation(
+                strategy, curr_np, curr_mag_np, cand_np, cand_mag_np,
+                n_new=n_new,
+                k=float(getattr(config.training, "rad_k", 2.0)),
+                c=float(getattr(config.training, "rad_c", 0.0)),
+                budget=n,
+            )
+            return backend.tensor(new_np)
 
         top_cand_idx = cand_mag_np.argsort()[::-1][:n_new]
         top_curr_idx = curr_mag_np.argsort()[::-1][:n_keep]
@@ -1661,6 +1755,9 @@ def _no_grad_context(backend: AbstractBackend):
     if backend.name == "torch":
         import torch
         return torch.no_grad()
+    if backend.name in ("paddle", "paddlepaddle"):
+        import paddle
+        return paddle.no_grad()
 
     class _NullCtx:
         def __enter__(self): return self

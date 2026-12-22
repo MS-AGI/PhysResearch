@@ -32,6 +32,8 @@ concurrency:
 
 env:
   SHARDS: "6"
+  # conftest.py budgets 8 GB per xdist worker (1 worker on a 16 GB runner); 3 GB gives 4.
+  PHYSAI_TEST_WORKER_GIB: "3"
 
 jobs:
   plan:
@@ -94,15 +96,19 @@ jobs:
         continue-on-error: true
         run: |
           uv pip install --system torch --index-url https://download.pytorch.org/whl/cpu
-          uv pip install --system -e ".[jax,tensorflow,paddle,dashboard]" pytest pytest-xdist cadabra2
+          uv pip install --system -e ".[jax,tensorflow,paddle,dashboard]" pytest pytest-xdist pytest-cov pytest-timeout cadabra2
+          uv pip install --system tf-keras plotly tensorboard pillow mpmath h5py netCDF4 astropy uproot trimesh jupyter_server ipykernel rich psutil
 
       - name: Run tests (shard ${{ matrix.shard }})
         id: pytest
         continue-on-error: true
+        env:
+          COVERAGE_FILE: coverage-${{ matrix.shard }}.dat
         run: |
           set -o pipefail
           python -m pytest ${{ matrix.files }} -ra --tb=short -q \
             -n auto --dist loadfile \
+            --cov=physai --cov-config=.github/coveragerc --cov-report= \
             --junitxml=report-${{ matrix.shard }}.xml 2>&1 | tee pytest-${{ matrix.shard }}.log
 
       - uses: actions/upload-artifact@v4
@@ -112,18 +118,228 @@ jobs:
           path: |
             report-${{ matrix.shard }}.xml
             pytest-${{ matrix.shard }}.log
+            coverage-${{ matrix.shard }}.dat
           retention-days: 14
 
       - name: Fail shard if tests failed
         if: steps.pytest.outcome != 'success'
         run: exit 1
 
+  solvers:
+    # One isolated environment per native solver, so their MPI/PETSc stacks never collide.
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: solver_dedalus
+            packages: dedalus
+            check: '"import dedalus.public"'
+            pip: "."
+          - id: solver_fipy
+            packages: fipy
+            check: '"import fipy.solvers.scipy"'
+            pip: "."
+          - id: solver_fenics
+            packages: fenics
+            check: '"import dolfin"'
+            pip: "."
+          - id: solver_fenicsx
+            packages: fenics-dolfinx mpich
+            check: '"from mpi4py import MPI; from dolfinx import mesh; mesh.create_unit_interval(MPI.COMM_WORLD, 4)"'
+            pip: "."
+          - id: solver_meep
+            packages: pymeep
+            check: '"import meep"'
+            pip: "."
+          # No native solver here: runs the cross-validation tests against the ML backends.
+          - id: solver_backends
+            packages: ""
+            check: '"import torch" && python -c "import jax" && python -c "import tensorflow" && python -c "import paddle"'
+            pip: ".[jax,tensorflow,paddle]"
+    env:
+      MPLBACKEND: Agg
+      TF_CPP_MIN_LOG_LEVEL: "2"
+      OMP_NUM_THREADS: "1"
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: physai
+          create-args: >-
+            python=3.12 pip ${{ matrix.packages }}
+          condarc: |
+            channels:
+              - conda-forge
+            channel_priority: strict
+
+      - name: Install dependencies
+        run: |
+          if [ "${{ matrix.id }}" = "solver_backends" ]; then
+            python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          fi
+          python -m pip install -e "${{ matrix.pip }}" pytest pytest-cov
+
+      # Fail loudly here: otherwise a broken install only shows up as skipped tests.
+      - name: Check the stack imports
+        run: python -c ${{ matrix.check }}
+
+      - name: Run tests
+        id: pytest
+        continue-on-error: true
+        env:
+          COVERAGE_FILE: coverage-${{ matrix.id }}.dat
+        run: |
+          set -o pipefail
+          python -m pytest tests/test_solver_adapters.py tests/test_solver_setup.py -ra --tb=short -v \
+            --cov=physai --cov-config=.github/coveragerc --cov-report= \
+            --junitxml=report-${{ matrix.id }}.xml 2>&1 | tee pytest-${{ matrix.id }}.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shard-${{ matrix.id }}
+          path: |
+            report-${{ matrix.id }}.xml
+            pytest-${{ matrix.id }}.log
+            coverage-${{ matrix.id }}.dat
+          retention-days: 14
+
+      - name: Fail shard if tests failed
+        if: steps.pytest.outcome != 'success'
+        run: exit 1
+
+  pde:
+    # test_pde_everything.py, one ML framework per job. Dedalus is installed for Tier C.
+    name: ${{ matrix.id }}
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: pde_torch, backend: torch}
+          - {id: pde_jax, backend: jax}
+          - {id: pde_tensorflow, backend: tensorflow}
+          - {id: pde_paddle, backend: paddle}
+    env:
+      MPLBACKEND: Agg
+      TF_CPP_MIN_LOG_LEVEL: "2"
+      OMP_NUM_THREADS: "1"
+      PHYSAI_TEST_BACKENDS: ${{ matrix.backend }}
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: physai
+          create-args: >-
+            python=3.12 pip dedalus
+          condarc: |
+            channels:
+              - conda-forge
+            channel_priority: strict
+
+      - name: Install dependencies
+        run: |
+          if [ "${{ matrix.backend }}" = "torch" ]; then
+            python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          fi
+          python -m pip install -e ".[${{ matrix.backend }}]" pytest pytest-xdist pytest-cov
+
+      # Fail loudly here: otherwise a broken install only shows up as skipped tests.
+      - name: Check the stack imports
+        run: python -c "import dedalus.public, ${{ matrix.backend }}"
+
+      - name: Run tests
+        id: pytest
+        continue-on-error: true
+        env:
+          COVERAGE_FILE: coverage-${{ matrix.id }}.dat
+        run: |
+          set -o pipefail
+          python -m pytest tests/test_pde_everything.py -n auto -ra --tb=short -v \
+            --cov=physai --cov-config=.github/coveragerc --cov-report= \
+            --junitxml=report-${{ matrix.id }}.xml 2>&1 | tee pytest-${{ matrix.id }}.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shard-${{ matrix.id }}
+          path: |
+            report-${{ matrix.id }}.xml
+            pytest-${{ matrix.id }}.log
+            coverage-${{ matrix.id }}.dat
+          retention-days: 14
+
+      - name: Fail shard if tests failed
+        if: steps.pytest.outcome != 'success'
+        run: exit 1
+
+  noflax:
+    # The JAX fallback paths only run when flax is absent.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e . jax pytest pytest-cov
+      - name: Run tests
+        id: pytest
+        continue-on-error: true
+        env:
+          COVERAGE_FILE: coverage-noflax.dat
+        run: |
+          set -o pipefail
+          python -m pytest tests/test-backend/jax_test.py -ra --tb=short \
+            --cov=physai --cov-config=.github/coveragerc --cov-report= \
+            --junitxml=report-noflax.xml 2>&1 | tee pytest-noflax.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shard-noflax
+          path: |
+            report-noflax.xml
+            pytest-noflax.log
+            coverage-noflax.dat
+          retention-days: 14
+      - name: Fail shard if tests failed
+        if: steps.pytest.outcome != 'success'
+        run: exit 1
+
   report:
-    needs: [plan, test]
+    needs: [plan, test, solvers, noflax, pde]
     if: always() && needs.plan.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
       - uses: actions/download-artifact@v4
         with:
           pattern: shard-*
@@ -133,7 +349,7 @@ jobs:
       - name: Build report
         env:
           MODE: ${{ needs.plan.outputs.mode }}
-          RESULT: ${{ needs.plan.result == 'success' && needs.test.result == 'success' && 'PASSED' || 'FAILED' }}
+          RESULT: ${{ needs.plan.result == 'success' && needs.test.result == 'success' && needs.solvers.result == 'success' && needs.noflax.result == 'success' && (needs.pde.result == 'success' || needs.pde.result == 'skipped') && 'PASSED' || 'FAILED' }}
         run: |
           python - <<'PY'
           import glob, os, xml.etree.ElementTree as ET
@@ -165,18 +381,84 @@ jobs:
               lines += ["No test results were collected (a shard may have crashed or failed to install); see the run link.", ""]
           lines += ["Per-shard logs and JUnit XML are attached."]
           lines[-1] = "Per-shard logs and JUnit XML are in the run's Artifacts."
+          os.makedirs("results", exist_ok=True)
+          open("results/summary.md", "w").write("```\n" + "\n".join(lines) + "\n```\n")
           open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("```\n" + "\n".join(lines) + "\n```\n")
           PY
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Combine coverage from all shards
+        if: always()
+        run: |
+          pip install coverage
+          shopt -s nullglob
+          files=(shards/*/coverage-*.dat)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No coverage data was produced." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Combining ${#files[@]} coverage files"
+          coverage combine --rcfile=.github/coveragerc "${files[@]}"
+          coverage xml --rcfile=.github/coveragerc -o results/coverage-total.xml
+          {
+            echo "### Combined coverage (${#files[@]} shards)"
+            coverage report --rcfile=.github/coveragerc --format=markdown
+          } | tee -a results/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Only CuPy tests may be skipped
+        if: always()
+        run: python .github/skip_check.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-summary
+          path: results/
+          if-no-files-found: ignore
+          retention-days: 14
+
       # Mark the workflow red when anything failed.
       - name: Fail if tests failed
-        if: needs.plan.result != 'success' || needs.test.result != 'success'
+        if: needs.plan.result != 'success' || needs.test.result != 'success' || needs.solvers.result != 'success' || needs.noflax.result != 'success' || (needs.pde.result != 'success' && needs.pde.result != 'skipped')
         run: exit 1
+
+  save:
+    # Commits the run's results to test-results/. Only this job can write to the repo.
+    needs: report
+    if: always() && needs.report.result != 'skipped' && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{shard-*,results-summary}"
+          path: downloaded
+      - name: Commit results
+        run: |
+          rm -rf test-results/latest
+          mkdir -p test-results/latest test-results/history
+          cp -r downloaded/. test-results/latest/
+          find test-results/latest -name 'coverage-*.dat' -delete
+          if [ -f downloaded/results-summary/summary.md ]; then
+            cp downloaded/results-summary/summary.md "test-results/history/$(date -u +%Y%m%d-%H%M)-run${{ github.run_number }}.md"
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f -A test-results
+          git commit -m "Test results: run ${{ github.run_number }} [skip ci]" || exit 0
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
 
   triage:
     # Group failures by root cause and PROPOSE issues. Creates nothing; see add-found-issues.yml.
-    needs: [plan, test]
-    if: always() && needs.plan.result == 'success' && needs.test.result != 'success'
+    needs: [plan, test, solvers, noflax, pde]
+    if: always() && needs.plan.result == 'success' && (needs.test.result != 'success' || needs.solvers.result != 'success' || needs.noflax.result != 'success' || needs.pde.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -215,4 +497,4 @@ jobs:
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow enable scheduled-tests.yml --repo "${{ github.repository }}" || true
+        run: gh workflow enable scheduled_tests.yml --repo "${{ github.repository }}" || true

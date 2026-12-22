@@ -1,0 +1,3 @@
+[run]
+# Repo-relative paths, so data from different runners merges cleanly.
+relative_files = True

@@ -6,14 +6,15 @@ name column. The equations below describe the residuals implemented in
 `src/physai/core/pde_residual.py`; a displayed equation is understood to have
 zero residual unless a source term is shown.
 
-## Units are not imposed
+## Units are not imposed by residuals
 
-PhysAI does not attach units to coordinates, fields, coefficients, or source
-terms; it does not convert units or check dimensional consistency. In the
+Residuals do not attach units to coordinates, fields, coefficients, or source
+terms, and building one does not check dimensions. To check them, use
+[`physai.units`](tools.md#units-and-dimensions). In the
 table, **caller-defined** means that you must choose and use one consistent
 unit system yourself. A default numerical coefficient is not a unit
 declaration. Some equations are commonly used after nondimensionalisation,
-but the library does not enforce that choice.
+but the library does not apply that for you.
 
 The exception explicitly documented by the implementation is the Einstein
 field residual, which uses geometric units with `c = G = 1` by default. Its
@@ -32,7 +33,7 @@ real and imaginary output components. `f` denotes a source where present;
 parameters such as diffusivities, rates, masses, and coupling constants are
 the values passed to the residual.
 
-## The 57 residuals
+## The 58 residuals
 
 | # | Registry name(s) | Equation implemented | Network outputs; point coordinates | Units |
 | ---: | --- | --- | --- | --- |
@@ -52,7 +53,7 @@ the values passed to the residual.
 | 14 | `cahn_hilliard` | `uₜ = Δw`, `w = −ε²Δu + u³ − u` | `[u,w]`; `[x₁,…,x_d,t]` | Caller-defined |
 | 15 | `cahn_hilliard_2d` | `cₜ − Δμ = 0`, `μ = c³ − c − γΔc` | `[c,μ]`; `[x,y,t]` | Caller-defined |
 | 16 | `porous_medium` | `uₜ − Δ(uᵐ) = 0`, `m > 1` | `u`; `[x,y,t]` | Caller-defined |
-| 17 | `phase_field_crystal` | `φₜ − Δ(φ³ − εφ + 2Δφ + Δ²φ) = 0` | `φ`; `[x,y,t]` | Caller-defined |
+| 17 | `phase_field_crystal` | `φₜ − Δ(φ³ + (1-ε)φ + 2Δφ + Δ²φ) = 0` | `φ`; `[x,y,t]` | Caller-defined |
 | 18 | `swift_hohenberg` | `uₜ − ru + (1+Δ)²u + u³ = 0` | `u`; `[x,y,t]` | Caller-defined |
 | 19 | `gray_scott` | `uₜ = DᵤΔu − uv² + F(1−u)`; `vₜ = DᵥΔv + uv² − (F+k)v` | `[u,v]`; `[x,y,t]` | Caller-defined |
 | 20 | `gierer_meinhardt` | `aₜ = DₐΔa + a²/i − μₐa + ρₐ`; `iₜ = DᵢΔi + a² − μᵢi` | `[a,i]`; `[x,y,t]` | Caller-defined |
@@ -76,8 +77,8 @@ the values passed to the residual.
 | 38 | `euler` | `ρₜ + (ρu)ₓ = 0`; `(ρu)ₜ + (ρu²+p)ₓ = 0`; `Eₜ + [u(E+p)]ₓ = 0`; `p=(γ−1)(E−ρu²/2)` | `[ρ,u,E]`; `[x,t]` | Caller-defined |
 | 39 | `shallow_water_2d` | `hₜ + u hₓ + v hᵧ + h(uₓ+vᵧ)=0`; `uₜ+u uₓ+v uᵧ+g hₓ=0`; `vₜ+u vₓ+v vᵧ+g hᵧ=0` | `[h,u,v]`; `[x,y,t]` | Caller-defined |
 | 40 | `boussinesq_convection` | `uₜ+u uₓ+v uᵧ+pₓ−PrΔu=0`; `vₜ+u vₓ+v vᵧ+pᵧ−PrΔv−Ra Pr T=0`; `uₓ+vᵧ=0`; `Tₜ+uTₓ+vTᵧ−ΔT=0` | `[u,v,p,T]`; `[x,y,t]` | `Pr, Ra` dimensionless; scales not stored |
-| 41 | `relativistic_fluid` | `∂ₜ(γ_L h−p)+∂ₓ(γ_L²hu)=0`; `∂ₜ(γ_L²hu)+∂ₓ(γ_L²hu²+p)=0`; `p=0.333h`, `γ_L=(1−u²/c²)⁻¹ᐟ²` | `[h,u]`; `[x,t]` | Caller-defined; `c` defaults to 1 |
-| 42 | `quantum_relativistic_fluid` | `∂ₜ(γ_Lh−p_tot)+∂ₓ(γ_L²hu)=0`; `∂ₜ(γ_L²hu)+∂ₓ(γ_L²hu²+p_tot)=0`; `p_tot=0.333h+Q`, `Q=−(ℏ²/2m)∂ₓₓ√h/√h` | `[h,u]`; `[x,t]` | Caller-defined; `c`, `m`, `ℏ` default to 1 |
+| 41 | `relativistic_fluid` | `∂ₜ(γ_L² h−p)+∂ₓ(γ_L²hu)=0`; `∂ₜ(γ_L²hu)+∂ₓ(γ_L²hu²+p)=0`; `p=0.333h`, `γ_L=(1−u²/c²)⁻¹ᐟ²` | `[h,u]`; `[x,t]` | Caller-defined; `c` defaults to 1 |
+| 42 | `quantum_relativistic_fluid` | `∂ₜ(γ_L²h−p_tot)+∂ₓ(γ_L²hu)=0`; `∂ₜ(γ_L²hu/c²)+∂ₓ(γ_L²hu²/c²+p_tot)=0`; `p_tot=0.333h+Q`, `Q=−(ℏ²/2m)∂ₓₓ√h/√h` | `[h,u]`; `[x,t]` | Caller-defined; `c`, `m`, `ℏ` default to 1 |
 | 43 | `schrodinger` | `iℏψₜ = −(ℏ²/2m)Δψ + V(x)ψ` | `[Re ψ, Im ψ]`; `[x…,t]` | Caller-defined |
 | 44 | `nls` | `iℏψₜ = −(ℏ²/2m)Δψ + g abs(ψ)² ψ` | `[Re ψ, Im ψ]`; `[x…,t]` | Caller-defined |
 | 45 | `nlse_2d` | `iψₜ + Δψ + β abs(ψ)² ψ = 0` | `[Re ψ, Im ψ]`; `[x,y,t]` | Caller-defined; commonly nondimensionalised |
@@ -88,11 +89,32 @@ the values passed to the residual.
 | 50 | `phonon` / `phonons` | `uₜₜ − c²uₓₓ − βa²uₓₓₓₓ = 0`; `c²=Ka²/m`, `β=c²/12` | `u`; `[x,t]` | Caller-defined |
 | 51 | `fokker_planck` | `pₜ = −∇·(A(x)p) + ½∇²(D(x)p)` | `p`; `[x₁,…,x_d,t]` | Caller-defined |
 | 52 | `fokker_planck_2d` | `pₜ + ∇·(μp) − DΔp = 0`; `μ` is the constant drift vector | `p`; `[x,y,t]` | Caller-defined |
-| 53 | `drift_diffusion_poisson` | `nₜ = ∇·(Dₙ∇n − μₙn∇ψ)`; `−Δψ = (q/ε)(n−p−C_d)` | `[n,ψ]`; `[x…,t]` | Caller-defined; semiconductor scales not stored |
+| 53 | `drift_diffusion_poisson` | `nₜ = ∇·(Dₙ∇n − μₙn∇ψ)`; `−Δψ = (q/ε)(n−p+C_d)` | `[n,ψ]`; `[x…,t]` | Caller-defined; semiconductor scales not stored |
 | 54 | `black_scholes_2d` | `Vₜ + rS₁V_{S₁}+rS₂V_{S₂} + ½σ₁²S₁²V_{S₁S₁}+½σ₂²S₂²V_{S₂S₂}+ρσ₁σ₂S₁S₂V_{S₁S₂}−rV=0` | `V`; `[S₁,S₂,t]` | Caller-defined finance units |
 | 55 | `heston_volatility` | `Uₜ+rS U_S+κ(θ−v)U_v + ½vS²U_{SS}+½σ²vU_{vv}+ρσvS U_{Sv}−rU=0` | `U`; `[S,v,t]` | Caller-defined finance units |
 | 56 | `fermi_gas` / `fermi_dirac` | `nₜ+(nu)ₓ=0`; `(nu)ₜ+(nu²+p(n))ₓ=0`; `p(n)=K_F n^{5/3}`, `K_F=(ℏ²/5m)(6π²/g_s)^{2/3}` | `[n,u]`; `[x,t]` | Caller-defined; constants are numerical inputs |
 | 57 | `einstein_field` / `efe` | `G_{μν}+Λg_{μν}−8πT_{μν}=0` (default vacuum `T_{μν}=0`) | Ten independent symmetric-metric components; `[t,x,y,z]` | Geometric units by default: `c=G=1` |
+| 58 | `maxwell` (and `maxwell_te`, `maxwell_tm`, `maxwell_1d`, `maxwell_electrostatic`, `maxwell_magnetostatic`) | `∇·E = ρ/ε`; `∂ₜE − v²∇×B = −(J+σE)/ε`; `∇·B = 0`; `∂ₜB + ∇×E = 0` | `[Ex,Ey,Ez,Bx,By,Bz]`; `[x…,t]` (see [options](#maxwell-options)) | Defaults `c = ε₀ = 1`; SI values can be passed |
+
+## Maxwell options
+
+`build_residual("maxwell", backend)` solves the full first-order system. To reduce it,
+pick another registry name (or pass `mode=`).
+
+| Name | Use it for | Outputs | Coordinates |
+| --- | --- | --- | --- |
+| `maxwell` | Full system, 1-D to 3-D | `Ex Ey Ez Bx By Bz` | `[x…,t]` |
+| `maxwell_te` | Fields independent of `z`, electric field in the plane | `Ex Ey Bz` | `[x,t]` or `[x,y,t]` |
+| `maxwell_tm` | Fields independent of `z`, magnetic field in the plane | `Ez Bx By` | `[x,t]` or `[x,y,t]` |
+| `maxwell_1d` | Linearly polarised wave along `x` | `Ey Bz` | `[x,t]` |
+| `maxwell_electrostatic` | Static charges: `∇·E = ρ/ε`, `∇×E = 0` | `Ex Ey Ez` | `[x…]` |
+| `maxwell_magnetostatic` | Steady currents: `∇·B = 0`, `∇×B = μJ` | `Bx By Bz` | `[x…]` |
+
+Here `ε = eps0·eps_r`, `v² = c²/(eps_r·mu_r)` and `μ = mu_r/(eps0·c²)`.
+Optional arguments are `c`, `eps0`, `eps_r`, `mu_r`, `sigma` (conductivity),
+`rho_fn(points)`, `J_fn(points)` (returns `Jx, Jy, Jz`) and
+`include_divergence=False`, which drops the two divergence equations of a
+time-dependent mode. An option that a mode cannot use raises `ValueError`.
 
 ### Reading the table
 
@@ -114,7 +136,7 @@ problem.
 
 ## Dimensional checks for common physical interpretations
 
-These are consistency relations, not units enforced by PhysAI. For example,
+These are consistency relations; residuals do not enforce them. For example,
 if `x` has length `L`, `t` has time `T`, and `u` has units `U`:
 
 | Equation | Dimensional relation |
