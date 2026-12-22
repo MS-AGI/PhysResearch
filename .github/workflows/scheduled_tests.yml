@@ -1,27 +1,11 @@
 name: Scheduled tests
 
-# Schedule (UTC):
-#  * Partial run (skips tests/test_pde_everything.py), roughly every 2.5 weeks:
-#      - 18th of every month
-#      - 1st of even months (Feb, Apr, Jun, Aug, Oct, Dec)
-#    => gaps alternate between ~13-17 days (cron cannot express exactly 17.5 days).
-#  * Full run (entire suite), every 2 months: 1st of odd months (Jan, Mar, May, Jul, Sep, Nov).
-#    These dates never overlap with the partial runs.
-#
-# Speed: tests are split into balanced shards that run on parallel runners
-# (free public repos get 4 vCPU each and up to 20 concurrent jobs); each shard
-# also uses pytest-xdist across its 4 cores. One final job writes a combined report to the run summary.
+# Everything except tests/test_pde_everything.py, which has its own workflow (pde_tests.yml).
+# Runs on the 1st and 18th of every month (UTC), or by hand.
 on:
   schedule:
-    - cron: "0 3 18 * *"            # partial
-    - cron: "0 3 1 2,4,6,8,10,12 *" # partial
-    - cron: "0 3 1 1,3,5,7,9,11 *"  # full
+    - cron: "0 3 1,18 * *"
   workflow_dispatch:
-    inputs:
-      full:
-        description: "Run the full suite (including test_pde_everything.py)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -32,34 +16,25 @@ concurrency:
 
 env:
   SHARDS: "6"
+  # Azure runners expose a "mana" verbs device that UCX (used by conda-forge MPICH)
+  # cannot open, which aborts MPI_Init. Single-node tests only need these transports.
+  UCX_TLS: "self,sm,tcp"
 
 jobs:
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      mode: ${{ steps.mode.outputs.mode }}
       matrix: ${{ steps.shard.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
           persist-credentials: false
-      - name: Decide run mode
-        id: mode
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            [ "${{ inputs.full }}" = "true" ] && MODE=full || MODE=partial
-          elif [ "${{ github.event.schedule }}" = "0 3 1 1,3,5,7,9,11 *" ]; then
-            MODE=full
-          else
-            MODE=partial
-          fi
-          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
       - name: Split tests into shards
         id: shard
         run: |
-          M=$(python .github/shard.py "${{ steps.mode.outputs.mode }}" "$SHARDS")
+          M=$(python .github/shard.py "$SHARDS")
           echo "matrix=$M" >> "$GITHUB_OUTPUT"
 
   test:
@@ -222,93 +197,6 @@ jobs:
         if: steps.pytest.outcome != 'success'
         run: exit 1
 
-  pde:
-    # test_pde_everything.py, one ML framework per job. Dedalus is installed for Tier C.
-    name: ${{ matrix.id }}
-    needs: plan
-    if: needs.plan.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 330
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {id: pde_torch, backend: torch}
-          - {id: pde_jax, backend: jax}
-          - {id: pde_tensorflow, backend: tensorflow}
-          - {id: pde_paddle, backend: paddle}
-    env:
-      MPLBACKEND: Agg
-      TF_CPP_MIN_LOG_LEVEL: "2"
-      OMP_NUM_THREADS: "1"
-      PHYSAI_TEST_BACKENDS: ${{ matrix.backend }}
-    defaults:
-      run:
-        shell: bash -el {0}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-
-      # 8 GB runners have too little memory for the heaviest residuals on TF/Paddle.
-      - name: Add swap
-        run: |
-          sudo fallocate -l 8G /physai.swap
-          sudo chmod 600 /physai.swap
-          sudo mkswap /physai.swap
-          sudo swapon /physai.swap
-
-      - uses: mamba-org/setup-micromamba@v2
-        with:
-          environment-name: physai
-          create-args: >-
-            python=3.12 pip dedalus
-          condarc: |
-            channels:
-              - conda-forge
-            channel_priority: strict
-
-      - name: Install dependencies
-        run: |
-          if [ "${{ matrix.backend }}" = "torch" ]; then
-            python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-          fi
-          python -m pip install -e ".[${{ matrix.backend }}]" pytest pytest-xdist pytest-cov
-
-      # Fail loudly here: otherwise a broken install only shows up as skipped tests.
-      - name: Check the stack imports
-        run: python -c "import dedalus.public, ${{ matrix.backend }}"
-
-      - name: Size test workers to this runner
-        run: |
-          # 16 GB runners (public repos) fit several 3 GB workers; 8 GB ones (private) get one
-          gib=$(awk '/MemTotal/ {print int($2 / 1048576)}' /proc/meminfo)
-          echo "PHYSAI_TEST_WORKER_GIB=$([ "$gib" -ge 12 ] && echo 3 || echo 6)" >> "$GITHUB_ENV"
-
-      - name: Run tests
-        id: pytest
-        continue-on-error: true
-        env:
-          COVERAGE_FILE: coverage-${{ matrix.id }}.dat
-        run: |
-          set -o pipefail
-          python .github/run_pde.py ${{ matrix.id }} 2>&1 | tee pytest-${{ matrix.id }}.log
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: shard-${{ matrix.id }}
-          path: |
-            report-${{ matrix.id }}-*.xml
-            pytest-${{ matrix.id }}.log
-            coverage-${{ matrix.id }}.dat
-          retention-days: 14
-
-      - name: Fail shard if tests failed
-        if: steps.pytest.outcome != 'success'
-        run: exit 1
-
   noflax:
     # The JAX fallback paths only run when flax is absent.
     runs-on: ubuntu-latest
@@ -346,7 +234,7 @@ jobs:
         run: exit 1
 
   report:
-    needs: [plan, test, solvers, noflax, pde]
+    needs: [plan, test, solvers, noflax]
     if: always() && needs.plan.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -364,8 +252,7 @@ jobs:
 
       - name: Build report
         env:
-          MODE: ${{ needs.plan.outputs.mode }}
-          RESULT: ${{ needs.plan.result == 'success' && needs.test.result == 'success' && needs.solvers.result == 'success' && needs.noflax.result == 'success' && (needs.pde.result == 'success' || needs.pde.result == 'skipped') && 'PASSED' || 'FAILED' }}
+          RESULT: ${{ needs.plan.result == 'success' && needs.test.result == 'success' && needs.solvers.result == 'success' && needs.noflax.result == 'success' && 'PASSED' || 'FAILED' }}
         run: |
           python - <<'PY'
           import glob, os, xml.etree.ElementTree as ET
@@ -379,11 +266,10 @@ jobs:
               for tc in r.iter("testcase"):
                   if tc.find("failure") is not None or tc.find("error") is not None:
                       failed.append(f"{tc.get('classname')}::{tc.get('name')}")
-          mode = os.environ["MODE"]; res = os.environ["RESULT"]
-          note = "test_pde_everything.py excluded" if mode == "partial" else "entire suite"
+          res = os.environ["RESULT"]
           lines = [
               "PhysAI scheduled test run",
-              f"Mode:       {mode} ({note})",
+              "Scope:      everything except test_pde_everything.py",
               f"Result:     {res}",
               f"Totals:     {t} tests, {f} failed, {e} errors, {s} skipped",
               f"Repository: ${{ github.repository }}",
@@ -438,7 +324,7 @@ jobs:
 
       # Mark the workflow red when anything failed.
       - name: Fail if tests failed
-        if: needs.plan.result != 'success' || needs.test.result != 'success' || needs.solvers.result != 'success' || needs.noflax.result != 'success' || (needs.pde.result != 'success' && needs.pde.result != 'skipped')
+        if: needs.plan.result != 'success' || needs.test.result != 'success' || needs.solvers.result != 'success' || needs.noflax.result != 'success'
         run: exit 1
 
   save:
@@ -473,8 +359,8 @@ jobs:
 
   triage:
     # Group failures by root cause and PROPOSE issues. Creates nothing; see add-found-issues.yml.
-    needs: [plan, test, solvers, noflax, pde]
-    if: always() && needs.plan.result == 'success' && (needs.test.result != 'success' || needs.solvers.result != 'success' || needs.noflax.result != 'success' || needs.pde.result == 'failure')
+    needs: [plan, test, solvers, noflax]
+    if: always() && needs.plan.result == 'success' && (needs.test.result != 'success' || needs.solvers.result != 'success' || needs.noflax.result != 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -491,7 +377,7 @@ jobs:
         continue-on-error: true
       - name: Propose issues (no GitHub changes)
         env:
-          MODE: ${{ needs.plan.outputs.mode }}
+          MODE: main
           SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

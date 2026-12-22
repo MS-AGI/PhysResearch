@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Split test files into balanced shards (greedy longest-first by line count).
 
-Usage: python .github/shard.py <partial|full> <num_shards>
+Usage: python .github/shard.py <num_shards>
 Prints a GitHub Actions matrix as JSON on stdout and shard loads on stderr.
 """
 
@@ -12,14 +12,12 @@ import sys
 from pathlib import Path
 
 
-def build_matrix(mode: str, shard_count: int) -> tuple[dict[str, list[dict]], list[dict]]:
-    if mode not in {"partial", "full"}:
-        raise ValueError("mode must be 'partial' or 'full'")
+def build_matrix(shard_count: int) -> tuple[dict[str, list[dict]], list[dict]]:
     if shard_count < 1:
         raise ValueError("num_shards must be a positive integer")
 
-    # These have dedicated jobs in scheduled_tests.yml (isolated solver stacks,
-    # one PDE sweep per backend), so they never go into the general shards.
+    # These have dedicated jobs (solver stacks in scheduled_tests.yml,
+    # the PDE sweep in pde_tests.yml), so they never go into the general shards.
     excluded = {
         "test_pde_everything.py",
         "test_solver_adapters.py",
@@ -57,11 +55,11 @@ def build_matrix(mode: str, shard_count: int) -> tuple[dict[str, list[dict]], li
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
-        print(f"usage: {Path(argv[0]).name} <partial|full> <num_shards>", file=sys.stderr)
+    if len(argv) != 2:
+        print(f"usage: {Path(argv[0]).name} <num_shards>", file=sys.stderr)
         return 2
     try:
-        matrix, shards = build_matrix(argv[1], int(argv[2]))
+        matrix, shards = build_matrix(int(argv[1]))
     except ValueError as exc:
         print(f"shard planning error: {exc}", file=sys.stderr)
         return 2

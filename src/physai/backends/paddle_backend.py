@@ -342,7 +342,8 @@ class PaddleBackend(AbstractBackend):
         return paddle.abs(tensor)
 
     def sqrt(self, tensor: paddle.Tensor) -> paddle.Tensor:
-        return paddle.sqrt(tensor)
+        # paddle.sqrt's double grad has no grad op; pow's does.
+        return paddle.pow(tensor, 0.5)
 
     def square(self, tensor: paddle.Tensor) -> paddle.Tensor:
         # paddle.square has no second-order gradient; a product does.

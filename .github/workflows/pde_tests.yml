@@ -1,0 +1,274 @@
+name: PDE registry tests
+
+# tests/test_pde_everything.py only, one job per ML framework.
+# Runs on the 1st of odd months (UTC), or by hand.
+on:
+  schedule:
+    - cron: "0 4 1 1,3,5,7,9,11 *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pde-tests
+  cancel-in-progress: true
+
+env:
+  # Azure runners expose a "mana" verbs device that UCX (used by conda-forge MPICH)
+  # cannot open, which aborts MPI_Init. Single-node tests only need these transports.
+  UCX_TLS: "self,sm,tcp"
+
+jobs:
+  pde:
+    # test_pde_everything.py, one ML framework per job. Dedalus is installed for Tier C.
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: pde_torch, backend: torch}
+          - {id: pde_jax, backend: jax}
+          - {id: pde_tensorflow, backend: tensorflow}
+          - {id: pde_paddle, backend: paddle}
+    env:
+      MPLBACKEND: Agg
+      TF_CPP_MIN_LOG_LEVEL: "2"
+      OMP_NUM_THREADS: "1"
+      PHYSAI_TEST_BACKENDS: ${{ matrix.backend }}
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      # 8 GB runners have too little memory for the heaviest residuals on TF/Paddle.
+      - name: Add swap
+        run: |
+          sudo fallocate -l 8G /physai.swap
+          sudo chmod 600 /physai.swap
+          sudo mkswap /physai.swap
+          sudo swapon /physai.swap
+
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: physai
+          create-args: >-
+            python=3.12 pip dedalus
+          condarc: |
+            channels:
+              - conda-forge
+            channel_priority: strict
+
+      - name: Install dependencies
+        run: |
+          if [ "${{ matrix.backend }}" = "torch" ]; then
+            python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          fi
+          python -m pip install -e ".[${{ matrix.backend }}]" pytest pytest-xdist pytest-cov
+
+      # Fail loudly here: otherwise a broken install only shows up as skipped tests.
+      - name: Check the stack imports
+        run: python -c "import dedalus.public, ${{ matrix.backend }}"
+
+      - name: Size test workers to this runner
+        run: |
+          # 16 GB runners (public repos) fit several 3 GB workers; 8 GB ones (private) get one
+          gib=$(awk '/MemTotal/ {print int($2 / 1048576)}' /proc/meminfo)
+          echo "PHYSAI_TEST_WORKER_GIB=$([ "$gib" -ge 12 ] && echo 3 || echo 6)" >> "$GITHUB_ENV"
+
+      - name: Run tests
+        id: pytest
+        continue-on-error: true
+        env:
+          COVERAGE_FILE: coverage-${{ matrix.id }}.dat
+        run: |
+          set -o pipefail
+          python .github/run_pde.py ${{ matrix.id }} 2>&1 | tee pytest-${{ matrix.id }}.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shard-${{ matrix.id }}
+          path: |
+            report-${{ matrix.id }}-*.xml
+            pytest-${{ matrix.id }}.log
+            coverage-${{ matrix.id }}.dat
+          retention-days: 14
+
+      - name: Fail shard if tests failed
+        if: steps.pytest.outcome != 'success'
+        run: exit 1
+
+  report:
+    needs: pde
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: shards
+        continue-on-error: true
+
+      - name: Build report
+        env:
+          RESULT: ${{ needs.pde.result == 'success' && 'PASSED' || 'FAILED' }}
+        run: |
+          python - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+          t = f = e = s = 0
+          failed = []
+          for x in sorted(glob.glob("shards/*/report-*.xml")):
+              r = ET.parse(x).getroot()
+              for ts in (r.iter("testsuite")):
+                  t += int(ts.get("tests", 0)); f += int(ts.get("failures", 0))
+                  e += int(ts.get("errors", 0)); s += int(ts.get("skipped", 0))
+              for tc in r.iter("testcase"):
+                  if tc.find("failure") is not None or tc.find("error") is not None:
+                      failed.append(f"{tc.get('classname')}::{tc.get('name')}")
+          res = os.environ["RESULT"]
+          lines = [
+              "PhysAI PDE registry test run",
+              "Scope:      test_pde_everything.py",
+              f"Result:     {res}",
+              f"Totals:     {t} tests, {f} failed, {e} errors, {s} skipped",
+              f"Repository: ${{ github.repository }}",
+              f"Commit:     ${{ github.sha }}",
+              f"Run:        ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}",
+              "",
+          ]
+          if failed:
+              lines += ["---- failed tests ----", *failed[:100], ""]
+          if t == 0:
+              lines += ["No test results were collected (a shard may have crashed or failed to install); see the run link.", ""]
+          lines += ["Per-shard logs and JUnit XML are attached."]
+          lines[-1] = "Per-shard logs and JUnit XML are in the run's Artifacts."
+          os.makedirs("results", exist_ok=True)
+          open("results/summary.md", "w").write("```\n" + "\n".join(lines) + "\n```\n")
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("```\n" + "\n".join(lines) + "\n```\n")
+          PY
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Combine coverage from all shards
+        if: always()
+        run: |
+          pip install coverage
+          shopt -s nullglob
+          files=(shards/*/coverage-*.dat)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No coverage data was produced." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Combining ${#files[@]} coverage files"
+          coverage combine --rcfile=.github/coveragerc "${files[@]}"
+          coverage xml --rcfile=.github/coveragerc -o results/coverage-total.xml
+          {
+            echo "### Combined coverage (${#files[@]} shards)"
+            coverage report --rcfile=.github/coveragerc --format=markdown
+          } | tee -a results/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Only CuPy tests may be skipped
+        if: always()
+        run: python .github/skip_check.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-summary
+          path: results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Mark the workflow red when anything failed.
+      - name: Fail if tests failed
+        if: needs.pde.result != 'success'
+        run: exit 1
+
+  save:
+    # Commits the run's results to test-results/. Only this job can write to the repo.
+    needs: report
+    if: always() && needs.report.result != 'skipped' && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{shard-*,results-summary}"
+          path: downloaded
+      - name: Commit results
+        run: |
+          rm -rf test-results/pde-latest
+          mkdir -p test-results/pde-latest test-results/history
+          cp -r downloaded/. test-results/pde-latest/
+          find test-results/pde-latest -name 'coverage-*.dat' -delete
+          if [ -f downloaded/results-summary/summary.md ]; then
+            cp downloaded/results-summary/summary.md "test-results/history/$(date -u +%Y%m%d-%H%M)-pde-run${{ github.run_number }}.md"
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f -A test-results
+          git commit -m "PDE test results: run ${{ github.run_number }} [skip ci]" || exit 0
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
+
+  triage:
+    # Group failures by root cause and PROPOSE issues. Creates nothing; see add-found-issues.yml.
+    needs: pde
+    if: always() && needs.pde.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read      # deliberately no issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: shards
+        continue-on-error: true
+      - name: Propose issues (no GitHub changes)
+        env:
+          MODE: pde
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python .github/triage.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proposed-issues
+          path: proposed-issues.json
+          retention-days: 30
+
+  keepalive:
+    # GitHub disables scheduled workflows after 60 days of repo inactivity; this resets the timer.
+    if: always() && github.event_name == 'schedule'
+    needs: report
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable pde_tests.yml --repo "${{ github.repository }}" || true

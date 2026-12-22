@@ -69,7 +69,7 @@ if "create" not in sys.argv:
     for d in glob.glob("shards/shard-*"):
         seen_shards.add(os.path.basename(d).split("-")[1])
     for x in sorted(glob.glob("shards/*/report-*.xml")):
-        shards_with_xml.add(os.path.basename(x)[7:-4])
+        shards_with_xml.add(os.path.basename(os.path.dirname(x)).split("-")[1])
         for tc in ET.parse(x).getroot().iter("testcase"):
             bad = tc.find("failure") if tc.find("failure") is not None else tc.find("error")
             if bad is None:
