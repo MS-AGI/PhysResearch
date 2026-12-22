@@ -569,14 +569,14 @@ def read_root(path: PathLike, tree: Optional[str] = None, *, branches: Optional[
               cut: Optional[str] = None, entry_stop: Optional[int] = None, x: Union[None, int, str] = None,
               y: Union[None, int, str] = None, yerr: Union[None, int, str] = None,
               xerr: Union[None, int, str] = None) -> Dataset:
-    """Read a ROOT ``TTree`` through ``uproot`` (``tree`` defaults to the first one). Numeric branches become
+    """Read a ROOT ``TTree`` or ``RNTuple`` through ``uproot`` (``tree`` defaults to the first one). Numeric branches become
     columns; jagged branches are kept as object arrays."""
     uproot = _need("uproot", "uproot", "ROOT file reading")
     with uproot.open(str(path)) as f:
         if tree is None:
-            trees = [k.split(";")[0] for k, cls in f.classnames().items() if cls == "TTree"]
+            trees = [k.split(";")[0] for k, cls in f.classnames().items() if cls == "TTree" or cls.endswith("RNTuple")]
             if not trees:
-                raise ValueError(f"{path}: no TTree found")
+                raise ValueError(f"{path}: no TTree or RNTuple found")
             tree = trees[0]
         t = f[tree]
         arrays = t.arrays(list(branches) if branches else None, cut=cut, entry_stop=entry_stop, library="np")

@@ -32,8 +32,6 @@ concurrency:
 
 env:
   SHARDS: "6"
-  # conftest.py budgets 8 GB per xdist worker (1 worker on a 16 GB runner); 3 GB gives 4.
-  PHYSAI_TEST_WORKER_GIB: "3"
 
 jobs:
   plan:
@@ -98,6 +96,12 @@ jobs:
           uv pip install --system torch --index-url https://download.pytorch.org/whl/cpu
           uv pip install --system -e ".[jax,tensorflow,paddle,dashboard]" pytest pytest-xdist pytest-cov pytest-timeout cadabra2
           uv pip install --system tf-keras plotly tensorboard pillow mpmath h5py netCDF4 astropy uproot trimesh jupyter_server ipykernel rich psutil
+
+      - name: Size test workers to this runner
+        run: |
+          # 16 GB runners (public repos) fit several 3 GB workers; 8 GB ones (private) get one
+          gib=$(awk '/MemTotal/ {print int($2 / 1048576)}' /proc/meminfo)
+          echo "PHYSAI_TEST_WORKER_GIB=$([ "$gib" -ge 12 ] && echo 3 || echo 6)" >> "$GITHUB_ENV"
 
       - name: Run tests (shard ${{ matrix.shard }})
         id: pytest
@@ -268,6 +272,12 @@ jobs:
       - name: Check the stack imports
         run: python -c "import dedalus.public, ${{ matrix.backend }}"
 
+      - name: Size test workers to this runner
+        run: |
+          # 16 GB runners (public repos) fit several 3 GB workers; 8 GB ones (private) get one
+          gib=$(awk '/MemTotal/ {print int($2 / 1048576)}' /proc/meminfo)
+          echo "PHYSAI_TEST_WORKER_GIB=$([ "$gib" -ge 12 ] && echo 3 || echo 6)" >> "$GITHUB_ENV"
+
       - name: Run tests
         id: pytest
         continue-on-error: true
@@ -275,16 +285,14 @@ jobs:
           COVERAGE_FILE: coverage-${{ matrix.id }}.dat
         run: |
           set -o pipefail
-          python -m pytest tests/test_pde_everything.py -n auto -ra --tb=short -v \
-            --cov=physai --cov-config=.github/coveragerc --cov-report= \
-            --junitxml=report-${{ matrix.id }}.xml 2>&1 | tee pytest-${{ matrix.id }}.log
+          python .github/run_pde.py ${{ matrix.id }} 2>&1 | tee pytest-${{ matrix.id }}.log
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: shard-${{ matrix.id }}
           path: |
-            report-${{ matrix.id }}.xml
+            report-${{ matrix.id }}-*.xml
             pytest-${{ matrix.id }}.log
             coverage-${{ matrix.id }}.dat
           retention-days: 14

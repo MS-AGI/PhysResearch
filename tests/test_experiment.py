@@ -940,7 +940,8 @@ class TestNetCDF:
             t.units = "s"
             v = f.createVariable("temp", "i2", ("n",), fill_value=-999)
             v.scale_factor, v.add_offset = 0.5, 10.0
-            v[:] = np.ma.masked_array([2, 4, -999, 8, 10], mask=[0, 0, 1, 0, 0])
+            v.set_auto_maskandscale(False)  # write the packed integers as they are
+            v[:] = np.array([2, 4, -999, 8, 10], dtype="i2")
             f.setncattr("site", "lab")
         ds = ex.read_netcdf(p)
         np.testing.assert_allclose(ds.columns["temp"], [11, 12, np.nan, 14, 15])
@@ -1021,14 +1022,14 @@ class TestROOT:
         uproot = pytest.importorskip("uproot")
         p = tmp_path / "t.root"
         with uproot.recreate(str(p)) as f:
-            f["events"] = {"energy": np.linspace(0, 10, 25), "counts": np.arange(25.0), "err": np.full(25, 0.5)}
+            data = {"energy": np.linspace(0, 10, 25), "counts": np.arange(25.0), "err": np.full(25, 0.5)}
+            f.mktree("events", {k: v.dtype for k, v in data.items()})
+            f["events"].extend(data)
         ds = ex.read_root(p)
         np.testing.assert_allclose(ds.columns["energy"], np.linspace(0, 10, 25))
         assert ds.meta["tree"] == "events" and ds.meta["num_entries"] == 25
         sub = ex.read_root(p, "events", branches=["energy", "counts"], entry_stop=10, x="energy", y="counts")
         assert len(sub) == 10 and sub.y_label == "counts"
-        with pytest.raises(ImportError):
-            pass
 
 
 class TestInstruments:
@@ -1287,3 +1288,13 @@ class TestPipeline:
         nxt = design.next_measurement(model, [r["p1_area"], r["p1_center"], r["p1_fwhm"]], cand, sigma=0.03,
                                       criterion="c", target="p2", param_names=["a", "c", "w"])
         assert abs(nxt.points[0] - 20.0) > 0.3                      # width is constrained on the flanks, not the peak
+    def test_rntuple_fields(self, tmp_path):
+        uproot = pytest.importorskip("uproot")
+        if not hasattr(uproot.WritableDirectory, "mkrntuple"):
+            pytest.skip("this uproot cannot write RNTuple")
+        p = tmp_path / "r.root"
+        with uproot.recreate(str(p)) as f:
+            f.mkrntuple("events", {"energy": np.linspace(0, 10, 25)})
+        ds = ex.read_root(p)
+        np.testing.assert_allclose(ds.columns["energy"], np.linspace(0, 10, 25))
+        assert ds.meta["tree"] == "events" and ds.meta["num_entries"] == 25

@@ -97,6 +97,7 @@ os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")        # quiet tensorflow's o
 import numpy as np
 import pytest
 
+import physai.integro  # noqa: F401  (registers the IDE residuals)
 from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
 from physai.core.inverse import TrainableCoefficient, TrainableField
 from physai.core.pde_residual import HeatResidual, PDE_REGISTRY, build_residual
@@ -337,6 +338,10 @@ PDE_CONFIG = {
     "fermi_gas":                      (1, True,  2, {}),
     "fermi_dirac":                    (1, True,  2, {}),
     "quantum_relativistic_fluid":     (1, True,  2, {}),
+    # registered by physai.integro; a Volterra memory term K = u
+    "integro_differential":           (1, True,  1, {"kernel": lambda z, s, u: u}),
+    "ide":                            (1, True,  1, {"kernel": lambda z, s, u: u}),
+    "pide":                           (1, True,  1, {"kernel": lambda z, s, u: u}),
 }
 
 
@@ -400,6 +405,22 @@ def geometries(spatial_dims: int, has_time: bool, n_out: int):
 # ---------------------------------------------------------------------------
 # 3. build_and_train() -- the full pipeline, end to end
 # ---------------------------------------------------------------------------
+
+# JAX PDEs that stay compiled in short runs, so that path is still covered
+_JAX_COMPILED_SMOKE = {"laplace", "diffusion"}
+
+
+def _compile_for(pde_name, backend_name, epochs):
+    """``Trainer(compile=...)`` value: compile only where it can pay for itself."""
+    long_run = epochs >= 100
+    if backend_name == "jax":
+        return long_run or pde_name in _JAX_COMPILED_SMOKE
+    if backend_name == "tensorflow":
+        return long_run
+    if backend_name == "paddle":  # opt-in until verified on your Paddle version
+        return long_run and os.environ.get("PHYSAI_PADDLE_COMPILE") == "1"
+    return None
+
 
 def build_and_train(
     pde_name: str,
@@ -474,6 +495,7 @@ def build_and_train(
         ic_points = backend.tensor(ic_pts_np)
         ic_values = backend.tensor(ic_val_np)
  
+    compile_step = _compile_for(pde_name, backend.name, epochs)
     trainer = Trainer(
         backend=backend,
         config=config,
@@ -485,6 +507,7 @@ def build_and_train(
         ic_points=ic_points,
         ic_values=ic_values,
         log_every=max(epochs, 1),
+        compile=compile_step,
     )
  
     # JAX keeps params outside the model (Flax-style) -- Trainer._step_jax
@@ -778,7 +801,7 @@ def _ensure_hard_geometry_jobs_submitted():
 
 
 def _hard_geometry_result(pde_name, backend_name):
-    if os.environ.get("PYTEST_XDIST_WORKER"):
+    if os.environ.get("PYTEST_XDIST_WORKER") or os.environ.get("PHYSAI_HARD_GEOMETRY_INLINE"):
         # Let pytest-xdist own parallelism instead of spawning a nested pool
         # inside every worker (which duplicates all jobs across workers).
         backend = _get_backend(backend_name)
@@ -873,23 +896,27 @@ def _hard_bcs_from_analytic(analytic_fn, domain: DomainSpec) -> BoundaryConditio
     bcs = BoundaryConditionSet(geom)
 
     def _u(x: np.ndarray) -> np.ndarray:
-        return np.asarray(analytic_fn(_pad_time(x, domain))).reshape(-1)
+        return np.asarray(analytic_fn(x)).reshape(-1)
 
     def _normal_flux(x: np.ndarray, eps: float = 1e-4) -> np.ndarray:
-        n = geom.normal(x)
+        d = domain.spatial_dims
+        n = np.zeros_like(x)  # no perturbation along the time column
+        n[:, :d] = geom.normal(x[:, :d])
         return ((_u(x + eps * n) - _u(x - eps * n)) / (2.0 * eps)).astype(np.float32)
 
     bcs.add(
         "dirichlet",
-        value=lambda x: analytic_fn(_pad_time(x, domain)).astype(np.float32),
+        value=lambda x: analytic_fn(x).astype(np.float32),
         region=face_region(axis=0, side="min"),
         name="analytic_dirichlet",
+        time_dependent=domain.time_domain is not None,
     )
     bcs.add(
         "neumann",
         value=_normal_flux,
         region=everywhere,
         name="analytic_neumann",
+        time_dependent=domain.time_domain is not None,
     )
     return bcs
 
@@ -951,20 +978,6 @@ def _train_against_analytic(pde_name, analytic_fn, domain, kwargs, backend, epoc
     return err, history
 
 
-def _pad_time(x: np.ndarray, domain: DomainSpec) -> np.ndarray:
-    """BoundaryConditionSet's region/value callables only ever see spatial
-    coordinates (see geometry.py) -- pad back on the time column at a
-    fixed reference time (domain's t0) so analytic_fn's full [x..., t]
-    signature still works for the *boundary* value callback (the IC
-    callback above already builds the full [x..., t] array itself and
-    doesn't go through this path)."""
-    if domain.time_domain is None:
-        return x
-    t0 = domain.time_domain[0]
-    t_col = np.full((len(x), 1), t0, dtype=np.float32)
-    return np.concatenate([x, t_col], axis=1)
-
-
 def _hard_domain(spatial_dims: int, has_time: bool) -> DomainSpec:
     """
     A deliberately less convenient domain than the symmetric, zero-centered
@@ -993,7 +1006,7 @@ def test_tier_b_poisson_quadratic(backend_name):
     backend = AVAILABLE_BACKENDS[backend_name]
     domain = _hard_domain(spatial_dims=2, has_time=False)
     analytic = lambda x: (x[:, 0] ** 2 + x[:, 1] ** 2).reshape(-1, 1)  # noqa: E731
-    kwargs = {"source_fn": lambda x: -4.0 * np.ones(x.shape[:-1])}
+    kwargs = {"source_fn": lambda x: -4.0 * backend.ones(x.shape[:-1])}
     err, _ = _train_against_analytic("poisson", analytic, domain, kwargs, backend)
     assert err < _TIER_B_TOLERANCE, f"poisson [{backend_name}] relative L2 error too high: {err:.3f}"
 
@@ -1003,7 +1016,7 @@ def test_tier_b_heat_linear_in_time(backend_name):
     backend = AVAILABLE_BACKENDS[backend_name]
     domain = _hard_domain(spatial_dims=2, has_time=True)
     analytic = lambda x: (x[:, 0] + x[:, -1]).reshape(-1, 1)  # noqa: E731
-    kwargs = {"alpha": 1.0, "source_fn": lambda x: np.ones(x.shape[:-1])}
+    kwargs = {"alpha": 1.0, "source_fn": lambda x: backend.ones(x.shape[:-1])}
     err, _ = _train_against_analytic("heat", analytic, domain, kwargs, backend)
     assert err < _TIER_B_TOLERANCE, f"heat [{backend_name}] relative L2 error too high: {err:.3f}"
 
@@ -1013,7 +1026,7 @@ def test_tier_b_wave_quadratic_in_time(backend_name):
     backend = AVAILABLE_BACKENDS[backend_name]
     domain = _hard_domain(spatial_dims=2, has_time=True)
     analytic = lambda x: (x[:, -1] ** 2).reshape(-1, 1)  # noqa: E731
-    kwargs = {"c": 1.0, "source_fn": lambda x: 2.0 * np.ones(x.shape[:-1])}
+    kwargs = {"c": 1.0, "source_fn": lambda x: 2.0 * backend.ones(x.shape[:-1])}
     err, _ = _train_against_analytic("wave", analytic, domain, kwargs, backend)
     assert err < _TIER_B_TOLERANCE, f"wave [{backend_name}] relative L2 error too high: {err:.3f}"
 
@@ -1087,7 +1100,7 @@ def test_tier_b_covers_at_least_eight_pdes():
     needs an independently-verified closed form, not just a plausible
     one)."""
     tier_b_names = {
-        name for name in dir()
+        name for name in globals()
         if name.startswith("test_tier_b_") and "covers" not in name
     }
     assert len(tier_b_names) >= 8

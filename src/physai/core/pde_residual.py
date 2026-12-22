@@ -3020,7 +3020,9 @@ class FermiGasResidual(PDEResidual):
     def __call__(self, model_fn: Callable, points: Tensor) -> Tensor:
         b = self.backend
 
-        n_fn = lambda x: model_fn(x)[..., 0]  # noqa: E731
+        # smooth |n|: equals n for physical densities, and keeps log(n) finite
+        # while an untrained network still outputs negative values
+        n_fn = lambda x: b.sqrt(model_fn(x)[..., 0] ** 2 + 1e-6)  # noqa: E731
         u_fn = lambda x: model_fn(x)[..., 1]  # noqa: E731
 
         def momentum_density_fn(x: Tensor) -> Tensor:
@@ -3095,7 +3097,8 @@ class QuantumRelativisticFluidResidual(PDEResidual):
             return self.c * b.tanh(raw_u)
 
         def h_fn(pt: Tensor) -> Tensor:
-            return model_fn(pt)[..., 0]
+            # smooth |h|: keeps sqrt(h) and the Bohm potential finite
+            return b.sqrt(model_fn(pt)[..., 0] ** 2 + 1e-6)
 
         def sqrt_h_fn(pt: Tensor) -> Tensor:
             return b.sqrt(h_fn(pt))

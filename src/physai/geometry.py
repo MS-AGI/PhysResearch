@@ -1314,6 +1314,8 @@ class BoundaryCondition:
     pair_map    : for "periodic" conditions, a callable mapping a point in
                   ``region`` to its corresponding point in ``pair_region``
     name    : optional label, useful for logging / loss breakdown
+    time_dependent : if True, the Trainer calls ``value`` with ``[x..., t]``
+              rows (the sampled boundary times) instead of spatial points only
     """
     kind: BCKind
     value: Optional[Callable[[np.ndarray], np.ndarray]] = None
@@ -1323,6 +1325,7 @@ class BoundaryCondition:
     pair_region: Optional[Callable[[np.ndarray], np.ndarray]] = None
     pair_map: Optional[Callable[[np.ndarray], np.ndarray]] = None
     name: str = ""
+    time_dependent: bool = False
 
     def __post_init__(self) -> None:
         valid = {"dirichlet", "neumann", "robin", "periodic"}
@@ -1396,7 +1399,9 @@ class BoundaryConditionSet:
             if bc.kind == "periodic":
                 entry["pair_points"] = bc.pair_map(pts) if len(pts) else pts
             else:
-                entry["target"] = bc.value(pts) if len(pts) else np.empty((0,))
+                # time-dependent values are evaluated by the Trainer, once times are sampled
+                entry["target"] = (bc.value(pts) if len(pts) and not bc.time_dependent
+                                   else np.empty((0,)))
                 if bc.kind == "robin":
                     entry["coeff_a"] = bc.coeff_a
                     entry["coeff_b"] = bc.coeff_b

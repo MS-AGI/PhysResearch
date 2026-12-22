@@ -786,7 +786,7 @@ class TestTrainerCompile:
         import torch
         backend = torch_backend
         """Simulates a backend name compile has no real support for
-        (jax/paddle) without needing those backends installed. `.name` is
+        (jax, whose step is jitted elsewhere) without needing those backends installed. `.name` is
         a read-only property on every backend class (a fixed identity
         constant, not per-instance state — see AbstractBackend.name), so
         it can't be assigned directly on an instance; monkeypatching the
@@ -795,7 +795,7 @@ class TestTrainerCompile:
         property afterward regardless of how the test exits."""
         trainer = _build_poisson_trainer(backend, max_epochs=1, compile=True)
         monkeypatch.setattr(
-            type(trainer.backend), "name", property(lambda self: "paddle")
+            type(trainer.backend), "name", property(lambda self: "jax")
         )
         with pytest.warns(UserWarning, match="has no meaningful effect"):
             fn = trainer._get_composite_fn()

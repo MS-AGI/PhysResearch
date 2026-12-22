@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
-"""Fail if any non-CuPy test was skipped in every job that collected it."""
+"""Fail if any test was skipped in every job that collected it, unless that skip is expected."""
 import glob
 import os
 import sys
 import xml.etree.ElementTree as ET
+
+# Skips that mean there is nothing to test (CuPy tests are allowed too: no GPU runner).
+EXPECTED = {
+    # newer Matplotlib no longer marks cm.get_cmap as deprecated
+    "tests.test_deprecated_api_usage::test_matplotlib_cm_get_cmap_deprecation_is_detected_through_pyplot_alias",
+    # empty while no case has a documented textbook mismatch
+    "tests.test_equations_vs_reference::test_residual_matches_its_own_documented_form[NOTSET]",
+}
 
 ran, skipped = set(), {}
 reports = glob.glob("shards/*/report-*.xml")
@@ -17,13 +25,13 @@ for report in reports:
             skipped[name] = skip.get("message", "")
 
 never = {name: why for name, why in skipped.items() if name not in ran}
-bad = sorted(name for name in never if "cupy" not in name.lower())
+bad = sorted(name for name in never if "cupy" not in name.lower() and name not in EXPECTED)
 
 os.makedirs("results", exist_ok=True)
 with open("results/skipped.txt", "w", encoding="utf-8") as out:
     out.writelines(f"{name}  --  {never[name]}\n" for name in sorted(never))
 
-text = f"Never ran in any job: {len(never)} ({len(bad)} not CuPy)\n"
+text = f"Never ran in any job: {len(never)} ({len(bad)} unexpected)\n"
 text += "".join(f"- {name}: {never[name]}\n" for name in bad[:100])
 if not reports:
     text += "No test reports were found.\n"

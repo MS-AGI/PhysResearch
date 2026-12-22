@@ -388,14 +388,13 @@ def test_variance_mismatch_stays_strict_unless_enabled():
     strict = tc.CadabraTensorContext()
     strict.add_index_space("flat", 2, coordinates=("x", "y"), metric_components=[[1, 0], [0, 1]])
     strict.add_tensor("Av", (("flat", "down"),))
-    with pytest.raises(ValueError, match="wrong number or variance"):
+    with pytest.raises(ValueError, match="declared with slots"):
         tc.parse_tensor_latex_equations(r"Av^{\mu} = 0", strict)
     relaxed = tc.CadabraTensorContext(raise_lower_indices=True)
     relaxed.add_index_space("flat", 2, coordinates=("x", "y"), metric_components=[[1, 0], [0, 1]])
     relaxed.add_tensor("Av", (("flat", "down"),))
     assert tc.parse_tensor_latex_equations(r"Av^{\mu} = 0", relaxed)
-    with pytest.raises(ValueError, match="Cannot resolve derivative index"):
-        tc.parse_tensor_latex_equations(r"\partial_{\mu} Av^{\mu} = 0", relaxed)
+    assert tc.parse_tensor_latex_equations(r"\partial_{\mu} Av^{\mu} = 0", relaxed)
 
 
 @pytestmark_cadabra

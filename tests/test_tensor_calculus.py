@@ -233,7 +233,7 @@ def test_partial_derivative_chains_are_lowered_to_backend_ad(backend):
     points = _points(backend, [[0.2, 0.3], [0.7, 0.4]])
     np.testing.assert_allclose(
         _values(backend, residual(model, points)),
-        np.array([[0.0, 1.2], [0.0, 4.2]], dtype=np.float32), atol=1e-5,
+        np.array([1.2, 4.2], dtype=np.float32), atol=1e-5,
     )
 
 
@@ -257,24 +257,15 @@ def test_tensor_latex_pde_registration_and_parameter_override(backend):
 
 def test_cadabra_geometry_builds_declared_curvature_equations():
     context = CadabraTensorContext()
-    context.add_index_space("space", 2, coordinates=("x", "y"))
-    geometry = cadabra_geometry(context, "space")
-    assert set(geometry) == {"metric", "connection", "riemann", "ricci"}
-    # ``str(Ex)`` differs between Cadabra releases (unicode Γ, spacing around
-    # signs), so compare the ASCII input form with whitespace removed.
-    def canonical(expression):
-        return "".join(expression.input_form().split())
-
-    assert "Gamma" in canonical(geometry["connection"])
-    # Cadabra labels are per process: if an earlier test bound ``a`` to another index space,
-    # this context knows it under an alias, so build the expected text from that name.
-    up = context._cl("a")
-    assert canonical(geometry["riemann"]) == "".join((
-        "R^{a}_{b c d} - \\partial_{c} \\Gamma^{a}_{d b} "
-        "+ \\partial_{d} \\Gamma^{a}_{c b} "
-        "- \\Gamma^{a}_{c e} \\Gamma^{e}_{d b} "
-        "+ \\Gamma^{a}_{d e} \\Gamma^{e}_{c b}"
-    ).replace("^{a}", "^{" + up + "}").split())
+    context.add_index_space(
+        "sphere", 2, coordinates=("theta", "phi"),
+        metric_components=[[1, 0], [0, "sin(theta)**2"]],
+    )
+    geometry = cadabra_geometry(context, "sphere")
+    assert set(geometry) == {
+        "metric", "inverse_metric", "connection", "riemann", "ricci", "ricci_scalar",
+    }
+    assert float(geometry["ricci_scalar"]) == pytest.approx(2.0)  # unit sphere
 
 
 def test_cadabra_simplifier_when_installed():

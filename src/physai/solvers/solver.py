@@ -419,8 +419,8 @@ class Solver:
         bases = tuple(bases)
 
         local_env = {'dt': d3.dt, 'd3': d3}
-        for name, basis in zip(axis_names, bases):
-            local_env[f"dx_{name}"] = lambda f, _b=basis: d3.Differentiate(f, _b)
+        for name in axis_names:
+            local_env[f"dx_{name}"] = lambda f, _c=coords[name]: d3.Differentiate(f, _c)
         # Backward-compatible alias for the original 1D API's bare `dx`.
         if dims == 1:
             local_env['dx'] = local_env[f"dx_{axis_names[0]}"]

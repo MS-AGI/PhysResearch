@@ -715,8 +715,9 @@ class Trainer:
             first compiled call fails, training falls back to eager
             with a warning.
 
-            For ``paddle`` this flag is accepted but ignored with a
-            one-time warning — not silently faked as equivalent.
+            For ``paddle`` the loss is wrapped in ``paddle.jit.to_static``.
+            The first call checks its parameter gradients against eager mode
+            and falls back to eager, with a warning, if they differ or fail.
 
             Compilation only happens lazily on the first training
             step (so ``compile=True`` costs nothing until ``train()``
@@ -1687,7 +1688,8 @@ class Trainer:
             if entry["kind"] in ("neumann", "robin"):
                 # Normal vectors are purely spatial — compute before padding.
                 normal_np = self._bcs.geometry.normal(pts_np).astype(np_dtype)
-            item["points"] = b.tensor(_pad_time(pts_np))
+            full_np = _pad_time(pts_np)
+            item["points"] = b.tensor(full_np)
             if entry["kind"] == "periodic":
                 pair_np = np.atleast_2d(entry["pair_points"]).astype(np_dtype)
                 # Share the same sampled time values as their matching
@@ -1701,7 +1703,8 @@ class Trainer:
                         np.concatenate([pair_np, t_col], axis=1)
                     )
             else:
-                target_np = np.asarray(entry["target"], dtype=np_dtype)
+                value = bc.value(full_np) if bc.time_dependent else entry["target"]
+                target_np = np.asarray(value, dtype=np_dtype)
                 item["target"] = b.tensor(target_np)
                 if entry["kind"] in ("neumann", "robin"):
                     item["normal"] = b.tensor(normal_np)
@@ -1866,19 +1869,19 @@ class Trainer:
         Returns the callable to use for the per-step loss assembly:
         ``self._composite`` compiled via ``backend.jit()`` if
         ``compile=True`` was requested and the active backend actually
-        benefits (torch/tensorflow); the plain eager method otherwise.
+        supports it (torch/tensorflow/paddle); the plain eager method otherwise.
         Compiles lazily, once, on first call.
         """
         if not self._compile:
             return self._composite
 
         name = self.backend.name
-        if name not in ("torch", "tensorflow"):
+        if name not in ("torch", "tensorflow", "paddle"):
             if not self._compile_unsupported_warned:
                 warnings.warn(
                     f"Trainer(compile=True) has no meaningful effect for backend "
-                    f"'{name}' — only 'torch' (torch.compile) and 'tensorflow' "
-                    f"(tf.function) get a real fusion/AOT benefit here. Ignoring "
+                    f"'{name}' — only 'torch' (torch.compile), 'tensorflow' (tf.function) "
+                    f"and 'paddle' (to_static) are compiled here. Ignoring "
                     f"compile=True and running eager.",
                     stacklevel=2,
                 )
@@ -1886,7 +1889,19 @@ class Trainer:
             return self._composite
 
         if self._composite_compiled is None:
-            compiled_fn = self.backend.jit(self._composite, **self._compile_kwargs)
+            # History needs concrete values (.numpy()), which a traced graph
+            # does not have, so it is recorded after the compiled call.
+            def _traced():
+                return self._composite(record_history=False)
+
+            jitted = self.backend.jit(_traced, **self._compile_kwargs)
+
+            def compiled_fn():
+                total, values = jitted()
+                self._composite.record_history_from_values(
+                    {k: self.backend.to_numpy(v) for k, v in values.items()}
+                )
+                return total, values
 
             def _compiled_with_fallback(*args, **kwargs):
                 # torch.compile/tf.function both compile *lazily*, on
@@ -1907,6 +1922,8 @@ class Trainer:
                 if getattr(self, "_compiled_call_succeeded_once", False):
                     return compiled_fn(*args, **kwargs)
                 try:
+                    if name == "paddle":
+                        self._check_paddle_compiled(jitted)
                     result = compiled_fn(*args, **kwargs)
                     self._compiled_call_succeeded_once = True
                     return result
@@ -1926,6 +1943,24 @@ class Trainer:
 
             self._composite_compiled = _compiled_with_fallback
         return self._composite_compiled
+
+    def _check_paddle_compiled(self, jitted: Callable) -> None:
+        """Raise unless the ``to_static`` graph gives the same parameter gradients
+        as eager mode. A graph that loses higher-order gradients would otherwise
+        train wrongly without any error."""
+        import paddle
+
+        params = [p for p in self._all_params() if not p.stop_gradient]
+
+        def grads(total):
+            found = paddle.grad(total, params, allow_unused=True, retain_graph=False)
+            return [np.zeros(p.shape) if g is None else g.numpy() for p, g in zip(params, found)]
+
+        expected = grads(self._composite(record_history=False)[0])
+        actual = grads(jitted()[0])
+        for want, got in zip(expected, actual):
+            if not np.allclose(got, want, rtol=1e-3, atol=1e-5):
+                raise RuntimeError("to_static gradients differ from eager gradients")
 
     # ------------------------------------------------------------------
     # Single training step — PyTorch path
