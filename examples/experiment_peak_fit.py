@@ -1,11 +1,31 @@
 """experiment: find and fit two spectral peaks on a sloping, noisy background.
 
 Run:  python examples/experiment_peak_fit.py
+
+Plots are saved to example_outputs/experiment_peak_fit/.
 """
+import json
+from pathlib import Path
+import matplotlib.pyplot as plt
 import numpy as np
 
-from _common import report_result
+from physai.visualization import plot_solution_1d
 from physai import experiment as ex
+
+OUT_DIR = Path("example_outputs") / "experiment_peak_fit"  # where the plots are written
+
+
+def report_result(loss, rel_err=None, **extra):
+    """Print the one machine-readable line that the CI summary parses."""
+    record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
+    record.update({key: float(value) for key, value in extra.items()})
+    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+
+
+def save_figure(fig, name):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(OUT_DIR / name, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 TRUE_CENTERS = np.array([3.0, 6.5])
 
@@ -21,6 +41,9 @@ def run(steps=1):
                            background=1, yerr=np.full(x.size, 0.05))
         centers = np.sort([v for n, v in zip(fit.names, fit.values) if "center" in n])
         worst = max(worst, float(np.max(np.abs(centers - TRUE_CENTERS) / TRUE_CENTERS)))
+    fig, axes = plot_solution_1d(x, fit.predict(x), y, ylabel="signal", title="Two-peak fit (last spectrum)")
+    axes[0].legend(["fit", "data"])
+    save_figure(fig, "fit.png")
     return {"reduced_chi2": float(fit.chi2 / fit.dof), "rel_err": worst}
 
 

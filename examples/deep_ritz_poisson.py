@@ -8,21 +8,59 @@ the boundary. The energy integral uses a midpoint grid (deterministic quadrature
 so there is no Monte Carlo noise for a large network to overfit.
 
 Network, learning rate, batch size and budget come from the hardware-aware
-AutoOptimizer plan (examples/_common.py). Run from the repository root:
+AutoOptimizer plan. Run from the repository root:
 
     python examples/deep_ritz_poisson.py
+
+Plots are saved to example_outputs/deep_ritz_poisson/.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+import matplotlib.pyplot as plt
 import math
 
 import numpy as np
 import torch
 
-from _common import report_result, MAX_EPOCHS, TARGET_LOSS, auto_setup, rel_l2
+from physai import apply_precision
+from physai.backends import get_backend
+from physai.core.auto_optimizer import AutoOptimizer
+from physai.visualization import plot_loss_history, plot_solution_2d_comparison
 from physai.core.auto_optimizer import DomainSpec, ProblemSpec
 from physai.models import DeepRitz, DeepRitzTrainer, poisson_energy_density
 from physai.models.pinn import DirichletConstraint
+
+TARGET_LOSS = 1e-6
+MAX_EPOCHS = 2000
+OUT_DIR = Path("example_outputs") / "deep_ritz_poisson"  # where the plots are written
+
+
+def auto_setup(spec, backend_name="torch"):
+    """Return (backend, config, numpy dtype), with AutoOptimizer planning for this machine."""
+    backend = get_backend(backend_name)
+    config = AutoOptimizer(backend, verbose=True, hardware="auto").analyse(spec)
+    apply_precision(backend, config.training.dtype)  # before any model / point creation
+    return backend, config, np.float64 if config.training.dtype == "float64" else np.float32
+
+
+def rel_l2(prediction, exact):
+    prediction, exact = np.asarray(prediction, float), np.asarray(exact, float)
+    return float(np.linalg.norm(prediction - exact) / (np.linalg.norm(exact) + 1e-300))
+
+
+def report_result(loss, rel_err=None, **extra):
+    """Print the one machine-readable line that the CI summary parses."""
+    record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
+    record.update({key: float(value) for key, value in extra.items()})
+    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+
+
+def save_figure(fig, name):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(OUT_DIR / name, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 
 def main() -> None:
@@ -73,6 +111,10 @@ def main() -> None:
     with torch.no_grad():
         predicted = model.model_fn(grid).cpu().numpy().reshape(xx.shape)
     exact = np.sin(np.pi * xx) * np.sin(np.pi * yy)
+    # The energy objective is negative, so the loss axis is linear.
+    save_figure(plot_loss_history(history, log_scale=False)[0], "loss.png")
+    fig, _ = plot_solution_2d_comparison(axis, axis, predicted.T, exact.T, title="Deep Ritz Poisson: u")
+    save_figure(fig, "solution.png")
     print(f"Exact energy:           {-math.pi**2 / 4:.6e}")
     print(f"Final energy objective: {history.total_loss[-1]:.6e}")
     print(f"Relative L2 error on evaluation grid: {rel_l2(predicted, exact):.4%}")

@@ -7,14 +7,63 @@ Exact solution with k = pi, g = sigma / 2, w = sqrt(k^2 - g^2):
     Bz = -(k/w) exp(-g t) sin(w t) cos(k x)
 
 Run:  python examples/maxwell_conducting_1d.py
+
+Plots are saved to example_outputs/maxwell_conducting_1d/.
 """
+import json
+from pathlib import Path
+import matplotlib.pyplot as plt
 import numpy as np
 
-from _common import MAX_EPOCHS, auto_setup, pinn_from_config, rel_l2, report_result, uniform_points
+from physai import apply_precision
+from physai.backends import get_backend
+from physai.core.auto_optimizer import AutoOptimizer
+from physai.models.pinn import PINN
+from physai.visualization import plot_loss_history, animate_1d_solution
 from physai.core.auto_optimizer import DomainSpec, ProblemSpec
 from physai.core.pde_residual import build_residual
 from physai.geometry import BoundaryConditionSet, box, face_region
 from physai.trainer import Trainer
+
+MAX_EPOCHS = 2000
+OUT_DIR = Path("example_outputs") / "maxwell_conducting_1d"  # where the plots are written
+
+
+def auto_setup(spec, backend_name="torch"):
+    """Return (backend, config, numpy dtype), with AutoOptimizer planning for this machine."""
+    backend = get_backend(backend_name)
+    config = AutoOptimizer(backend, verbose=True, hardware="auto").analyse(spec)
+    apply_precision(backend, config.training.dtype)  # before any model / point creation
+    return backend, config, np.float64 if config.training.dtype == "float64" else np.float32
+
+
+def pinn_from_config(backend, config):
+    """PINN with exactly the architecture AutoOptimizer chose."""
+    return PINN(backend, layer_sizes=config.model.layer_sizes, activation=config.model.activation,
+                use_residual=config.model.use_residual)
+
+
+def uniform_points(rng, bounds, n, dtype):
+    """n uniform samples in the box bounds -> array [n, len(bounds)]."""
+    return np.column_stack([rng.uniform(lo, hi, n) for lo, hi in bounds]).astype(dtype)
+
+
+def rel_l2(prediction, exact):
+    prediction, exact = np.asarray(prediction, float), np.asarray(exact, float)
+    return float(np.linalg.norm(prediction - exact) / (np.linalg.norm(exact) + 1e-300))
+
+
+def report_result(loss, rel_err=None, **extra):
+    """Print the one machine-readable line that the CI summary parses."""
+    record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
+    record.update({key: float(value) for key, value in extra.items()})
+    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+
+
+def save_figure(fig, name):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(OUT_DIR / name, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 SIGMA, K, T_END = 1.0, np.pi, 1.0
 
@@ -54,6 +103,20 @@ def run(steps=MAX_EPOCHS, backend_name="torch"):
 
     test = uniform_points(np.random.default_rng(1), [(-1, 1), (0, T_END)], 4000, dtype)
     pred = np.asarray(backend.to_numpy(model.model_fn(T(test))))
+    save_figure(plot_loss_history(history)[0], "loss.png")
+
+    x = np.linspace(-1.0, 1.0, 200, dtype=dtype)
+    times = np.linspace(0.0, T_END, 50, dtype=dtype)
+    queries = np.column_stack([np.tile(x, len(times)), np.repeat(times, len(x))])
+    fields = np.asarray(backend.to_numpy(model.model_fn(T(queries))))
+    truth = exact(queries)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    for column, label in enumerate(("Ey", "Bz")):
+        animate_1d_solution(x, fields[:, column].reshape(len(times), len(x)),
+                            reference_frames=truth[:, column].reshape(len(times), len(x)),
+                            param_values=times, ylabel=label, title="Wave in a conductor",
+                            save_path=str(OUT_DIR / f"{label}.gif"))
+    plt.close("all")
     return float(history.total_loss[-1]), rel_l2(pred, exact(test))
 
 

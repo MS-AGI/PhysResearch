@@ -1,14 +1,41 @@
 """Learn diffusion on a point cloud with a graph neural network.
 
 Run:  python examples/gnn_graph_diffusion.py [--backend torch|jax|tensorflow|paddle]
+
+Plots are saved to example_outputs/gnn_graph_diffusion/.
 """
+import json
+from pathlib import Path
+import matplotlib.pyplot as plt
+from scipy.interpolate import griddata
 import argparse
 
 import numpy as np
 
-from _common import rel_l2, report_result
+from physai.visualization import plot_loss_history
+from physai.visualization_nd import animate_nd_field
 from physai import GNNTrainer, build_gnn, knn_graph
 from physai.backends import get_backend
+
+OUT_DIR = Path("example_outputs") / "gnn_graph_diffusion"  # where the plots are written
+
+
+def rel_l2(prediction, exact):
+    prediction, exact = np.asarray(prediction, float), np.asarray(exact, float)
+    return float(np.linalg.norm(prediction - exact) / (np.linalg.norm(exact) + 1e-300))
+
+
+def report_result(loss, rel_err=None, **extra):
+    """Print the one machine-readable line that the CI summary parses."""
+    record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
+    record.update({key: float(value) for key, value in extra.items()})
+    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+
+
+def save_figure(fig, name):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(OUT_DIR / name, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 DT, N_NODES, N_TIMES = 0.05, 64, 11
 
@@ -38,6 +65,23 @@ def run(epochs=200, backend_name="torch"):
     trainer.train(epochs=epochs)
     pred = trainer.rollout(traj[-1, 0], N_TIMES - 1)
     mse = np.mean((pred - traj[-1]) ** 2)
+    save_figure(plot_loss_history(trainer.history)[0], "loss.png")
+    # Interpolate node values onto a grid so the diffusion can be animated.
+    coords = np.random.default_rng(0).uniform(0, 1, (N_NODES, 2))  # same points as make_data()
+    axis = np.linspace(0.0, 1.0, 60)
+    gx, gy = np.meshgrid(axis, axis)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    for label, values in (("prediction", pred), ("exact", traj[-1])):
+        frames = []
+        for frame in values[..., 0]:
+            linear = griddata(coords, frame, (gx, gy), method="linear")
+            nearest = griddata(coords, frame, (gx, gy), method="nearest")
+            frames.append(np.where(np.isnan(linear), nearest, linear))
+        animate_nd_field(np.stack(frames), keep_axes=(1, 2), sweep_axis=0,
+                         axis_names=("t", "y", "x"), coords=(DT * np.arange(N_TIMES), axis, axis),
+                         title=f"Graph diffusion, {label}", fps=5,
+                         save_path=str(OUT_DIR / f"diffusion_{label}.gif"))
+    plt.close("all")
     return float(mse), rel_l2(pred, traj[-1])
 
 

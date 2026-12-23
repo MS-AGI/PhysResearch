@@ -4,14 +4,52 @@ Run from the repository root with:
     python examples/lagrangian_dynamics.py
 
 Network size, learning rate, schedule, precision and training budget come from the
-hardware-aware AutoOptimizer plan (examples/_common.py).
+hardware-aware AutoOptimizer plan.
+
+Plots are saved to example_outputs/lagrangian_dynamics/.
 """
+import json
+from pathlib import Path
+import matplotlib.pyplot as plt
 import numpy as np
 
-from _common import MAX_EPOCHS, TARGET_LOSS, auto_setup, rel_l2, report_result
+from physai import apply_precision
+from physai.backends import get_backend
+from physai.core.auto_optimizer import AutoOptimizer
+from physai.visualization import plot_loss_history, plot_solution_1d
 from physai.core.auto_optimizer import DomainSpec, ProblemSpec
 from physai.models import LNN
 from physai.trainer import Trainer
+
+TARGET_LOSS = 1e-6
+MAX_EPOCHS = 2000
+OUT_DIR = Path("example_outputs") / "lagrangian_dynamics"  # where the plots are written
+
+
+def auto_setup(spec, backend_name="torch"):
+    """Return (backend, config, numpy dtype), with AutoOptimizer planning for this machine."""
+    backend = get_backend(backend_name)
+    config = AutoOptimizer(backend, verbose=True, hardware="auto").analyse(spec)
+    apply_precision(backend, config.training.dtype)  # before any model / point creation
+    return backend, config, np.float64 if config.training.dtype == "float64" else np.float32
+
+
+def rel_l2(prediction, exact):
+    prediction, exact = np.asarray(prediction, float), np.asarray(exact, float)
+    return float(np.linalg.norm(prediction - exact) / (np.linalg.norm(exact) + 1e-300))
+
+
+def report_result(loss, rel_err=None, **extra):
+    """Print the one machine-readable line that the CI summary parses."""
+    record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
+    record.update({key: float(value) for key, value in extra.items()})
+    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+
+
+def save_figure(fig, name):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(OUT_DIR / name, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 
 class KineticPriorLNN(LNN):
@@ -62,6 +100,14 @@ def main() -> None:
     print(f"Final training loss:       {history.total_loss[-1]:.6e}")
     print(f"Held-out acceleration MSE: {history.val_loss[-1]:.6e}")
     predicted = backend.to_numpy(model.model_fn(backend.tensor(states[val_ids])))
+    save_figure(plot_loss_history(history)[0], "loss.png")
+
+    q = np.linspace(-1.5, 1.5, 200, dtype=dtype)
+    queries = np.column_stack([q, np.zeros_like(q)])
+    accel = np.asarray(backend.to_numpy(model.model_fn(backend.tensor(queries)))).reshape(-1)
+    fig, _ = plot_solution_1d(q, accel, -q, xlabel="q", ylabel="q_ddot",
+                              title="Learned acceleration at q_dot = 0")
+    save_figure(fig, "acceleration.png")
     report_result(
         history.total_loss[-1], rel_l2(predicted, accelerations[val_ids]),
         heldout_mse=history.val_loss[-1],

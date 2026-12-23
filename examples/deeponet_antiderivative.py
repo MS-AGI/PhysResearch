@@ -3,15 +3,51 @@
 Run:  python examples/deeponet_antiderivative.py [--backend torch|jax|tensorflow|paddle]
 
 Training settings (learning rate, batch size, precision) come from AutoOptimizer.
+
+Plots are saved to example_outputs/deeponet_antiderivative/.
 """
+import json
+from pathlib import Path
+import matplotlib.pyplot as plt
 import argparse
 
 import numpy as np
 
-from _common import auto_setup, rel_l2, report_result
+from physai import apply_precision
+from physai.backends import get_backend
+from physai.core.auto_optimizer import AutoOptimizer
+from physai.visualization import plot_loss_history, plot_solution_1d
 from physai import build_deeponet
 from physai.core.auto_optimizer import DomainSpec, ProblemSpec
 from physai.trainer import Trainer
+
+OUT_DIR = Path("example_outputs") / "deeponet_antiderivative"  # where the plots are written
+
+
+def auto_setup(spec, backend_name="torch"):
+    """Return (backend, config, numpy dtype), with AutoOptimizer planning for this machine."""
+    backend = get_backend(backend_name)
+    config = AutoOptimizer(backend, verbose=True, hardware="auto").analyse(spec)
+    apply_precision(backend, config.training.dtype)  # before any model / point creation
+    return backend, config, np.float64 if config.training.dtype == "float64" else np.float32
+
+
+def rel_l2(prediction, exact):
+    prediction, exact = np.asarray(prediction, float), np.asarray(exact, float)
+    return float(np.linalg.norm(prediction - exact) / (np.linalg.norm(exact) + 1e-300))
+
+
+def report_result(loss, rel_err=None, **extra):
+    """Print the one machine-readable line that the CI summary parses."""
+    record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
+    record.update({key: float(value) for key, value in extra.items()})
+    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+
+
+def save_figure(fig, name):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(OUT_DIR / name, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 N_SENSORS = 64
 
@@ -44,6 +80,10 @@ def run(steps=2000, backend_name="torch"):
                       trunk_points=backend.tensor(y), log_every=500)
     history = trainer.train()
     pred = model.predict(v_test, y)[:, 0]
+    save_figure(plot_loss_history(history)[0], "loss.png")
+
+    fig, _ = plot_solution_1d(x, pred[0], u_test[0], title="DeepONet: antiderivative of a test input")
+    save_figure(fig, "solution.png")
     return float(history.total_loss[-1]), rel_l2(pred, u_test)
 
 

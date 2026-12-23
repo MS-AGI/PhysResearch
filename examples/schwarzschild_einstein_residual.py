@@ -3,18 +3,50 @@
 Run from the repository root with:
 
     python examples/schwarzschild_einstein_residual.py
+
+Plots are saved to example_outputs/schwarzschild_einstein_residual/.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+import matplotlib.pyplot as plt
 import argparse
 
 import numpy as np
 
-from _common import TARGET_LOSS, auto_setup, report_result
+from physai import apply_precision
+from physai.backends import get_backend
+from physai.core.auto_optimizer import AutoOptimizer
+from physai.visualization import plot_loss_history, plot_solution_1d
 from physai.core.auto_optimizer import DomainSpec, ProblemSpec
 from physai.core.pde_residual import build_residual
 from physai.models.pinn import OutputScaler, build_pinn
 from physai.trainer import Trainer
+
+TARGET_LOSS = 1e-6
+OUT_DIR = Path("example_outputs") / "schwarzschild_einstein_residual"  # where the plots are written
+
+
+def auto_setup(spec, backend_name="torch"):
+    """Return (backend, config, numpy dtype), with AutoOptimizer planning for this machine."""
+    backend = get_backend(backend_name)
+    config = AutoOptimizer(backend, verbose=True, hardware="auto").analyse(spec)
+    apply_precision(backend, config.training.dtype)  # before any model / point creation
+    return backend, config, np.float64 if config.training.dtype == "float64" else np.float32
+
+
+def report_result(loss, rel_err=None, **extra):
+    """Print the one machine-readable line that the CI summary parses."""
+    record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
+    record.update({key: float(value) for key, value in extra.items()})
+    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+
+
+def save_figure(fig, name):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(OUT_DIR / name, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 
 def schwarzschild_metric(points, schwarzschild_radius=1.0):
@@ -96,6 +128,17 @@ def main(max_epochs=500):
     print(f"Held-out metric relative L2 error: {relative_l2:.3e}")
     report_result(history.total_loss[-1], relative_l2, constant_baseline=baseline)
     print(f"Constant-metric baseline error:    {baseline:.3e} (the model should beat this)")
+    save_figure(plot_loss_history(history)[0], "loss.png")
+
+    # g_tt and g_xx along x at y = z = 1, t = 0.05.
+    x = np.linspace(LO, HI, 200)
+    line = np.column_stack([np.full(x.size, 0.05), x, np.ones(x.size), np.ones(x.size)]).astype(dtype)
+    fitted = np.asarray(backend.to_numpy(model.model_fn(backend.tensor(line))))
+    truth = schwarzschild_metric(line)
+    for column, label in ((0, "g_tt"), (4, "g_xx")):
+        fig, _ = plot_solution_1d(x, fitted[:, column], truth[:, column], ylabel=label,
+                                  title=f"Schwarzschild {label}")
+        save_figure(fig, f"{label}.png")
     return trainer, history, relative_l2
 
 

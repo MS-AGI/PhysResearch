@@ -7,18 +7,69 @@ The plane wave ``psi = N (chi, sigma.p chi/(E+m)) exp(i(p.x - E t))`` with
 the reference for the final error.
 
 Network, point counts, learning rate, L-BFGS and precision come from the hardware-aware
-AutoOptimizer plan (examples/_common.py). Run from the repository root with:
+AutoOptimizer plan. Run from the repository root with:
 
     python examples/dirac_eqn.py
+
+Plots are saved to example_outputs/dirac_eqn/.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+import matplotlib.pyplot as plt
 import numpy as np
 
-from _common import report_result, MAX_EPOCHS, TARGET_LOSS, auto_setup, pinn_from_config, rel_l2, uniform_points
+from physai import apply_precision
+from physai.backends import get_backend
+from physai.core.auto_optimizer import AutoOptimizer
+from physai.models.pinn import PINN
+from physai.visualization import plot_loss_history
+from physai.visualization_nd import animate_nd_field
 from physai.core.auto_optimizer import DomainSpec, ProblemSpec
 from physai.core.pde_residual import build_residual
 from physai.trainer import Trainer
+
+TARGET_LOSS = 1e-6
+MAX_EPOCHS = 2000
+OUT_DIR = Path("example_outputs") / "dirac_eqn"  # where the plots are written
+
+
+def auto_setup(spec, backend_name="torch"):
+    """Return (backend, config, numpy dtype), with AutoOptimizer planning for this machine."""
+    backend = get_backend(backend_name)
+    config = AutoOptimizer(backend, verbose=True, hardware="auto").analyse(spec)
+    apply_precision(backend, config.training.dtype)  # before any model / point creation
+    return backend, config, np.float64 if config.training.dtype == "float64" else np.float32
+
+
+def pinn_from_config(backend, config):
+    """PINN with exactly the architecture AutoOptimizer chose."""
+    return PINN(backend, layer_sizes=config.model.layer_sizes, activation=config.model.activation,
+                use_residual=config.model.use_residual)
+
+
+def uniform_points(rng, bounds, n, dtype):
+    """n uniform samples in the box bounds -> array [n, len(bounds)]."""
+    return np.column_stack([rng.uniform(lo, hi, n) for lo, hi in bounds]).astype(dtype)
+
+
+def rel_l2(prediction, exact):
+    prediction, exact = np.asarray(prediction, float), np.asarray(exact, float)
+    return float(np.linalg.norm(prediction - exact) / (np.linalg.norm(exact) + 1e-300))
+
+
+def report_result(loss, rel_err=None, **extra):
+    """Print the one machine-readable line that the CI summary parses."""
+    record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
+    record.update({key: float(value) for key, value in extra.items()})
+    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+
+
+def save_figure(fig, name):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(OUT_DIR / name, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 MASS = 1.0
 MOMENTUM = np.array([0.5, 0.0, 0.5])
@@ -78,6 +129,20 @@ def main():
     error = rel_l2(prediction, plane_wave(test, dtype))
     print(f"relative L2 error: {error:.6f}")
     report_result(history.total_loss[-1], error)
+    save_figure(plot_loss_history(history)[0], "loss.png")
+
+    # Re(psi_1) on the y = 0 plane, animated in time.
+    axis = np.linspace(-1.0, 1.0, 41, dtype=dtype)
+    times = np.linspace(*time_domain, 30, dtype=dtype)
+    zz, xx, tt = np.meshgrid(axis, axis, times, indexing="ij")
+    queries = np.column_stack([xx.ravel(), np.zeros(xx.size), zz.ravel(), tt.ravel()]).astype(dtype)
+    fields = np.asarray(backend.to_numpy(model.model_fn(backend.tensor(queries))))
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    for label, values in (("prediction", fields), ("exact", plane_wave(queries, dtype))):
+        animate_nd_field(values[:, 0].reshape(xx.shape), keep_axes=(0, 1), sweep_axis=2,
+                         axis_names=("z", "x", "t"), coords=(axis, axis, times),
+                         title=f"Dirac Re(psi_1), {label}", save_path=str(OUT_DIR / f"psi1_{label}.gif"))
+    plt.close("all")
     return trainer, history
 
 

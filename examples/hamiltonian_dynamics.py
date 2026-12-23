@@ -6,16 +6,49 @@ The reference system has canonical state ``z = [q, p]`` and Hamiltonian
 Run from the repository root with:
 
     python examples/hamiltonian_dynamics.py
+
+Plots are saved to example_outputs/hamiltonian_dynamics/.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-from _common import report_result, MAX_EPOCHS, TARGET_LOSS, auto_setup
+from physai import apply_precision
+from physai.backends import get_backend
+from physai.core.auto_optimizer import AutoOptimizer
+from physai.visualization import plot_loss_history, plot_solution_1d
 from physai.core.auto_optimizer import DomainSpec, ProblemSpec
 from physai.models import HNN, SympNet, SympNetTrainer
 from physai.trainer import Trainer
+
+TARGET_LOSS = 1e-6
+MAX_EPOCHS = 2000
+OUT_DIR = Path("example_outputs") / "hamiltonian_dynamics"  # where the plots are written
+
+
+def auto_setup(spec, backend_name="torch"):
+    """Return (backend, config, numpy dtype), with AutoOptimizer planning for this machine."""
+    backend = get_backend(backend_name)
+    config = AutoOptimizer(backend, verbose=True, hardware="auto").analyse(spec)
+    apply_precision(backend, config.training.dtype)  # before any model / point creation
+    return backend, config, np.float64 if config.training.dtype == "float64" else np.float32
+
+
+def report_result(loss, rel_err=None, **extra):
+    """Print the one machine-readable line that the CI summary parses."""
+    record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
+    record.update({key: float(value) for key, value in extra.items()})
+    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+
+
+def save_figure(fig, name):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(OUT_DIR / name, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 
 def main() -> None:
@@ -77,6 +110,15 @@ def main() -> None:
     flow_history = flow_trainer.train(MAX_EPOCHS, log_every=250)
     print(f"SympNet final multi-step loss: {flow_history.total_loss[-1]:.4e}")
     print(f"SympNet symplectic residual: {sympnet.symplectic_residual([0.4, -0.7]):.3e}")
+    save_figure(plot_loss_history(hnn_history)[0], "hnn_loss.png")
+    save_figure(plot_loss_history(flow_history)[0], "sympnet_loss.png")
+    n_steps = 250
+    path = np.asarray(flow_trainer.rollout(np.array([[0.8, 0.0]], dtype=dtype), n_steps)).reshape(-1, 2)
+    times = dt * np.arange(n_steps + 1)
+    for column, label, truth in ((0, "q", 0.8 * np.cos(times)), (1, "p", -0.8 * np.sin(times))):
+        fig, _ = plot_solution_1d(times, path[:, column], truth, xlabel="t", ylabel=label,
+                                  title=f"SympNet rollout: {label}(t)")
+        save_figure(fig, f"rollout_{label}.png")
     report_result(
         hnn_history.total_loss[-1], None,
         sympnet_loss=flow_history.total_loss[-1],
