@@ -1,7 +1,7 @@
 # Built-in equations: forms, fields, coordinates, and units
 
-The registry has 64 names: 57 distinct residual classes and seven aliases.
-This table lists each residual class once and includes its aliases in the
+The registry has 73 names: 59 equations, five Maxwell reductions and nine aliases.
+This table lists each equation once and includes its aliases in the
 name column. The equations below describe the residuals implemented in
 `src/physai/core/pde_residual.py`; a displayed equation is understood to have
 zero residual unless a source term is shown.
@@ -33,7 +33,7 @@ real and imaginary output components. `f` denotes a source where present;
 parameters such as diffusivities, rates, masses, and coupling constants are
 the values passed to the residual.
 
-## The 58 residuals
+## The 59 equations
 
 | # | Registry name(s) | Equation implemented | Network outputs; point coordinates | Units |
 | ---: | --- | --- | --- | --- |
@@ -95,6 +95,7 @@ the values passed to the residual.
 | 56 | `fermi_gas` / `fermi_dirac` | `nₜ+(nu)ₓ=0`; `(nu)ₜ+(nu²+p(n))ₓ=0`; `p(n)=K_F n^{5/3}`, `K_F=(ℏ²/5m)(6π²/g_s)^{2/3}` | `[n,u]`; `[x,t]` | Caller-defined; constants are numerical inputs |
 | 57 | `einstein_field` / `efe` | `G_{μν}+Λg_{μν}−8πT_{μν}=0` (default vacuum `T_{μν}=0`) | Ten independent symmetric-metric components; `[t,x,y,z]` | Geometric units by default: `c=G=1` |
 | 58 | `maxwell` (and `maxwell_te`, `maxwell_tm`, `maxwell_1d`, `maxwell_electrostatic`, `maxwell_magnetostatic`) | `∇·E = ρ/ε`; `∂ₜE − v²∇×B = −(J+σE)/ε`; `∇·B = 0`; `∂ₜB + ∇×E = 0` | `[Ex,Ey,Ez,Bx,By,Bz]`; `[x…,t]` (see [options](#maxwell-options)) | Defaults `c = ε₀ = 1`; SI values can be passed |
+| 59 | `integro_differential` / `ide` / `pide` | `uₜ − νΔu + mass·u − r(u) − λ∫K(z,s,u)ds = f(z)`; Volterra or Fredholm; `kernel` is required. | `u`; `[x₁,…,x_d,t]`, or spatial only with `time_derivative=False` | Caller-defined |
 
 ## Maxwell options
 

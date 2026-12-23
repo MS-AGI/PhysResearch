@@ -22,7 +22,7 @@ Neural and classical methods, data analysis and symbolic work are all tools for 
 
 | Tool | What it does | Read |
 | --- | --- | --- |
-| **Define equations** | 58 built-in equations, or your own in Python, LaTeX or tensor notation; action to Euler-Lagrange equations | [Define equations](reference.md) |
+| **Define equations** | 59 built-in equations, or your own in Python, LaTeX or tensor notation; action to Euler-Lagrange equations | [Define equations](reference.md) |
 | **Describe domains** | Signed-distance geometry, CSG, imported meshes, mixed boundary conditions | [Describe domains](guide_b_and_g.md) |
 | **Neural solvers** | PINN, Fourier Neural Operator, spectral-element operator, Deep Ritz, with `AutoOptimizer`, on PyTorch, JAX, TensorFlow or Paddle | [Neural solvers](tutorial1.md) |
 | **Classical solvers** | `autosolve`, finite elements, shock-capturing finite volume, stiff steppers; Dedalus and other external adapters | [Classical solvers](tools.md#classical-numerics) |

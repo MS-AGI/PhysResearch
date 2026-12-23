@@ -11,7 +11,7 @@ Almost every problem in PhysAI is the same four statements:
 
 | Ingredient | Written as | In PhysAI |
 | --- | --- | --- |
-| **Governing law** | a differential, integral or variational statement, 𝓕[u] = 0, or an action S[q] | a registered equation (57 built in), your own residual in Python, LaTeX or tensor notation, or a learned Hamiltonian / Lagrangian |
+| **Governing law** | a differential, integral or variational statement, 𝓕[u] = 0, or an action S[q] | a registered equation (59 built in), your own residual in Python, LaTeX or tensor notation, or a learned Hamiltonian / Lagrangian |
 | **Domain** | Ω × [0, T], possibly curved, with holes or imported geometry | `DomainSpec`, signed-distance primitives, CSG, mesh import |
 | **Boundary and initial data** | 𝓑[u] = g on ∂Ω (Dirichlet, Neumann, Robin, periodic); u(x, 0) = u₀(x) | `BoundaryConditionSet`, initial-condition points and values |
 | **Parameters and measurements** | known constants (α, c, ν, ħ, m…); possibly unknown ones, with observations u_obs | equation keyword arguments; `TrainableCoefficient`; data points and values |

@@ -146,7 +146,7 @@ ODE system with the same machinery (sparse regression, blocked cross-validation,
 block-bootstrap stability selection). It needs only NumPy and SciPy.
 
 ```python
-from physai.core.discovery_ode import discover_ode
+from physai.core import discover_ode
 
 result = discover_ode({"x": x, "y": y, "z": z}, t, max_power=2)
 print(result.summary())

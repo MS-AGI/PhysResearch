@@ -9,7 +9,7 @@ section shows how they fit together.
 
 | You provide | PhysAI supplies |
 | --- | --- |
-| The equation: a registry name, LaTeX, abstract-index tensor notation (vectors, spinors, curved spaces), or a short Python residual | 58 ready-made residuals, including Maxwell-type fields, Dirac, Einstein, Gross–Pitaevskii, relativistic fluids, Navier–Stokes; LaTeX and abstract-index compilers to differentiable residuals |
+| The equation: a registry name, LaTeX, abstract-index tensor notation (vectors, spinors, curved spaces), or a short Python residual | 59 ready-made residuals, including Maxwell-type fields, Dirac, Einstein, Gross–Pitaevskii, relativistic fluids, Navier–Stokes; LaTeX and abstract-index compilers to differentiable residuals |
 | The region and the boundary and initial data | Box, ball, cylinder, torus, polygon, CSG and imported meshes; Dirichlet, Neumann, Robin and periodic conditions on any part of the boundary |
 | Nothing else, to get a first answer | `autosolve`: a one-call solver that sizes itself and checks its own residual |
 | A short problem description, for a neural solver | `AutoOptimizer`: architecture, learning rate, optimiser, sample counts, loss weights, precision, memory fit |
@@ -25,7 +25,7 @@ Neural and classical methods, data analysis and symbolic work are all tools for 
 
 | Tool | What it does | Read |
 | --- | --- | --- |
-| **Define equations** | 58 built-in equations, or your own in Python, LaTeX or tensor notation; action to Euler-Lagrange equations | [Define equations](reference.md) |
+| **Define equations** | 59 built-in equations, or your own in Python, LaTeX or tensor notation; action to Euler-Lagrange equations | [Define equations](reference.md) |
 | **Describe domains** | Signed-distance geometry, CSG, imported meshes, mixed boundary conditions | [Describe domains](guide_b_and_g.md) |
 | **Neural solvers** | PINN, Fourier Neural Operator, spectral-element operator, Deep Ritz, with `AutoOptimizer`, on PyTorch, JAX, TensorFlow or Paddle | [Neural solvers](tutorial1.md) |
 | **Classical solvers** | `autosolve`, finite elements, shock-capturing finite volume, stiff steppers; Dedalus and other external adapters | [Classical solvers](tools.md#classical-numerics) |
@@ -47,8 +47,8 @@ Neural and classical methods, data analysis and symbolic work are all tools for 
 
 ### Registry by physics area
 
-`PDE_REGISTRY` holds 57 distinct residuals (64 names, because some are
-aliases). Use one by name:
+`PDE_REGISTRY` holds 59 equations (73 names, counting aliases and five Maxwell
+reductions). Use one by name:
 
 ```python
 from physai.core.pde_residual import build_residual
@@ -69,6 +69,8 @@ The same name works in `ProblemSpec(pde_name="heat", ...)` and in
 | Quantum, dispersive | `schrodinger`, `nls`, `bose_einstein` (Gross–Pitaevskii), `dirac`, `fermi_gas`, `complex_ginzburg_landau_2d` |
 | Kinetic, condensed matter | `fokker_planck`, `drift_diffusion_poisson`, `phonon` |
 | Gravity | `einstein_field` |
+| Electromagnetism | `maxwell`, `maxwell_te`, `maxwell_tm`, `maxwell_1d`, `maxwell_electrostatic`, `maxwell_magnetostatic` |
+| Integro-differential | `integro_differential` |
 
 The [equation table](equations.md) lists the implemented form, outputs,
 coordinate order and unit convention of every entry.
@@ -431,7 +433,7 @@ residual = result.to_residual(backend)    # use the discovered law like any othe
 
 See [Data-to-PDE discovery](discovery.md).
 
-For data that depend on time only, `discover_ode` in `physai.core.discovery_ode` does the same for a sparse polynomial ODE system, first or second order in time, and its result has a `simulate` method to roll the discovered model out. It needs only NumPy and SciPy.
+For data that depend on time only, `discover_ode` in `physai.core` does the same for a sparse polynomial ODE system, first or second order in time, and its result has a `simulate` method to roll the discovered model out. It needs only NumPy and SciPy.
 
 ### Conservative dynamics
 

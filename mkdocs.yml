@@ -48,7 +48,6 @@ markdown_extensions:
   - tables
 
 extra_javascript:
-  - https://unpkg.com
   - javascripts/doi.js
   - javascripts/api_search.js
 
@@ -93,14 +92,14 @@ nav:
 
 copyright: >
   Copyright &copy; 2026 Mankrit Singh
-  (<a href="https://orcid.org">ORCID</a>) &middot;
-  DOI: <a href="https://doi.org">10.5281/zenodo.17214724</a>
+  (<a href="https://orcid.org/0009-0009-3913-6929">ORCID</a>) &middot;
+  DOI: <a href="https://doi.org/10.5281/zenodo.17214724">10.5281/zenodo.17214724</a>
 
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com
+      link: https://github.com/MS-AGI/PhysAI
     - icon: fontawesome/brands/orcid
-      link: https://orcid.org
+      link: https://orcid.org/0009-0009-3913-6929
     - icon: simple/zenodo
-      link: https://zenodo.org
+      link: https://doi.org/10.5281/zenodo.17214724

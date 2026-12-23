@@ -91,7 +91,7 @@ import numpy as np
 from physai.verification import GriddedSolution, check_conservation, wave_energy
 
 x = np.linspace(0.0, 2 * np.pi, 128, endpoint=False)
-t = np.linspace(0.0, 2.0, 41)
+t = np.linspace(0.0, 2.0, 81)
 X, T = np.meshgrid(x, t, indexing="ij")           # axis order = array order
 sol = GriddedSolution({"x": x, "t": t}, {"u": np.sin(X - T)}, periodic=["x"])
 
