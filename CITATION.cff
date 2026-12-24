@@ -10,5 +10,5 @@ repository-code: "https://github.com/MS-AGI/PhysResearch"
 license: AGPL-3.0-only
 doi: "10.5281/zenodo.17214724"
 version: "5.6.0"
-date-released: "2026-12-09"
+date-released: "2026-12-24"
 message: "If you use this software, please cite it as below."

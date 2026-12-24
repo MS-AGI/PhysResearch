@@ -108,7 +108,7 @@ tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_p
     distutils.version.LooseVersion(required_tensorflow_version)):
 
 tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
-  [Undisclosable Root DIR]\src\physai\trainer.py:1337: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physai[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
+  [Undisclosable Root DIR]\src\physresearch\trainer.py:1337: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physresearch[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
     warnings.warn(
 
 tests/test_losses.py::TestRegularisationLosses::test_sobolev_loss_positive_for_nonconstant_function
@@ -117,7 +117,7 @@ tests/test_losses.py::TestRegularisationLosses::test_sobolev_loss_positive_for_n
     out = float(sobolev_loss(backend, model_fn, x, grad_fn, order=1, weight=1.0))
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
-  [Undisclosable Root DIR]\src\physai\trainer.py:1047: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (GPUTooOldForTriton: Found Quadro P620 which is too old to be supported by the triton GPU compiler, which is used as the backend. Triton only supports devices of CUDA Capability >= 7.0, but your device is of CUDA capability 6.1
+  [Undisclosable Root DIR]\src\physresearch\trainer.py:1047: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (GPUTooOldForTriton: Found Quadro P620 which is too old to be supported by the triton GPU compiler, which is used as the backend. Triton only supports devices of CUDA Capability >= 7.0, but your device is of CUDA capability 6.1
   
   Set TORCHDYNAMO_VERBOSE=1 for the internal stack trace (please do this especially if you're reporting a bug to PyTorch). For even more developer context, set TORCH_LOGS="+dynamo"
   ). Falling back to eager execution for the rest of training instead of crashing. Set compile=False to skip this attempt entirely next time.
@@ -129,32 +129,32 @@ _______________ coverage: platform win32, python 3.13.3-final-0 _______________
 
 Name                                        Stmts   Miss  Cover
 ---------------------------------------------------------------
-src\physai\__init__.py                         14      0   100%
-src\physai\backends\__init__.py                31      8    74%
-src\physai\backends\base.py                   110      2    98%
-src\physai\backends\jax_backend.py            249     46    82%
-src\physai\backends\paddle_backend.py         250     11    96%
-src\physai\backends\tensorflow_backend.py     350     61    83%
-src\physai\backends\torch_backend.py          275     55    80%
-src\physai\chat_setup.py                       88     45    49%
-src\physai\core\__init__.py                     4      0   100%
-src\physai\core\auto_optimizer.py             301     71    76%
-src\physai\core\losses.py                     328     49    85%
-src\physai\core\pde_residual.py               964     52    95%
-src\physai\dashboard\__init__.py                2      0   100%
-src\physai\dashboard\live.py                  132     30    77%
-src\physai\geometry.py                        662    145    78%
-src\physai\models\__init__.py                   5      0   100%
-src\physai\models\fno.py                      269     41    85%
-src\physai\models\pinn.py                     104      2    98%
-src\physai\models\spectral_element.py         205      7    97%
-src\physai\models\spectralpinn.py              63      0   100%
-src\physai\solvers\__init__.py                  2      0   100%
-src\physai\solvers\dedalus.py                 240    149    38%
-src\physai\trainer.py                         693     91    87%
-src\physai\utils.py                           317    232    27%
-src\physai\visualization.py                   295    269     9%
-src\physai\visualization_nd.py                303    266    12%
+src\physresearch\__init__.py                         14      0   100%
+src\physresearch\backends\__init__.py                31      8    74%
+src\physresearch\backends\base.py                   110      2    98%
+src\physresearch\backends\jax_backend.py            249     46    82%
+src\physresearch\backends\paddle_backend.py         250     11    96%
+src\physresearch\backends\tensorflow_backend.py     350     61    83%
+src\physresearch\backends\torch_backend.py          275     55    80%
+src\physresearch\chat_setup.py                       88     45    49%
+src\physresearch\core\__init__.py                     4      0   100%
+src\physresearch\core\auto_optimizer.py             301     71    76%
+src\physresearch\core\losses.py                     328     49    85%
+src\physresearch\core\pde_residual.py               964     52    95%
+src\physresearch\dashboard\__init__.py                2      0   100%
+src\physresearch\dashboard\live.py                  132     30    77%
+src\physresearch\geometry.py                        662    145    78%
+src\physresearch\models\__init__.py                   5      0   100%
+src\physresearch\models\fno.py                      269     41    85%
+src\physresearch\models\pinn.py                     104      2    98%
+src\physresearch\models\spectral_element.py         205      7    97%
+src\physresearch\models\spectralpinn.py              63      0   100%
+src\physresearch\solvers\__init__.py                  2      0   100%
+src\physresearch\solvers\dedalus.py                 240    149    38%
+src\physresearch\trainer.py                         693     91    87%
+src\physresearch\utils.py                           317    232    27%
+src\physresearch\visualization.py                   295    269     9%
+src\physresearch\visualization_nd.py                303    266    12%
 ---------------------------------------------------------------
 TOTAL                                        6256   1632    74%
 =========== 649 passed, 2 skipped, 97 warnings in 70.23s (0:01:10) ============
@@ -169,7 +169,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_covers_the_entire_registry
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=9.5757e-02  |  lr=4.81e-06  |  pde=2.574e-03  zero_boundary=7.866e-03  ic=8.033e-03  |  0.1s
 
@@ -180,7 +180,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[advection]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=7.5607e-01  |  lr=1.81e-06  |  pde=9.985e-02  zero_boundary=2.382e-02  ic=3.731e-02  |  0.1s
 
@@ -191,7 +191,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[allen_cahn]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=1.2561e+01  |  lr=4.06e-06  |  pde=6.539e+00  zero_boundary=4.124e-01  |  0.4s
 
@@ -202,7 +202,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[biharmonic]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=3.1858e+00  |  lr=4.46e-06  |  pde=1.266e+00  zero_boundary=1.524e-01  |  0.4s
 
@@ -213,7 +213,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[biharmonic_steady]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=6.3509e+00  |  lr=4.69e-06  |  pde=3.078e-01  zero_boundary=5.106e-01  ic=1.968e-01  |  0.0s
 
@@ -224,7 +224,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[black_scholes_2d]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.4695e+05  |  lr=1.81e-06  |  pde=2.469e+05  zero_boundary=1.737e+00  ic=6.750e-01  |  0.3s
 
@@ -235,7 +235,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[boussinesq_convection]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=1.0371e+00  |  lr=1.65e-06  |  pde=4.252e-01  zero_boundary=2.141e-02  ic=3.048e-02  |  0.2s
 
@@ -246,7 +246,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[boussinesq_wave]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=1.4872e+01  |  lr=4.71e-06  |  pde=1.224e+01  zero_boundary=2.316e-01  |  0.1s
 
@@ -257,7 +257,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[brinkman_darcy]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.2055e+01  |  lr=1.81e-06  |  pde=2.067e-01  zero_boundary=1.131e+00  ic=5.655e-01  |  0.0s
 
@@ -268,7 +268,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[burgers]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=1.1238e+01  |  lr=1.81e-06  |  pde=7.329e-02  zero_boundary=6.125e-01  ic=2.202e-01  |  0.1s
 
@@ -279,7 +279,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[burgers_2d]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=3.0648e+01  |  lr=1.65e-06  |  pde=7.305e-01  zero_boundary=1.269e+00  ic=1.045e+00  |  0.1s
 
@@ -290,7 +290,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[cahn_hilliard]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=6.4411e+00  |  lr=1.65e-06  |  pde=3.571e-01  zero_boundary=2.640e-01  ic=2.006e-01  |  0.1s
 
@@ -301,7 +301,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[cahn_hilliard_2d]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.2547e+00  |  lr=1.81e-06  |  pde=1.111e-01  zero_boundary=9.526e-02  ic=8.697e-02  |  0.4s
 
@@ -312,7 +312,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[complex_ginzburg_landau_2d]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=1.6511e+00  |  lr=4.71e-06  |  pde=3.166e-02  zero_boundary=1.427e-01  |  0.0s
 
@@ -323,7 +323,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[darcy]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=3.0488e+00  |  lr=1.81e-06  |  pde=6.716e-01  zero_boundary=1.134e-01  ic=8.096e-02  |  0.4s
 
@@ -334,7 +334,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[dendritic_solidification]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=4.1580e+00  |  lr=4.29e-06  |  pde=1.472e-01  zero_boundary=2.504e-01  ic=9.569e-02  |  0.1s
 
@@ -345,7 +345,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[diffusion]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=8.2088e+01  |  lr=1.81e-06  |  pde=4.878e+00  zero_boundary=4.324e+00  ic=1.346e+00  |  0.1s
 
@@ -356,7 +356,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[drift_diffusion_poisson]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=9.0650e-01  |  lr=4.83e-06  |  pde=8.655e-01  zero_boundary=3.824e-03  |  0.0s
 
@@ -367,7 +367,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[eikonal]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=7.3859e-01  |  lr=1.89e-06  |  pde=1.578e-03  zero_boundary=3.669e-02  ic=2.605e-02  |  0.1s
 
@@ -378,7 +378,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[euler]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.1876e+00  |  lr=4.71e-06  |  pde=2.634e-01  zero_boundary=1.695e-01  |  0.1s
 
@@ -389,7 +389,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[euler_tricomi]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=6.6668e-01  |  lr=1.81e-06  |  pde=9.308e-02  zero_boundary=1.855e-02  ic=3.715e-02  |  0.2s
 
@@ -400,7 +400,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[fisher_kpp]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=3.2666e+00  |  lr=1.81e-06  |  pde=1.260e-01  zero_boundary=1.191e-01  ic=1.683e-01  |  0.4s
 
@@ -411,7 +411,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[fitzhugh_nagumo]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=1.9279e+00  |  lr=2.06e-06  |  pde=6.792e-02  zero_boundary=1.328e-01  ic=7.360e-02  |  0.2s
 
@@ -422,7 +422,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[fokker_planck]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=1.5478e+00  |  lr=4.69e-06  |  pde=5.588e-02  zero_boundary=1.245e-01  ic=6.675e-02  |  0.0s
 
@@ -433,7 +433,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[fokker_planck_2d]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=6.8083e+00  |  lr=1.81e-06  |  pde=2.600e+00  zero_boundary=2.237e-01  ic=9.740e-02  |  0.5s
 
@@ -444,7 +444,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[gierer_meinhardt]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.2537e+00  |  lr=1.81e-06  |  pde=1.109e-01  zero_boundary=1.269e-01  ic=2.361e-02  |  0.4s
 
@@ -455,7 +455,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[gray_scott]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=4.3022e+00  |  lr=4.29e-06  |  pde=1.450e-01  zero_boundary=2.491e-01  ic=1.200e-01  |  0.0s
 
@@ -466,7 +466,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[heat]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.3299e+00  |  lr=4.71e-06  |  pde=5.343e-02  zero_boundary=2.006e-01  |  0.0s
 
@@ -477,7 +477,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[helmholtz]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=9.0527e-01  |  lr=1.81e-06  |  pde=1.312e-01  zero_boundary=3.003e-02  ic=4.015e-02  |  0.3s
 
@@ -488,7 +488,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[heston_volatility]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.5518e+01  |  lr=1.65e-06  |  pde=1.168e+01  zero_boundary=6.464e-01  ic=3.641e-01  |  0.2s
 
@@ -499,7 +499,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[kadomtsev_petviashvili]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=8.5192e+00  |  lr=1.73e-06  |  pde=6.858e-01  zero_boundary=3.569e-01  ic=2.609e-01  |  0.1s
 
@@ -510,7 +510,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[kdv]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.6431e+00  |  lr=4.69e-06  |  pde=2.036e-01  zero_boundary=2.008e-01  ic=1.408e-01  |  0.0s
 
@@ -521,7 +521,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[klein_gordon]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=1.2278e+00  |  lr=1.81e-06  |  pde=1.541e-01  zero_boundary=4.356e-02  ic=5.187e-02  |  0.3s
 
@@ -532,7 +532,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[klein_gordon_nonlinear_2d]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.8359e+00  |  lr=1.65e-06  |  pde=5.609e-01  zero_boundary=5.775e-02  ic=1.569e-01  |  0.2s
 
@@ -543,7 +543,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[kuramoto_sivashinsky]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=4.6039e+00  |  lr=4.71e-06  |  pde=7.004e-02  zero_boundary=3.995e-01  |  0.0s
 
@@ -554,7 +554,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[laplace]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=3.8295e+01  |  lr=1.81e-06  |  pde=1.949e+00  zero_boundary=1.746e+00  ic=1.213e+00  |  0.1s
 
@@ -565,7 +565,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[navier_stokes]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.3110e+00  |  lr=1.81e-06  |  pde=4.848e-02  zero_boundary=1.282e-01  ic=3.656e-02  |  0.2s
 
@@ -576,7 +576,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[nls]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=1.2414e+00  |  lr=1.81e-06  |  pde=1.864e-01  zero_boundary=5.949e-02  ic=1.760e-02  |  0.4s
 
@@ -587,7 +587,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[nlse_2d]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=5.2032e+00  |  lr=1.81e-06  |  pde=2.534e-01  zero_boundary=2.901e-01  ic=6.057e-02  |  0.3s
 
@@ -598,7 +598,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[perona_malik]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=8.3231e+01  |  lr=1.65e-06  |  pde=7.956e+01  zero_boundary=2.008e-01  ic=3.819e-02  |  8.4s
 
@@ -609,7 +609,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[phase_field_crystal]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=7.4231e-01  |  lr=4.71e-06  |  pde=3.030e-02  zero_boundary=6.273e-02  |  0.0s
 
@@ -620,7 +620,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[poisson]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=1.1944e+00  |  lr=1.81e-06  |  pde=1.857e-01  zero_boundary=4.797e-02  ic=3.464e-02  |  0.3s
 
@@ -631,7 +631,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[porous_medium]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=4.4586e+00  |  lr=1.73e-06  |  pde=3.354e-02  zero_boundary=1.989e-01  ic=1.527e-01  |  0.3s
 
@@ -642,7 +642,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[radhakrishnan_kundu_lakshmanan]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.2769e+00  |  lr=1.81e-06  |  pde=8.708e-02  zero_boundary=1.362e-01  ic=1.111e-02  |  0.5s
 
@@ -653,7 +653,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[reaction_diffusion]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=8.2109e+00  |  lr=1.73e-06  |  pde=1.664e+00  zero_boundary=3.212e-01  ic=1.721e-01  |  0.1s
 
@@ -664,7 +664,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[regularised_long_wave]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.2221e-01  |  lr=1.89e-06  |  pde=1.583e-03  zero_boundary=1.082e-02  ic=8.115e-03  |  0.1s
 
@@ -675,7 +675,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[relativistic_fluid]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=2.8540e+00  |  lr=4.29e-06  |  pde=2.993e-01  zero_boundary=1.688e-01  ic=4.224e-02  |  0.1s
 
@@ -686,7 +686,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[schrodinger]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=3.9125e-01  |  lr=1.89e-06  |  pde=2.131e-02  zero_boundary=1.889e-02  ic=1.213e-02  |  0.1s
 
@@ -697,7 +697,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[shallow_water_2d]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=9.8996e-01  |  lr=1.81e-06  |  pde=7.389e-02  zero_boundary=4.210e-02  ic=3.438e-02  |  0.4s
 
@@ -708,7 +708,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[sine_gordon_2d]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=7.7409e+00  |  lr=4.71e-06  |  pde=3.149e-01  zero_boundary=6.543e-01  |  0.1s
 
@@ -719,7 +719,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[stokes]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=1.0949e+01  |  lr=1.65e-06  |  pde=1.626e+00  zero_boundary=4.491e-01  ic=2.184e-01  |  1.4s
 
@@ -730,7 +730,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[swift_hohenberg]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=7.4935e+00  |  lr=4.16e-06  |  pde=2.413e-02  zero_boundary=4.205e-01  ic=2.203e-01  |  0.2s
 
@@ -741,7 +741,7 @@ Enter 1, 2, or 3: 1
   PASS  test_tier_a_pipeline_runs_for_every_pde[viscous_wave]
 
 ──────────────────────────────────────────────────────────────────────
-  PhysAI Trainer  |  backend=torch  |  device=cpu
+  physresearch Trainer  |  backend=torch  |  device=cpu
 ──────────────────────────────────────────────────────────────────────
   step       0  |  loss=6.2167e-01  |  lr=4.69e-06  |  pde=1.830e-02  zero_boundary=5.178e-02  ic=1.048e-02  |  0.1s
 
@@ -855,7 +855,7 @@ tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_p
     distutils.version.LooseVersion(required_tensorflow_version)):
 
 tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
-  [Undisclosable Root DIR]\src\physai\trainer.py:1368: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physai[tensorflow]'). Falling back to low-LR fine-tuninginstead of true L-BFGS.
+  [Undisclosable Root DIR]\src\physresearch\trainer.py:1368: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physresearch[tensorflow]'). Falling back to low-LR fine-tuninginstead of true L-BFGS.
     warnings.warn(
 
 tests/test_losses.py::TestRegularisationLosses::test_sobolev_loss_positive_for_nonconstant_function
@@ -864,7 +864,7 @@ tests/test_losses.py::TestRegularisationLosses::test_sobolev_loss_positive_for_n
     out = float(sobolev_loss(backend, model_fn, x, grad_fn, order=1, weight=1.0))
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
-  [Undisclosable Root DIR]\src\physai\trainer.py:1078: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (InductorError: RuntimeError: Compiler: cl is not found.
+  [Undisclosable Root DIR]\src\physresearch\trainer.py:1078: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (InductorError: RuntimeError: Compiler: cl is not found.
   
   Set TORCHDYNAMO_VERBOSE=1 for the internal stack trace (please do this especially if you're reporting a bug to PyTorch). For even more developer context, set TORCH_LOGS="+dynamo"
   ). Falling back to eager execution for the rest of training instead of crashing. Set compile=False to skip this attempt entirely next time.
@@ -975,7 +975,7 @@ tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_p
     distutils.version.LooseVersion(required_tensorflow_version)):
 
 tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
-  [Undisclosable Root DIR]\src\physai\trainer.py:1368: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physai[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
+  [Undisclosable Root DIR]\src\physresearch\trainer.py:1368: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physresearch[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
     warnings.warn(
 
 tests/test_losses.py::TestRegularisationLosses::test_sobolev_loss_positive_for_nonconstant_function
@@ -984,14 +984,14 @@ tests/test_losses.py::TestRegularisationLosses::test_sobolev_loss_positive_for_n
     out = float(sobolev_loss(backend, model_fn, x, grad_fn, order=1, weight=1.0))
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
-  [Undisclosable Root DIR]\src\physai\trainer.py:1078: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (InductorError: RuntimeError: Compiler: cl is not found.
+  [Undisclosable Root DIR]\src\physresearch\trainer.py:1078: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (InductorError: RuntimeError: Compiler: cl is not found.
   
   Set TORCHDYNAMO_VERBOSE=1 for the internal stack trace (please do this especially if you're reporting a bug to PyTorch). For even more developer context, set TORCH_LOGS="+dynamo"
   ). Falling back to eager execution for the rest of training instead of crashing. Set compile=False to skip this attempt entirely next time.
     total, breakdown = self._get_composite_fn()()
 
 tests/test_utils_and_viz.py::test_plot_isosurface_3d_matplotlib_fallback
-  [Undisclosable Root DIR]\src\physai\visualization_nd.py:537: MatplotlibDeprecationWarning: The get_cmap function was deprecated in Matplotlib 3.7 and will be removed in 3.11. Use ``matplotlib.colormaps[name]`` or ``matplotlib.colormaps.get_cmap()`` or ``pyplot.get_cmap()`` instead.
+  [Undisclosable Root DIR]\src\physresearch\visualization_nd.py:537: MatplotlibDeprecationWarning: The get_cmap function was deprecated in Matplotlib 3.7 and will be removed in 3.11. Use ``matplotlib.colormaps[name]`` or ``matplotlib.colormaps.get_cmap()`` or ``pyplot.get_cmap()`` instead.
     colors = plt.cm.get_cmap(colorscale if colorscale in plt.colormaps() else "RdBu_r")(norm(small))
 
 tests/test_utils_and_viz.py::test_animate_nd_field_2d_slice_mode
@@ -1005,33 +1005,33 @@ ______________________________________________________ coverage: platform win32,
 
 Name                                        Stmts   Miss  Cover
 ---------------------------------------------------------------
-src\physai\__init__.py                         18      0   100%
-src\physai\backends\__init__.py                31      8    74%
-src\physai\backends\base.py                   110      2    98%
-src\physai\backends\jax_backend.py            249     46    82%
-src\physai\backends\paddle_backend.py         255     12    95%
-src\physai\backends\tensorflow_backend.py     350     61    83%
-src\physai\backends\torch_backend.py          275     57    79%
-src\physai\chat_setup.py                       88     48    45%
-src\physai\core\__init__.py                     4      0   100%
-src\physai\core\auto_optimizer.py             301     71    76%
-src\physai\core\losses.py                     328     49    85%
-src\physai\core\pde_residual.py              1219     50    96%
-src\physai\dashboard\__init__.py                2      0   100%
-src\physai\dashboard\live.py                  132     30    77%
-src\physai\dedalus_setup.py                   117     77    34%
-src\physai\geometry.py                        662    145    78%
-src\physai\models\__init__.py                   5      0   100%
-src\physai\models\fno.py                      269     41    85%
-src\physai\models\pinn.py                     104      2    98%
-src\physai\models\spectral_element.py         205      7    97%
-src\physai\models\spectralpinn.py              63      0   100%
-src\physai\solvers\__init__.py                  2      0   100%
-src\physai\solvers\dedalus.py                 240    149    38%
-src\physai\trainer.py                         706     96    86%
-src\physai\utils.py                           317     15    95%
-src\physai\visualization.py                   295      9    97%
-src\physai\visualization_nd.py                303     47    84%
+src\physresearch\__init__.py                         18      0   100%
+src\physresearch\backends\__init__.py                31      8    74%
+src\physresearch\backends\base.py                   110      2    98%
+src\physresearch\backends\jax_backend.py            249     46    82%
+src\physresearch\backends\paddle_backend.py         255     12    95%
+src\physresearch\backends\tensorflow_backend.py     350     61    83%
+src\physresearch\backends\torch_backend.py          275     57    79%
+src\physresearch\chat_setup.py                       88     48    45%
+src\physresearch\core\__init__.py                     4      0   100%
+src\physresearch\core\auto_optimizer.py             301     71    76%
+src\physresearch\core\losses.py                     328     49    85%
+src\physresearch\core\pde_residual.py              1219     50    96%
+src\physresearch\dashboard\__init__.py                2      0   100%
+src\physresearch\dashboard\live.py                  132     30    77%
+src\physresearch\dedalus_setup.py                   117     77    34%
+src\physresearch\geometry.py                        662    145    78%
+src\physresearch\models\__init__.py                   5      0   100%
+src\physresearch\models\fno.py                      269     41    85%
+src\physresearch\models\pinn.py                     104      2    98%
+src\physresearch\models\spectral_element.py         205      7    97%
+src\physresearch\models\spectralpinn.py              63      0   100%
+src\physresearch\solvers\__init__.py                  2      0   100%
+src\physresearch\solvers\dedalus.py                 240    149    38%
+src\physresearch\trainer.py                         706     96    86%
+src\physresearch\utils.py                           317     15    95%
+src\physresearch\visualization.py                   295      9    97%
+src\physresearch\visualization_nd.py                303     47    84%
 ---------------------------------------------------------------
 TOTAL                                        6650   1022    85%
 ================================================== 770 passed, 5 skipped, 100 warnings in 143.49s (0:02:23) ==================================================
@@ -1050,7 +1050,7 @@ tests\test_pde_register.py ...............................                      
 
 ====================================== test session starts ======================================
 platform win32 -- Python 3.13.3, pytest-8.4.2, pluggy-1.6.0
-rootdir: D:\desktop2\public-impact\python-packages\physai-library
+rootdir: [Root Dir hidden for privacy]\physresearch-library
 configfile: pyproject.toml
 plugins: anyio-4.9.0, langsmith-0.3.42, cov-7.1.0, instafail-0.5.0
 collected 60 items                                                                               
@@ -1071,42 +1071,42 @@ C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\paddle\u
 
 1062 passed, 8 skipped, 151 warnings in 104.09s (0:01:44)
 Name                                        Stmts   Miss  Cover   Missing
-src/physai/backends/__init__.py                31      8    74%   57, 80-86
-src/physai/backends/base.py                   112      3    97%   194, 380, 392
-src/physai/backends/jax_backend.py            255     24    91%   77-80, 87-91, 139-144, 214, 242-244, 247-248, 267, 364, 411, 477, 530-531,
-src/physai/backends/paddle_backend.py         259     12    95%   68, 250, 283, 302, 352, 444-445, 513-515, 586, 692
-src/physai/backends/tensorflow_backend.py     378     32    92%   74, 84-85, 89-94, 97, 100-102, 112-122, 125-129, 193, 227-230, 233, 332, 3
-src/physai/backends/torch_backend.py          260     51    80%   45-46, 49, 66-70, 75, 90-92, 95-99, 204-205, 432, 494-529, 537, 561, 593, 
-src/physai/chat_setup.py                      141     58    59%   59, 63, 92-93, 101-102, 162-172, 183-227, 284, 299, 329-366, 384-389, 393
-src/physai/core/auto_optimizer.py             387     66    83%   209, 211, 246, 249, 263, 300-312, 366, 433, 491-493, 517, 588, 590, 593, 6
-src/physai/core/latex_pde.py                  425     87    80%   63, 65, 67-74, 83, 136, 219-221, 251, 257, 260, 262, 264, 270, 275, 278, 2
-src/physai/core/losses.py                     328     49    85%   309-310, 328, 479, 666, 695-696, 785-793, 799, 801, 805, 935-980, 1021
-src/physai/core/pde_residual.py              1353     61    95%   71-72, 77-83, 109, 111, 115, 127, 168, 211, 395, 2448, 2590, 2643, 3158-31
-src/physai/core/tensor_calculus.py            948     20    98%   185-187, 218-219, 221, 267-268, 508-512, 540, 542, 544-545, 564, 602, 1046
-src/physai/dashboard/live.py                  294     57    81%   176, 180, 201-205, 223, 239, 253-262, 290-302, 307-345, 352, 380-382, 427,
-src/physai/geometry.py                        662    145    78%   137, 149, 157, 185-219, 292, 467, 546, 580, 687, 768, 789, 831, 843, 956, 
-src/physai/models/deep_ritz.py                257     80    69%   52, 56, 63, 66, 108, 111, 117, 138, 142-145, 184-187, 195, 242, 244, 246, 
-src/physai/models/fno.py                      324     88    73%   71-88, 358-365, 543-550, 593-596, 605, 609-633, 637-647, 726-734, 746-757,
-src/physai/models/hnn.py                       81     19    77%   53, 55, 57, 59, 61, 63, 76-77, 81, 97, 139, 142, 147, 149, 175, 177, 192, 
-src/physai/models/lnn.py                      164     48    71%   50, 53, 60, 62, 75, 83-84, 92-96, 116-117, 157, 160, 163, 169, 171-174, 17
-src/physai/models/pinn.py                     104      2    98%   237, 295
-src/physai/models/spectral_element.py         342     42    88%   121, 206, 240, 501, 505, 510, 553, 594-600, 605, 610, 613-615, 618-620, 63
-src/physai/models/spectralpinn.py              95     19    80%   41, 70-82, 85-88, 105
-src/physai/models/sympnet.py                  427    133    69%   90-101, 112-122, 131-136, 144, 148, 196, 199, 201, 203, 208, 210, 302, 337
-src/physai/solver_setup.py                    130     38    71%   75-76, 84-85, 151-156, 212, 215, 239-243, 247-276, 323-325, 327-328, 340-3
-src/physai/solvers/auto_solver.py             393    142    64%   71, 73, 77-78, 96, 101, 112-113, 115-116, 119-120, 122-123, 134-141, 143-1
-src/physai/solvers/solver.py                  800    517    35%   63, 70-71, 81-85, 100-103, 133, 147, 191-222, 227-239, 251-277, 303-348, 3
-src/physai/trainer.py                         850    148    83%   107, 282, 295, 516, 521, 525, 527, 531, 537, 539-540, 578, 580, 582, 587-6
-src/physai/utils.py                           317     15    95%   423, 426-427, 434-435, 441-442, 558, 560, 562-563, 568-569, 574-575
-src/physai/visualization.py                   295      9    97%   498, 581, 671-676, 684
-src/physai/visualization_nd.py                303     20    93%   585, 654-657, 782, 791-819
-src/physai/workbench_local.py                  57     30    47%   42-48, 57-59, 70-92, 116-132, 136
+src/physresearch/backends/__init__.py                31      8    74%   57, 80-86
+src/physresearch/backends/base.py                   112      3    97%   194, 380, 392
+src/physresearch/backends/jax_backend.py            255     24    91%   77-80, 87-91, 139-144, 214, 242-244, 247-248, 267, 364, 411, 477, 530-531,
+src/physresearch/backends/paddle_backend.py         259     12    95%   68, 250, 283, 302, 352, 444-445, 513-515, 586, 692
+src/physresearch/backends/tensorflow_backend.py     378     32    92%   74, 84-85, 89-94, 97, 100-102, 112-122, 125-129, 193, 227-230, 233, 332, 3
+src/physresearch/backends/torch_backend.py          260     51    80%   45-46, 49, 66-70, 75, 90-92, 95-99, 204-205, 432, 494-529, 537, 561, 593, 
+src/physresearch/chat_setup.py                      141     58    59%   59, 63, 92-93, 101-102, 162-172, 183-227, 284, 299, 329-366, 384-389, 393
+src/physresearch/core/auto_optimizer.py             387     66    83%   209, 211, 246, 249, 263, 300-312, 366, 433, 491-493, 517, 588, 590, 593, 6
+src/physresearch/core/latex_pde.py                  425     87    80%   63, 65, 67-74, 83, 136, 219-221, 251, 257, 260, 262, 264, 270, 275, 278, 2
+src/physresearch/core/losses.py                     328     49    85%   309-310, 328, 479, 666, 695-696, 785-793, 799, 801, 805, 935-980, 1021
+src/physresearch/core/pde_residual.py              1353     61    95%   71-72, 77-83, 109, 111, 115, 127, 168, 211, 395, 2448, 2590, 2643, 3158-31
+src/physresearch/core/tensor_calculus.py            948     20    98%   185-187, 218-219, 221, 267-268, 508-512, 540, 542, 544-545, 564, 602, 1046
+src/physresearch/dashboard/live.py                  294     57    81%   176, 180, 201-205, 223, 239, 253-262, 290-302, 307-345, 352, 380-382, 427,
+src/physresearch/geometry.py                        662    145    78%   137, 149, 157, 185-219, 292, 467, 546, 580, 687, 768, 789, 831, 843, 956, 
+src/physresearch/models/deep_ritz.py                257     80    69%   52, 56, 63, 66, 108, 111, 117, 138, 142-145, 184-187, 195, 242, 244, 246, 
+src/physresearch/models/fno.py                      324     88    73%   71-88, 358-365, 543-550, 593-596, 605, 609-633, 637-647, 726-734, 746-757,
+src/physresearch/models/hnn.py                       81     19    77%   53, 55, 57, 59, 61, 63, 76-77, 81, 97, 139, 142, 147, 149, 175, 177, 192, 
+src/physresearch/models/lnn.py                      164     48    71%   50, 53, 60, 62, 75, 83-84, 92-96, 116-117, 157, 160, 163, 169, 171-174, 17
+src/physresearch/models/pinn.py                     104      2    98%   237, 295
+src/physresearch/models/spectral_element.py         342     42    88%   121, 206, 240, 501, 505, 510, 553, 594-600, 605, 610, 613-615, 618-620, 63
+src/physresearch/models/spectralpinn.py              95     19    80%   41, 70-82, 85-88, 105
+src/physresearch/models/sympnet.py                  427    133    69%   90-101, 112-122, 131-136, 144, 148, 196, 199, 201, 203, 208, 210, 302, 337
+src/physresearch/solver_setup.py                    130     38    71%   75-76, 84-85, 151-156, 212, 215, 239-243, 247-276, 323-325, 327-328, 340-3
+src/physresearch/solvers/auto_solver.py             393    142    64%   71, 73, 77-78, 96, 101, 112-113, 115-116, 119-120, 122-123, 134-141, 143-1
+src/physresearch/solvers/solver.py                  800    517    35%   63, 70-71, 81-85, 100-103, 133, 147, 191-222, 227-239, 251-277, 303-348, 3
+src/physresearch/trainer.py                         850    148    83%   107, 282, 295, 516, 521, 525, 527, 531, 537, 539-540, 578, 580, 582, 587-6
+src/physresearch/utils.py                           317     15    95%   423, 426-427, 434-435, 441-442, 558, 560, 562-563, 568-569, 574-575
+src/physresearch/visualization.py                   295      9    97%   498, 581, 671-676, 684
+src/physresearch/visualization_nd.py                303     20    93%   585, 654-657, 782, 791-819
+src/physresearch/workbench_local.py                  57     30    47%   42-48, 57-59, 70-92, 116-132, 136
 TOTAL                                       10818   2023    81%
 
 
 ======================================= test session starts =======================================
 platform win32 -- Python 3.13.3, pytest-8.4.2, pluggy-1.6.0
-rootdir: D:\desktop2\public-impact\python-packages\physai-library
+rootdir: [Root Dir hidden for privacy]\physresearch-library
 configfile: pyproject.toml
 testpaths: tests
 plugins: anyio-4.9.0, hydra-core-1.3.8, jaxtyping-0.3.11, langsmith-0.3.42, cov-7.1.0, instafail-0.5.0, zarr-3.4.2
@@ -1243,7 +1243,7 @@ tests/test_future_deprecations.py::test_library_does_not_pass_deprecated_depende
 
 tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
 tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[tensorflow]
-  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:1862: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physai[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
+  [Root Dir hidden for privacy]\physresearch-library\src\physresearch\trainer.py:1862: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physresearch[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
     warnings.warn(
 
 tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_grad_norm_adapts_weights_and_stays_finite[torch]
@@ -1251,7 +1251,7 @@ tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_grad_norm_adapts
     warnings.warn(
 
 tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[paddle]
-  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:1760: UserWarning: True L-BFGS fine-tuning is not yet wired up for the paddle backend (paddle.incubate.optimizer.functional.minimize_lbfgs has a functional, flatten-all-params calling convention that needs its own tested integration, not a blind port of the torch/tf paths). Falling back to low-LR fine-tuning.
+  [Root Dir hidden for privacy]\physresearch-library\src\physresearch\trainer.py:1760: UserWarning: True L-BFGS fine-tuning is not yet wired up for the paddle backend (paddle.incubate.optimizer.functional.minimize_lbfgs has a functional, flatten-all-params calling convention that needs its own tested integration, not a blind port of the torch/tf paths). Falling back to low-LR fine-tuning.
     warnings.warn(
 
 tests/test_api_rewrites.py::test_library_does_not_use_removed_tensorflow_apis_with_replacements
@@ -1305,22 +1305,22 @@ tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_
     new_node = getattr(to, cls)()
 
 tests/test_losses.py::TestRegularisationLosses::test_sobolev_loss_positive_for_nonconstant_function
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_losses.py:233: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_losses.py:233: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
   Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:821.)
     out = float(sobolev_loss(backend, model_fn, x, grad_fn, order=1, weight=1.0))
 
 tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:329: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:329: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:513: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:513: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
 tests/test_trainer.py::TestTrainerCompile::test_get_composite_fn_returns_same_compiled_instance_across_calls
 tests/test_trainer.py::TestTrainerCompile::test_compile_unsupported_backend_warns_once_and_falls_back
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:125: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:125: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
     trainer = Trainer(
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
@@ -1328,7 +1328,7 @@ tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composit
     check(
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
-  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:1534: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (InductorError: InvalidCxxCompiler: Compiler: cl is not found.
+  [Root Dir hidden for privacy]\physresearch-library\src\physresearch\trainer.py:1534: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (InductorError: InvalidCxxCompiler: Compiler: cl is not found.
   
   Set TORCHDYNAMO_VERBOSE=1 for the full Dynamo stack trace (please do this especially if you're reporting a bug to PyTorch). For even more developer context, set TORCH_LOGS="+dynamo"
   ). Falling back to eager execution for the rest of training instead of crashing. Set compile=False to skip this attempt entirely next time.
@@ -1345,50 +1345,50 @@ tests/test_utils_and_viz.py::test_animate_nd_field_project_mode
 <sys>:0: ResourceWarning: unclosed file <_io.TextIOWrapper name='nul' mode='w' encoding='cp1252'>
 Name                                        Stmts   Miss  Cover   Missing
 -------------------------------------------------------------------------
-src\physai\__init__.py                         25      0   100%
-src\physai\backends\__init__.py                31      8    74%   57, 80-86
-src\physai\backends\base.py                   112      3    97%   194, 380, 392
-src\physai\backends\jax_backend.py            255     24    91%   77-80, 87-91, 139-144, 214, 242-244, 247-248, 267, 364, 411, 477, 530-531, 548, 566
-src\physai\backends\paddle_backend.py         259     12    95%   68, 250, 283, 302, 352, 444-445, 513-515, 586, 692
-src\physai\backends\tensorflow_backend.py     378     32    92%   74, 84-85, 89-94, 97, 100-102, 112-122, 125-129, 193, 227-230, 233, 332, 358, 377, 405, 571, 720-721, 847, 873
-src\physai\backends\torch_backend.py          260     51    80%   45-46, 49, 66-70, 75, 90-92, 95-99, 204-205, 432, 494-529, 537, 561, 593, 622-623, 641, 648-655, 658-660
-src\physai\chat_setup.py                      141     54    62%   59, 63, 92-93, 101-102, 162, 172, 183-227, 291, 299, 329-366, 384-389, 393
-src\physai\core\__init__.py                     9      0   100%
-src\physai\core\auto_optimizer.py             431     64    85%   216, 218, 253, 256, 270, 307-319, 385, 458, 516-518, 542, 640, 642, 645, 653, 658, 663, 678, 712, 721, 806, 829-832, 884, 927-932, 993-999, 1049, 1085, 1139, 1186-1201, 1208-1210, 1262-1263, 1271-1274, 1286-1290
-src\physai\core\inverse.py                    424     70    83%   107, 128-130, 193, 195-196, 200, 256-260, 266-269, 272, 297, 313, 317-318, 335, 348, 383, 404, 413, 434, 470, 478, 503-504, 515, 523-529, 537-541, 545, 564, 593, 619, 648, 654, 670, 699-702, 714-720, 730, 732, 746-751, 758-759
-src\physai\core\latex_pde.py                  425     87    80%   63, 65, 67-74, 83, 136, 219-221, 251, 257, 260, 262, 264, 270, 275, 278, 281-282, 284, 287, 290-291, 294-295, 302, 305, 312, 317, 319, 324-325, 345, 350, 357, 359, 361, 365, 367, 371, 376, 379, 383, 386, 389, 399, 450, 453, 474, 476-483, 493, 495, 522, 530-532, 534, 536-537, 546, 551, 557, 560, 563, 576-581, 586-590, 669
-src\physai\core\losses.py                     363     30    92%   309-310, 328, 479, 675, 799-805, 811, 813, 817, 968-992, 1012, 1058, 1090
-src\physai\core\pde_residual.py              1378     63    95%   71-72, 77-83, 109, 111, 115, 127, 168, 211, 395, 2448, 2590, 2643, 2757, 2764, 3224-3229, 3236-3244, 3252-3256, 3269, 3277-3284, 3292-3298, 3350-3351, 3442, 3450, 3490-3500
-src\physai\core\tensor_calculus.py            948    205    78%   115, 140-149, 176-177, 179-180, 185-187, 218-219, 221, 265-272, 392, 395-396, 459-460, 463-488, 499-513, 516-549, 563-568, 598-604, 607-613, 618, 625-633, 636, 839-843, 1017-1051, 1054-1059, 1143, 1255-1267, 1280-1282, 1300-1335, 1346-1360
-src\physai\dashboard\__init__.py                2      0   100%
-src\physai\dashboard\live.py                  294     57    81%   176, 180, 201-205, 223, 239, 253-262, 290-302, 307-345, 352, 380-382, 427, 507, 511, 541
-src\physai\geometry.py                        662    130    80%   137, 149, 157, 185-219, 292, 467, 546, 580, 687, 768, 789, 831, 843, 956, 1008, 1110, 1115-1116, 1121, 1130, 1139-1176, 1187-1216, 1231-1282, 1362, 1415
-src\physai\models\__init__.py                   9      0   100%
-src\physai\models\deep_ritz.py                327    110    66%   54, 58, 65, 68, 110, 113, 119, 140, 144-147, 192-195, 203, 206-214, 272, 274, 276, 278, 280, 284, 286, 288, 306, 309-312, 315, 317, 325, 327, 341, 343, 346, 350, 357, 361-365, 367-373, 389, 397, 401-403, 406-407, 413, 416, 418, 425, 429, 431, 433, 444, 448, 450, 453, 470-473, 482, 487-507, 509-512, 520-528, 538, 542, 548, 563, 570, 573, 595, 597, 599
-src\physai\models\fno.py                      324     88    73%   71-88, 358-365, 543-550, 593-596, 605, 609-633, 637-647, 726-734, 746-757, 771-781
-src\physai\models\hnn.py                       81     19    77%   53, 55, 57, 59, 61, 63, 76-77, 81, 97, 139, 142, 147, 149, 175, 177, 192, 195, 198
-src\physai\models\lnn.py                      164     48    71%   50, 53, 60, 62, 75, 83-84, 92-96, 116-117, 157, 160, 163, 169, 171-174, 176, 224, 237, 257, 259, 267-283, 301, 307-312, 350, 356, 358, 362, 365-369
-src\physai\models\pinn.py                     104      2    98%   237, 295
-src\physai\models\spectral_element.py         342     42    88%   121, 206, 240, 501, 505, 510, 553, 594-600, 605, 610, 613-615, 618-620, 630-631, 633, 710, 714, 719, 721, 728, 730, 733, 735, 757-758, 780, 785, 829, 836, 880-883, 925
-src\physai\models\spectralpinn.py              95     19    80%   41, 70-82, 85-88, 105
-src\physai\models\sympnet.py                  431    126    71%   91-102, 113-123, 132-137, 145, 149, 197, 200, 202, 204, 209, 211, 303, 338, 348, 364, 376, 400-402, 406, 410-412, 416-421, 428, 432, 436, 440, 499, 501, 503, 505, 507, 509, 511, 524, 527, 529, 532, 545, 551, 559-560, 563, 565, 569, 571, 577, 579-585, 594, 616, 625-633, 635-639, 646-656, 672, 674, 680, 684, 699-700, 702, 704, 707, 715-716, 720, 738, 763
-src\physai\solver_setup.py                    130     43    67%   75-77, 84-85, 148-156, 212, 215, 223, 239-243, 247-276, 323-325, 327-328, 340-341, 345, 374
-src\physai\solvers\__init__.py                  3      0   100%
-src\physai\solvers\auto_solver.py             393    142    64%   71, 73, 77-78, 96, 101, 112-113, 115-116, 119-120, 122-123, 134-141, 143-144, 146, 149, 153, 158, 160, 162, 169, 180, 183, 202, 205, 207, 221, 224, 226, 229, 241, 243-246, 250, 256, 303, 305-312, 316, 318, 321, 323-324, 326-329, 331, 333, 341, 343, 345-350, 370, 398, 406, 413-415, 417-419, 422-453, 457, 463, 488-489, 496, 519, 527-552, 558-559, 574, 582-587, 592, 597
-src\physai\solvers\solver.py                  800    517    35%   63, 70-71, 81-85, 100-103, 133, 147, 191-222, 227-239, 251-277, 303-348, 369-488, 571, 573, 578, 585-650, 653, 657, 659, 661, 664, 668, 684, 716, 737, 750, 764, 773-795, 845, 850, 852-854, 895, 902, 904, 907, 909, 914, 918, 921, 926-929, 932, 934, 939, 944, 946, 954, 957, 965, 971, 1030-1194, 1198-1202, 1212, 1230, 1255, 1264-1267, 1286, 1302-1327, 1354-1424, 1437-1442, 1453-1464, 1475-1483, 1497-1504, 1511-1512
-src\physai\trainer.py                         991    167    83%   105-106, 129, 131, 306, 319, 544, 549, 554, 563, 570, 583, 588, 592, 594, 598, 604, 606-607, 649, 651, 653, 658-693, 699, 704, 711, 716, 722, 727, 734, 740, 745, 752, 757, 760, 765, 770, 777, 788, 793, 797, 804, 808, 810, 841, 1063, 1072, 1078, 1095-1096, 1117-1123, 1132, 1193, 1247, 1273-1275, 1297-1298, 1373-1375, 1384-1389, 1396-1399, 1403-1407, 1443, 1451, 1501, 1504-1505, 1538, 1668, 1689, 1744, 1794-1801, 1804-1811, 1815, 1871-1906, 1978, 2070, 2121-2128, 2151-2153, 2155, 2169-2173, 2324, 2326, 2329-2330, 2337, 2387, 2389-2390, 2397, 2405
-src\physai\utils.py                           317     15    95%   423, 426-427, 434-435, 441-442, 558, 560, 562-563, 568-569, 574-575
-src\physai\visualization.py                   295      9    97%   498, 581, 671-676, 684
-src\physai\visualization_nd.py                303     20    93%   585, 654-657, 782, 791-819
-src\physai\workbench_local.py                  57     30    47%   42-48, 57-59, 70-92, 116-132, 136
+src\physresearch\__init__.py                         25      0   100%
+src\physresearch\backends\__init__.py                31      8    74%   57, 80-86
+src\physresearch\backends\base.py                   112      3    97%   194, 380, 392
+src\physresearch\backends\jax_backend.py            255     24    91%   77-80, 87-91, 139-144, 214, 242-244, 247-248, 267, 364, 411, 477, 530-531, 548, 566
+src\physresearch\backends\paddle_backend.py         259     12    95%   68, 250, 283, 302, 352, 444-445, 513-515, 586, 692
+src\physresearch\backends\tensorflow_backend.py     378     32    92%   74, 84-85, 89-94, 97, 100-102, 112-122, 125-129, 193, 227-230, 233, 332, 358, 377, 405, 571, 720-721, 847, 873
+src\physresearch\backends\torch_backend.py          260     51    80%   45-46, 49, 66-70, 75, 90-92, 95-99, 204-205, 432, 494-529, 537, 561, 593, 622-623, 641, 648-655, 658-660
+src\physresearch\chat_setup.py                      141     54    62%   59, 63, 92-93, 101-102, 162, 172, 183-227, 291, 299, 329-366, 384-389, 393
+src\physresearch\core\__init__.py                     9      0   100%
+src\physresearch\core\auto_optimizer.py             431     64    85%   216, 218, 253, 256, 270, 307-319, 385, 458, 516-518, 542, 640, 642, 645, 653, 658, 663, 678, 712, 721, 806, 829-832, 884, 927-932, 993-999, 1049, 1085, 1139, 1186-1201, 1208-1210, 1262-1263, 1271-1274, 1286-1290
+src\physresearch\core\inverse.py                    424     70    83%   107, 128-130, 193, 195-196, 200, 256-260, 266-269, 272, 297, 313, 317-318, 335, 348, 383, 404, 413, 434, 470, 478, 503-504, 515, 523-529, 537-541, 545, 564, 593, 619, 648, 654, 670, 699-702, 714-720, 730, 732, 746-751, 758-759
+src\physresearch\core\latex_pde.py                  425     87    80%   63, 65, 67-74, 83, 136, 219-221, 251, 257, 260, 262, 264, 270, 275, 278, 281-282, 284, 287, 290-291, 294-295, 302, 305, 312, 317, 319, 324-325, 345, 350, 357, 359, 361, 365, 367, 371, 376, 379, 383, 386, 389, 399, 450, 453, 474, 476-483, 493, 495, 522, 530-532, 534, 536-537, 546, 551, 557, 560, 563, 576-581, 586-590, 669
+src\physresearch\core\losses.py                     363     30    92%   309-310, 328, 479, 675, 799-805, 811, 813, 817, 968-992, 1012, 1058, 1090
+src\physresearch\core\pde_residual.py              1378     63    95%   71-72, 77-83, 109, 111, 115, 127, 168, 211, 395, 2448, 2590, 2643, 2757, 2764, 3224-3229, 3236-3244, 3252-3256, 3269, 3277-3284, 3292-3298, 3350-3351, 3442, 3450, 3490-3500
+src\physresearch\core\tensor_calculus.py            948    205    78%   115, 140-149, 176-177, 179-180, 185-187, 218-219, 221, 265-272, 392, 395-396, 459-460, 463-488, 499-513, 516-549, 563-568, 598-604, 607-613, 618, 625-633, 636, 839-843, 1017-1051, 1054-1059, 1143, 1255-1267, 1280-1282, 1300-1335, 1346-1360
+src\physresearch\dashboard\__init__.py                2      0   100%
+src\physresearch\dashboard\live.py                  294     57    81%   176, 180, 201-205, 223, 239, 253-262, 290-302, 307-345, 352, 380-382, 427, 507, 511, 541
+src\physresearch\geometry.py                        662    130    80%   137, 149, 157, 185-219, 292, 467, 546, 580, 687, 768, 789, 831, 843, 956, 1008, 1110, 1115-1116, 1121, 1130, 1139-1176, 1187-1216, 1231-1282, 1362, 1415
+src\physresearch\models\__init__.py                   9      0   100%
+src\physresearch\models\deep_ritz.py                327    110    66%   54, 58, 65, 68, 110, 113, 119, 140, 144-147, 192-195, 203, 206-214, 272, 274, 276, 278, 280, 284, 286, 288, 306, 309-312, 315, 317, 325, 327, 341, 343, 346, 350, 357, 361-365, 367-373, 389, 397, 401-403, 406-407, 413, 416, 418, 425, 429, 431, 433, 444, 448, 450, 453, 470-473, 482, 487-507, 509-512, 520-528, 538, 542, 548, 563, 570, 573, 595, 597, 599
+src\physresearch\models\fno.py                      324     88    73%   71-88, 358-365, 543-550, 593-596, 605, 609-633, 637-647, 726-734, 746-757, 771-781
+src\physresearch\models\hnn.py                       81     19    77%   53, 55, 57, 59, 61, 63, 76-77, 81, 97, 139, 142, 147, 149, 175, 177, 192, 195, 198
+src\physresearch\models\lnn.py                      164     48    71%   50, 53, 60, 62, 75, 83-84, 92-96, 116-117, 157, 160, 163, 169, 171-174, 176, 224, 237, 257, 259, 267-283, 301, 307-312, 350, 356, 358, 362, 365-369
+src\physresearch\models\pinn.py                     104      2    98%   237, 295
+src\physresearch\models\spectral_element.py         342     42    88%   121, 206, 240, 501, 505, 510, 553, 594-600, 605, 610, 613-615, 618-620, 630-631, 633, 710, 714, 719, 721, 728, 730, 733, 735, 757-758, 780, 785, 829, 836, 880-883, 925
+src\physresearch\models\spectralpinn.py              95     19    80%   41, 70-82, 85-88, 105
+src\physresearch\models\sympnet.py                  431    126    71%   91-102, 113-123, 132-137, 145, 149, 197, 200, 202, 204, 209, 211, 303, 338, 348, 364, 376, 400-402, 406, 410-412, 416-421, 428, 432, 436, 440, 499, 501, 503, 505, 507, 509, 511, 524, 527, 529, 532, 545, 551, 559-560, 563, 565, 569, 571, 577, 579-585, 594, 616, 625-633, 635-639, 646-656, 672, 674, 680, 684, 699-700, 702, 704, 707, 715-716, 720, 738, 763
+src\physresearch\solver_setup.py                    130     43    67%   75-77, 84-85, 148-156, 212, 215, 223, 239-243, 247-276, 323-325, 327-328, 340-341, 345, 374
+src\physresearch\solvers\__init__.py                  3      0   100%
+src\physresearch\solvers\auto_solver.py             393    142    64%   71, 73, 77-78, 96, 101, 112-113, 115-116, 119-120, 122-123, 134-141, 143-144, 146, 149, 153, 158, 160, 162, 169, 180, 183, 202, 205, 207, 221, 224, 226, 229, 241, 243-246, 250, 256, 303, 305-312, 316, 318, 321, 323-324, 326-329, 331, 333, 341, 343, 345-350, 370, 398, 406, 413-415, 417-419, 422-453, 457, 463, 488-489, 496, 519, 527-552, 558-559, 574, 582-587, 592, 597
+src\physresearch\solvers\solver.py                  800    517    35%   63, 70-71, 81-85, 100-103, 133, 147, 191-222, 227-239, 251-277, 303-348, 369-488, 571, 573, 578, 585-650, 653, 657, 659, 661, 664, 668, 684, 716, 737, 750, 764, 773-795, 845, 850, 852-854, 895, 902, 904, 907, 909, 914, 918, 921, 926-929, 932, 934, 939, 944, 946, 954, 957, 965, 971, 1030-1194, 1198-1202, 1212, 1230, 1255, 1264-1267, 1286, 1302-1327, 1354-1424, 1437-1442, 1453-1464, 1475-1483, 1497-1504, 1511-1512
+src\physresearch\trainer.py                         991    167    83%   105-106, 129, 131, 306, 319, 544, 549, 554, 563, 570, 583, 588, 592, 594, 598, 604, 606-607, 649, 651, 653, 658-693, 699, 704, 711, 716, 722, 727, 734, 740, 745, 752, 757, 760, 765, 770, 777, 788, 793, 797, 804, 808, 810, 841, 1063, 1072, 1078, 1095-1096, 1117-1123, 1132, 1193, 1247, 1273-1275, 1297-1298, 1373-1375, 1384-1389, 1396-1399, 1403-1407, 1443, 1451, 1501, 1504-1505, 1538, 1668, 1689, 1744, 1794-1801, 1804-1811, 1815, 1871-1906, 1978, 2070, 2121-2128, 2151-2153, 2155, 2169-2173, 2324, 2326, 2329-2330, 2337, 2387, 2389-2390, 2397, 2405
+src\physresearch\utils.py                           317     15    95%   423, 426-427, 434-435, 441-442, 558, 560, 562-563, 568-569, 574-575
+src\physresearch\visualization.py                   295      9    97%   498, 581, 671-676, 684
+src\physresearch\visualization_nd.py                303     20    93%   585, 654-657, 782, 791-819
+src\physresearch\workbench_local.py                  57     30    47%   42-48, 57-59, 70-92, 116-132, 136
 -------------------------------------------------------------------------
 TOTAL                                       11563   2287    80%
 
- coverage run --source=src/physai --omit="src/physai/core/_legacy_tensor_calculus.py,src/physai/core/legacy_tensor_calculus.py" -m pytest tests --ignore=tests/test_pde_everything.py                      
+ coverage run --source=src/physresearch --omit="src/physresearch/core/_legacy_tensor_calculus.py,src/physresearch/core/legacy_tensor_calculus.py" -m pytest tests --ignore=tests/test_pde_everything.py                      
 >> 
 ================================= test session starts ==================================
 platform win32 -- Python 3.13.3, pytest-8.4.2, pluggy-1.6.0
-rootdir: D:\desktop2\public-impact\python-packages\physai-library
+rootdir: [Root Dir hidden for privacy]\physresearch-library
 configfile: pyproject.toml
 plugins: anyio-4.9.0, hydra-core-1.3.8, jaxtyping-0.3.11, langsmith-0.3.42, cov-7.1.0, instafail-0.5.0, zarr-3.4.2
 collected 1277 items / 1 skipped                                                        
@@ -1529,7 +1529,7 @@ tests/test_future_deprecations.py::test_library_does_not_pass_deprecated_depende
 
 tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
 tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[tensorflow]
-  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:1862: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physai[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
+  [Root Dir hidden for privacy]\physresearch-library\src\physresearch\trainer.py:1862: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physresearch[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
     warnings.warn(
 
 tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_grad_norm_adapts_weights_and_stays_finite[torch]
@@ -1537,7 +1537,7 @@ tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_grad_norm_adapts
     warnings.warn(
 
 tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[paddle]
-  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:1760: UserWarning: True L-BFGS fine-tuning is not yet wired up for the paddle backend (paddle.incubate.optimizer.functional.minimize_lbfgs has a functional, flatten-all-params calling convention that needs its own tested integration, not a blind port of the torch/tf paths). Falling back to low-LR fine-tuning.
+  [Root Dir hidden for privacy]\physresearch-library\src\physresearch\trainer.py:1760: UserWarning: True L-BFGS fine-tuning is not yet wired up for the paddle backend (paddle.incubate.optimizer.functional.minimize_lbfgs has a functional, flatten-all-params calling convention that needs its own tested integration, not a blind port of the torch/tf paths). Falling back to low-LR fine-tuning.
     warnings.warn(
 
 tests/test_api_rewrites.py::test_library_does_not_use_removed_tensorflow_apis_with_replacements
@@ -1591,11 +1591,11 @@ tests/test_backend_grad_modes.py::test_reverse_and_forward_grad_modes_match_for_
     new_node = getattr(to, cls)()
 
 tests/test_discovery.py::test_burgers_strong_form_low_noise[savgol]
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_discovery.py:318: UserWarning: [u] the data are nearly noise-free but the held-out error is 0.106 with 2 terms: the true equation is likely outside the library (e.g. non-conservative terms need method='strong' with derivative_factors=2, or a larger max_derivative/max_power).
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_discovery.py:318: UserWarning: [u] the data are nearly noise-free but the held-out error is 0.106 with 2 terms: the true equation is likely outside the library (e.g. non-conservative terms need method='strong' with derivative_factors=2, or a larger max_derivative/max_power).
     r = discover_pde(_noisy(u, 0.005), c, periodic=True, method="strong",
 
 tests/test_losses.py::TestRegularisationLosses::test_sobolev_loss_positive_for_nonconstant_function
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_losses.py:233: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_losses.py:233: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
   Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:821.)
     out = float(sobolev_loss(backend, model_fn, x, grad_fn, order=1, weight=1.0))
 
@@ -1608,17 +1608,17 @@ tests/test_utils_and_viz.py::test_animate_nd_field_project_mode
     warnings.warn(
 
 tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:329: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:329: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:513: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:513: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
 tests/test_trainer.py::TestTrainerCompile::test_get_composite_fn_returns_same_compiled_instance_across_calls
 tests/test_trainer.py::TestTrainerCompile::test_compile_unsupported_backend_warns_once_and_falls_back
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:125: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:125: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
     trainer = Trainer(
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
@@ -1626,7 +1626,7 @@ tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composit
     check(
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
-  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:1534: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (InductorError: InvalidCxxCompiler: Compiler: cl is not found.
+  [Root Dir hidden for privacy]\physresearch-library\src\physresearch\trainer.py:1534: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (InductorError: InvalidCxxCompiler: Compiler: cl is not found.
   
   Set TORCHDYNAMO_VERBOSE=1 for the full Dynamo stack trace (please do this especially if you're reporting a bug to PyTorch). For even more developer context, set TORCH_LOGS="+dynamo"
   ). Falling back to eager execution for the rest of training instead of crashing. Set compile=False to skip this attempt entirely next time.
@@ -1639,92 +1639,92 @@ tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composit
 USER-PATH> coverage report -m          
 Name                                        Stmts   Miss  Cover   Missing                
 -------------------------------------------------------------------------
-src\physai\__init__.py                         26      0   100%
-src\physai\backends\__init__.py                31      8    74%   57, 80-86
-src\physai\backends\base.py                   112      3    97%   194, 380, 392
-src\physai\backends\jax_backend.py            255     24    91%   77-80, 87-91, 139-144, 214, 242-244, 247-248, 267, 364, 411, 477, 530-531, 548, 566
-src\physai\backends\paddle_backend.py         259     12    95%   68, 250, 283, 302, 352, 444-445, 513-515, 586, 692
-src\physai\backends\tensorflow_backend.py     378     32    92%   74, 84-85, 89-94, 97, 100-102, 112-122, 125-129, 193, 227-230, 233, 332, 358, 377, 405, 571, 720-721, 847, 873
-src\physai\backends\torch_backend.py          260     51    80%   45-46, 49, 66-70, 75, 90-92, 95-99, 204-205, 432, 494-529, 537, 561, 593, 622-623, 641, 648-655, 658-660
-src\physai\chat_setup.py                      141     54    62%   59, 63, 92-93, 101-102, 162, 172, 183-227, 291, 299, 329-366, 384-389, 393
-src\physai\core\__init__.py                     9      0   100%
-src\physai\core\auto_optimizer.py             429     64    85%   219, 221, 256, 259, 273, 310-322, 388, 461, 519-521, 545, 643, 645, 648, 656, 661, 666, 681, 715, 724, 809, 832-835, 887, 930-935, 996-1002, 1052, 1088, 1142, 1189-1204, 1211-1213, 1265-1266, 1274-1277, 1289-1293
-src\physai\core\discovery.py                  749     52    93%   136, 200, 208, 254, 354-357, 433-434, 439, 463, 489, 566, 576, 579, 591, 596, 832, 850, 889-893, 920, 924, 928-929, 941, 970-973, 1000, 1003, 1012-1013, 1018-1019, 1021, 1098, 1101, 1109-1111, 1114, 1129-1131, 1194-1195, 1202
-src\physai\core\inverse.py                    441     67    85%   107, 128-130, 195-196, 200, 256-260, 266-269, 272, 297, 313, 317-318, 335, 348, 383, 404, 413, 434, 470, 478, 503-504, 515, 523-529, 537-541, 545, 573, 602, 628, 673, 679, 695, 726-727, 739-745, 755, 757, 771-776, 783-784
-src\physai\core\latex_pde.py                  425     85    80%   63, 65, 67-74, 136, 219-221, 251, 257, 260, 262, 264, 270, 275, 278, 281-282, 284, 287, 290-291, 295, 302, 305, 312, 317, 319, 324-325, 345, 350, 357, 359, 361, 365, 367, 371, 376, 379, 383, 386, 389, 399, 450, 453, 474, 476-483, 493, 495, 522, 530-532, 534, 536-537, 546, 551, 557, 560, 563, 576-581, 586-590, 669
-src\physai\core\losses.py                     363     30    92%   309-310, 328, 479, 675, 799-805, 811, 813, 817, 968-992, 1012, 1058, 1090
-src\physai\core\pde_residual.py              1378     63    95%   71-72, 77-83, 109, 111, 115, 127, 168, 211, 395, 2454, 2596, 2649, 2763, 2770, 3233-3238, 3245-3253, 3261-3265, 3278, 3286-3293, 3301-3307, 3359-3360, 3451, 3459, 3499-3509
-src\physai\core\tensor_calculus.py            948    205    78%   115, 140-149, 176-177, 179-180, 185-187, 218-219, 221, 265-272, 392, 395-396, 459-460, 463-488, 499-513, 516-549, 563-568, 598-604, 607-613, 618, 625-633, 636, 839-843, 1017-1051, 1054-1059, 1143, 1255-1267, 1280-1282, 1300-1335, 1346-1360
-src\physai\dashboard\__init__.py                2      0   100%
-src\physai\dashboard\live.py                  294     57    81%   176, 180, 201-205, 223, 239, 253-262, 290-302, 307-345, 352, 380-382, 427, 507, 511, 541
-src\physai\geometry.py                        662    130    80%   137, 149, 157, 185-219, 292, 467, 546, 580, 687, 768, 789, 831, 843, 956, 1008, 1110, 1115-1116, 1121, 1130, 1139-1176, 1187-1216, 1231-1282, 1362, 1415
-src\physai\models\__init__.py                   9      0   100%
-src\physai\models\deep_ritz.py                327    110    66%   54, 58, 65, 68, 110, 113, 119, 140, 144-147, 192-195, 203, 206-214, 272, 274, 276, 278, 280, 284, 286, 288, 306, 309-312, 315, 317, 325, 327, 341, 343, 346, 350, 357, 361-365, 367-373, 389, 397, 401-403, 406-407, 413, 416, 418, 425, 429, 431, 433, 444, 448, 450, 453, 470-473, 482, 487-507, 509-512, 520-528, 538, 542, 548, 563, 570, 573, 595, 597, 599
-src\physai\models\fno.py                      324     88    73%   71-88, 358-365, 543-550, 593-596, 605, 609-633, 637-647, 726-734, 746-757, 771-781
-src\physai\models\hnn.py                       81     19    77%   53, 55, 57, 59, 61, 63, 76-77, 81, 97, 139, 142, 147, 149, 175, 177, 192, 195, 198
-src\physai\models\lnn.py                      164     48    71%   50, 53, 60, 62, 75, 83-84, 92-96, 116-117, 157, 160, 163, 169, 171-174, 176, 224, 237, 257, 259, 267-283, 301, 307-312, 350, 356, 358, 362, 365-369
-src\physai\models\pinn.py                     104      2    98%   237, 295
-src\physai\models\spectral_element.py         342     42    88%   121, 206, 240, 501, 505, 510, 553, 594-600, 605, 610, 613-615, 618-620, 630-631, 633, 710, 714, 719, 721, 728, 730, 733, 735, 757-758, 780, 785, 829, 836, 880-883, 925
-src\physai\models\spectralpinn.py              95     19    80%   41, 70-82, 85-88, 105
-src\physai\models\sympnet.py                  433    127    71%   91-102, 113-123, 132-137, 145, 149, 197, 200, 202, 204, 209, 211, 303, 338, 348, 364, 373, 377, 401-403, 407, 411-413, 417-422, 429, 433, 437, 441, 500, 502, 504, 506, 508, 510, 512, 525, 528, 530, 533, 546, 552, 560-561, 564, 566, 570, 572, 578, 580-586, 595, 617, 626-634, 636-640, 647-657, 673, 675, 681, 685, 700-701, 703, 705, 708, 716-717, 721, 739, 764
-src\physai\simulator.py                      1818    301    83%   206, 215, 218-219, 283, 294, 312, 324, 329-330, 333, 387-388, 406, 439-444, 450-455, 462, 465, 479, 502-503, 510-511, 514, 521, 527, 530, 553-554, 567-569, 576, 579, 598-603, 643, 645, 656, 662, 664, 672, 690, 726-727, 766, 914, 937, 940, 965, 970, 972, 977, 985, 1026-1032, 1037-1039, 1056, 1072, 1074, 1108, 1116, 1119, 1145, 1165, 1170, 1231, 1263-1290, 1315, 1330, 1335, 1344-1346, 1359, 1372, 1378, 1380, 1386, 1422-1423, 1442, 1445, 1450, 1471, 1480, 1483, 1491, 1495, 1497, 1501, 1505, 1512-1513, 1516, 1520, 1523, 1600, 1614, 1633, 1706, 1713, 1745, 1753, 1790-1791, 1802, 1813, 1823, 1828, 1835, 1837, 1863-1866, 1878, 1925, 1962, 1968, 1983-1985, 1996-1997, 2013-2015, 2033, 2062, 2066, 2093-2100, 2102-2105, 2118, 2134-2138, 2142-2144, 2151-2164, 2204, 2262, 2354-2355, 2362-2363, 2367, 2378-2393, 2424-2453, 2459-2460, 2502, 2518, 2535, 2538-2549, 2567-2593
-src\physai\solver_setup.py                    130     43    67%   75-77, 84-85, 148-156, 212, 215, 223, 239-243, 247-276, 323-325, 327-328, 340-341, 345, 374
-src\physai\solvers\__init__.py                  3      0   100%
-src\physai\solvers\auto_solver.py             393    142    64%   71, 73, 77-78, 96, 101, 112-113, 115-116, 119-120, 122-123, 134-141, 143-144, 146, 149, 153, 158, 160, 162, 169, 180, 183, 202, 205, 207, 221, 224, 226, 229, 241, 243-246, 250, 256, 303, 305-312, 316, 318, 321, 323-324, 326-329, 331, 333, 341, 343, 345-350, 370, 398, 406, 413-415, 417-419, 422-453, 457, 463, 488-489, 496, 519, 527-552, 558-559, 574, 582-587, 592, 597
-src\physai\solvers\solver.py                  800    517    35%   63, 70-71, 81-85, 100-103, 133, 147, 191-222, 227-239, 251-277, 303-348, 369-488, 571, 573, 578, 585-650, 653, 657, 659, 661, 664, 668, 684, 716, 737, 750, 764, 773-795, 845, 850, 852-854, 895, 902, 904, 907, 909, 914, 918, 921, 926-929, 932, 934, 939, 944, 946, 954, 957, 965, 971, 1030-1194, 1198-1202, 1212, 1230, 1255, 1264-1267, 1286, 1302-1327, 1354-1424, 1437-1442, 1453-1464, 1475-1483, 1497-1504, 1511-1512
-src\physai\trainer.py                         991    167    83%   105-106, 129, 131, 306, 319, 544, 549, 554, 563, 570, 583, 588, 592, 594, 598, 604, 606-607, 649, 651, 653, 658-693, 699, 704, 711, 716, 722, 727, 734, 740, 745, 752, 757, 760, 765, 770, 777, 788, 793, 797, 804, 808, 810, 841, 1063, 1072, 1078, 1095-1096, 1117-1123, 1132, 1193, 1247, 1273-1275, 1297-1298, 1373-1375, 1384-1389, 1396-1399, 1403-1407, 1443, 1451, 1501, 1504-1505, 1538, 1668, 1689, 1744, 1794-1801, 1804-1811, 1815, 1871-1906, 1978, 2070, 2121-2128, 2151-2153, 2155, 2169-2173, 2324, 2326, 2329-2330, 2337, 2387, 2389-2390, 2397, 2405
-src\physai\utils.py                           317     15    95%   423, 426-427, 434-435, 441-442, 558, 560, 562-563, 568-569, 574-575
-src\physai\visualization.py                   295      9    97%   498, 581, 671-676, 684
-src\physai\visualization_nd.py                303     20    93%   585, 654-657, 782, 791-819
-src\physai\workbench_local.py                  57     30    47%   42-48, 57-59, 70-92, 116-132, 136
+src\physresearch\__init__.py                         26      0   100%
+src\physresearch\backends\__init__.py                31      8    74%   57, 80-86
+src\physresearch\backends\base.py                   112      3    97%   194, 380, 392
+src\physresearch\backends\jax_backend.py            255     24    91%   77-80, 87-91, 139-144, 214, 242-244, 247-248, 267, 364, 411, 477, 530-531, 548, 566
+src\physresearch\backends\paddle_backend.py         259     12    95%   68, 250, 283, 302, 352, 444-445, 513-515, 586, 692
+src\physresearch\backends\tensorflow_backend.py     378     32    92%   74, 84-85, 89-94, 97, 100-102, 112-122, 125-129, 193, 227-230, 233, 332, 358, 377, 405, 571, 720-721, 847, 873
+src\physresearch\backends\torch_backend.py          260     51    80%   45-46, 49, 66-70, 75, 90-92, 95-99, 204-205, 432, 494-529, 537, 561, 593, 622-623, 641, 648-655, 658-660
+src\physresearch\chat_setup.py                      141     54    62%   59, 63, 92-93, 101-102, 162, 172, 183-227, 291, 299, 329-366, 384-389, 393
+src\physresearch\core\__init__.py                     9      0   100%
+src\physresearch\core\auto_optimizer.py             429     64    85%   219, 221, 256, 259, 273, 310-322, 388, 461, 519-521, 545, 643, 645, 648, 656, 661, 666, 681, 715, 724, 809, 832-835, 887, 930-935, 996-1002, 1052, 1088, 1142, 1189-1204, 1211-1213, 1265-1266, 1274-1277, 1289-1293
+src\physresearch\core\discovery.py                  749     52    93%   136, 200, 208, 254, 354-357, 433-434, 439, 463, 489, 566, 576, 579, 591, 596, 832, 850, 889-893, 920, 924, 928-929, 941, 970-973, 1000, 1003, 1012-1013, 1018-1019, 1021, 1098, 1101, 1109-1111, 1114, 1129-1131, 1194-1195, 1202
+src\physresearch\core\inverse.py                    441     67    85%   107, 128-130, 195-196, 200, 256-260, 266-269, 272, 297, 313, 317-318, 335, 348, 383, 404, 413, 434, 470, 478, 503-504, 515, 523-529, 537-541, 545, 573, 602, 628, 673, 679, 695, 726-727, 739-745, 755, 757, 771-776, 783-784
+src\physresearch\core\latex_pde.py                  425     85    80%   63, 65, 67-74, 136, 219-221, 251, 257, 260, 262, 264, 270, 275, 278, 281-282, 284, 287, 290-291, 295, 302, 305, 312, 317, 319, 324-325, 345, 350, 357, 359, 361, 365, 367, 371, 376, 379, 383, 386, 389, 399, 450, 453, 474, 476-483, 493, 495, 522, 530-532, 534, 536-537, 546, 551, 557, 560, 563, 576-581, 586-590, 669
+src\physresearch\core\losses.py                     363     30    92%   309-310, 328, 479, 675, 799-805, 811, 813, 817, 968-992, 1012, 1058, 1090
+src\physresearch\core\pde_residual.py              1378     63    95%   71-72, 77-83, 109, 111, 115, 127, 168, 211, 395, 2454, 2596, 2649, 2763, 2770, 3233-3238, 3245-3253, 3261-3265, 3278, 3286-3293, 3301-3307, 3359-3360, 3451, 3459, 3499-3509
+src\physresearch\core\tensor_calculus.py            948    205    78%   115, 140-149, 176-177, 179-180, 185-187, 218-219, 221, 265-272, 392, 395-396, 459-460, 463-488, 499-513, 516-549, 563-568, 598-604, 607-613, 618, 625-633, 636, 839-843, 1017-1051, 1054-1059, 1143, 1255-1267, 1280-1282, 1300-1335, 1346-1360
+src\physresearch\dashboard\__init__.py                2      0   100%
+src\physresearch\dashboard\live.py                  294     57    81%   176, 180, 201-205, 223, 239, 253-262, 290-302, 307-345, 352, 380-382, 427, 507, 511, 541
+src\physresearch\geometry.py                        662    130    80%   137, 149, 157, 185-219, 292, 467, 546, 580, 687, 768, 789, 831, 843, 956, 1008, 1110, 1115-1116, 1121, 1130, 1139-1176, 1187-1216, 1231-1282, 1362, 1415
+src\physresearch\models\__init__.py                   9      0   100%
+src\physresearch\models\deep_ritz.py                327    110    66%   54, 58, 65, 68, 110, 113, 119, 140, 144-147, 192-195, 203, 206-214, 272, 274, 276, 278, 280, 284, 286, 288, 306, 309-312, 315, 317, 325, 327, 341, 343, 346, 350, 357, 361-365, 367-373, 389, 397, 401-403, 406-407, 413, 416, 418, 425, 429, 431, 433, 444, 448, 450, 453, 470-473, 482, 487-507, 509-512, 520-528, 538, 542, 548, 563, 570, 573, 595, 597, 599
+src\physresearch\models\fno.py                      324     88    73%   71-88, 358-365, 543-550, 593-596, 605, 609-633, 637-647, 726-734, 746-757, 771-781
+src\physresearch\models\hnn.py                       81     19    77%   53, 55, 57, 59, 61, 63, 76-77, 81, 97, 139, 142, 147, 149, 175, 177, 192, 195, 198
+src\physresearch\models\lnn.py                      164     48    71%   50, 53, 60, 62, 75, 83-84, 92-96, 116-117, 157, 160, 163, 169, 171-174, 176, 224, 237, 257, 259, 267-283, 301, 307-312, 350, 356, 358, 362, 365-369
+src\physresearch\models\pinn.py                     104      2    98%   237, 295
+src\physresearch\models\spectral_element.py         342     42    88%   121, 206, 240, 501, 505, 510, 553, 594-600, 605, 610, 613-615, 618-620, 630-631, 633, 710, 714, 719, 721, 728, 730, 733, 735, 757-758, 780, 785, 829, 836, 880-883, 925
+src\physresearch\models\spectralpinn.py              95     19    80%   41, 70-82, 85-88, 105
+src\physresearch\models\sympnet.py                  433    127    71%   91-102, 113-123, 132-137, 145, 149, 197, 200, 202, 204, 209, 211, 303, 338, 348, 364, 373, 377, 401-403, 407, 411-413, 417-422, 429, 433, 437, 441, 500, 502, 504, 506, 508, 510, 512, 525, 528, 530, 533, 546, 552, 560-561, 564, 566, 570, 572, 578, 580-586, 595, 617, 626-634, 636-640, 647-657, 673, 675, 681, 685, 700-701, 703, 705, 708, 716-717, 721, 739, 764
+src\physresearch\simulator.py                      1818    301    83%   206, 215, 218-219, 283, 294, 312, 324, 329-330, 333, 387-388, 406, 439-444, 450-455, 462, 465, 479, 502-503, 510-511, 514, 521, 527, 530, 553-554, 567-569, 576, 579, 598-603, 643, 645, 656, 662, 664, 672, 690, 726-727, 766, 914, 937, 940, 965, 970, 972, 977, 985, 1026-1032, 1037-1039, 1056, 1072, 1074, 1108, 1116, 1119, 1145, 1165, 1170, 1231, 1263-1290, 1315, 1330, 1335, 1344-1346, 1359, 1372, 1378, 1380, 1386, 1422-1423, 1442, 1445, 1450, 1471, 1480, 1483, 1491, 1495, 1497, 1501, 1505, 1512-1513, 1516, 1520, 1523, 1600, 1614, 1633, 1706, 1713, 1745, 1753, 1790-1791, 1802, 1813, 1823, 1828, 1835, 1837, 1863-1866, 1878, 1925, 1962, 1968, 1983-1985, 1996-1997, 2013-2015, 2033, 2062, 2066, 2093-2100, 2102-2105, 2118, 2134-2138, 2142-2144, 2151-2164, 2204, 2262, 2354-2355, 2362-2363, 2367, 2378-2393, 2424-2453, 2459-2460, 2502, 2518, 2535, 2538-2549, 2567-2593
+src\physresearch\solver_setup.py                    130     43    67%   75-77, 84-85, 148-156, 212, 215, 223, 239-243, 247-276, 323-325, 327-328, 340-341, 345, 374
+src\physresearch\solvers\__init__.py                  3      0   100%
+src\physresearch\solvers\auto_solver.py             393    142    64%   71, 73, 77-78, 96, 101, 112-113, 115-116, 119-120, 122-123, 134-141, 143-144, 146, 149, 153, 158, 160, 162, 169, 180, 183, 202, 205, 207, 221, 224, 226, 229, 241, 243-246, 250, 256, 303, 305-312, 316, 318, 321, 323-324, 326-329, 331, 333, 341, 343, 345-350, 370, 398, 406, 413-415, 417-419, 422-453, 457, 463, 488-489, 496, 519, 527-552, 558-559, 574, 582-587, 592, 597
+src\physresearch\solvers\solver.py                  800    517    35%   63, 70-71, 81-85, 100-103, 133, 147, 191-222, 227-239, 251-277, 303-348, 369-488, 571, 573, 578, 585-650, 653, 657, 659, 661, 664, 668, 684, 716, 737, 750, 764, 773-795, 845, 850, 852-854, 895, 902, 904, 907, 909, 914, 918, 921, 926-929, 932, 934, 939, 944, 946, 954, 957, 965, 971, 1030-1194, 1198-1202, 1212, 1230, 1255, 1264-1267, 1286, 1302-1327, 1354-1424, 1437-1442, 1453-1464, 1475-1483, 1497-1504, 1511-1512
+src\physresearch\trainer.py                         991    167    83%   105-106, 129, 131, 306, 319, 544, 549, 554, 563, 570, 583, 588, 592, 594, 598, 604, 606-607, 649, 651, 653, 658-693, 699, 704, 711, 716, 722, 727, 734, 740, 745, 752, 757, 760, 765, 770, 777, 788, 793, 797, 804, 808, 810, 841, 1063, 1072, 1078, 1095-1096, 1117-1123, 1132, 1193, 1247, 1273-1275, 1297-1298, 1373-1375, 1384-1389, 1396-1399, 1403-1407, 1443, 1451, 1501, 1504-1505, 1538, 1668, 1689, 1744, 1794-1801, 1804-1811, 1815, 1871-1906, 1978, 2070, 2121-2128, 2151-2153, 2155, 2169-2173, 2324, 2326, 2329-2330, 2337, 2387, 2389-2390, 2397, 2405
+src\physresearch\utils.py                           317     15    95%   423, 426-427, 434-435, 441-442, 558, 560, 562-563, 568-569, 574-575
+src\physresearch\visualization.py                   295      9    97%   498, 581, 671-676, 684
+src\physresearch\visualization_nd.py                303     20    93%   585, 654-657, 782, 791-819
+src\physresearch\workbench_local.py                  57     30    47%   42-48, 57-59, 70-92, 116-132, 136
 -------------------------------------------------------------------------
 TOTAL                                       14148   2636    81%
 
 Name                                        Stmts   Miss  Cover   Missing
 -------------------------------------------------------------------------
-src/physai/__init__.py                         25      0   100%
-src/physai/backends/__init__.py                31      8    74%   57, 80-86
-src/physai/backends/base.py                   112      3    97%   194, 380, 392
-src/physai/backends/jax_backend.py            255     24    91%   77-80, 87-91, 139-144, 214, 242-244, 247-248, 267, 364, 411, 477, 530-531, 548, 566
-src/physai/backends/paddle_backend.py         259     12    95%   68, 250, 283, 302, 352, 444-445, 513-515, 586, 692
-src/physai/backends/tensorflow_backend.py     378     32    92%   74, 84-85, 89-94, 97, 100-102, 112-122, 125-129, 193, 227-230, 233, 332, 358, 377, 405, 571, 720-721, 847, 873
-src/physai/backends/torch_backend.py          260     51    80%   45-46, 49, 66-70, 75, 90-92, 95-99, 204-205, 432, 494-529, 537, 561, 593, 622-623, 641, 648-655, 658-660
-src/physai/chat_setup.py                      141     58    59%   59, 63, 92-93, 101-102, 162-172, 183-227, 291, 299, 329-366, 384-389, 393
-src/physai/core/__init__.py                     9      0   100%
-src/physai/core/auto_optimizer.py             429     64    85%   219, 221, 256, 259, 273, 310-322, 388, 461, 519-521, 545, 643, 645, 648, 656, 661, 666, 681, 715, 724, 809, 832-835, 887, 930-935, 996-1002, 1052, 1088, 1142, 1189-1204, 1211-1213, 1265-1266, 1274-1277, 1289-1293
-src/physai/core/inverse.py                    424     70    83%   107, 128-130, 193, 195-196, 200, 256-260, 266-269, 272, 297, 313, 317-318, 335, 348, 383, 404, 413, 434, 470, 478, 503-504, 515, 523-529, 537-541, 545, 564, 593, 619, 648, 654, 670, 699-702, 714-720, 730, 732, 746-751, 758-759
-src/physai/core/latex_pde.py                  425     85    80%   63, 65, 67-74, 136, 219-221, 251, 257, 260, 262, 264, 270, 275, 278, 281-282, 284, 287, 290-291, 295, 302, 305, 312, 317, 319, 324-325, 345, 350, 357, 359, 361, 365, 367, 371, 376, 379, 383, 386, 389, 399, 450, 453, 474, 476-483, 493, 495, 522, 530-532, 534, 536-537, 546, 551, 557, 560, 563, 576-581, 586-590, 669
-src/physai/core/losses.py                     363     30    92%   309-310, 328, 479, 675, 799-805, 811, 813, 817, 968-992, 1012, 1058, 1090
-src/physai/core/pde_residual.py              1378     63    95%   71-72, 77-83, 109, 111, 115, 127, 168, 211, 395, 2454, 2596, 2649, 2763, 2770, 3233-3238, 3245-3253, 3261-3265, 3278, 3286-3293, 3301-3307, 3359-3360, 3451, 3459, 3499-3509
-src/physai/core/tensor_calculus.py            948     20    98%   185-187, 218-219, 221, 267-268, 508-512, 540, 542, 544-545, 564, 602, 1046, 1308, 1354
-src/physai/dashboard/__init__.py                2      0   100%
-src/physai/dashboard/live.py                  294     57    81%   176, 180, 201-205, 223, 239, 253-262, 290-302, 307-345, 352, 380-382, 427, 507, 511, 541
-src/physai/geometry.py                        662    145    78%   137, 149, 157, 185-219, 292, 467, 546, 580, 687, 768, 789, 831, 843, 956, 1008, 1108-1176, 1187-1216, 1231-1282, 1362, 1415
-src/physai/models/__init__.py                   9      0   100%
-src/physai/models/deep_ritz.py                327    110    66%   54, 58, 65, 68, 110, 113, 119, 140, 144-147, 192-195, 203, 206-214, 272, 274, 276, 278, 280, 284, 286, 288, 306, 309-312, 315, 317, 325, 327, 341, 343, 346, 350, 357, 361-365, 367-373, 389, 397, 401-403, 406-407, 413, 416, 418, 425, 429, 431, 433, 444, 448, 450, 453, 470-473, 482, 487-507, 509-512, 520-528, 538, 542, 548, 563, 570, 573, 595, 597, 599
-src/physai/models/fno.py                      324     88    73%   71-88, 358-365, 543-550, 593-596, 605, 609-633, 637-647, 726-734, 746-757, 771-781
-src/physai/models/hnn.py                       81     19    77%   53, 55, 57, 59, 61, 63, 76-77, 81, 97, 139, 142, 147, 149, 175, 177, 192, 195, 198
-src/physai/models/lnn.py                      164     48    71%   50, 53, 60, 62, 75, 83-84, 92-96, 116-117, 157, 160, 163, 169, 171-174, 176, 224, 237, 257, 259, 267-283, 301, 307-312, 350, 356, 358, 362, 365-369
-src/physai/models/pinn.py                     104      2    98%   237, 295
-src/physai/models/spectral_element.py         342     42    88%   121, 206, 240, 501, 505, 510, 553, 594-600, 605, 610, 613-615, 618-620, 630-631, 633, 710, 714, 719, 721, 728, 730, 733, 735, 757-758, 780, 785, 829, 836, 880-883, 925
-src/physai/models/spectralpinn.py              95     19    80%   41, 70-82, 85-88, 105
-src/physai/models/sympnet.py                  433    127    71%   91-102, 113-123, 132-137, 145, 149, 197, 200, 202, 204, 209, 211, 303, 338, 348, 364, 373, 377, 401-403, 407, 411-413, 417-422, 429, 433, 437, 441, 500, 502, 504, 506, 508, 510, 512, 525, 528, 530, 533, 546, 552, 560-561, 564, 566, 570, 572, 578, 580-586, 595, 617, 626-634, 636-640, 647-657, 673, 675, 681, 685, 700-701, 703, 705, 708, 716-717, 721, 739, 764
-src/physai/simulator.py                      1824    307    83%   206, 215, 218-219, 283, 294, 312, 324, 329-330, 333, 387-388, 406, 439-444, 450-455, 462, 465, 479, 502-503, 510-511, 514, 521, 527, 530, 553-554, 567-569, 576, 579, 598-603, 643, 645, 656, 662, 664, 672, 690, 726-727, 766, 914, 937, 940, 965, 970, 972, 977, 985, 1026-1032, 1037-1039, 1056, 1072, 1074, 1108, 1116, 1119, 1145, 1165, 1170, 1231, 1263-1290, 1315, 1330, 1335, 1344-1346, 1359, 1372, 1378, 1380, 1386, 1422-1423, 1442, 1445, 1450, 1471, 1480, 1483, 1491, 1495, 1497, 1501, 1505, 1512-1513, 1516, 1520, 1523, 1600, 1614, 1633, 1706, 1713, 1745, 1753, 1790-1791, 1802, 1813, 1823, 1828, 1835, 1837, 1863-1866, 1878, 1925, 1962, 1968, 1983-1985, 1996-1997, 2013-2015, 2033-2036, 2065, 2069, 2096-2103, 2105-2108, 2121, 2137-2141, 2145-2147, 2154-2167, 2207, 2265, 2357-2358, 2365-2366, 2370-2373, 2384-2399, 2430-2459, 2465-2466, 2508, 2524, 2541, 2544-2555, 2573-2602
-src/physai/solver_setup.py                    130     39    70%   75-77, 84-85, 151-156, 212, 215, 239-243, 247-276, 323-325, 327-328, 340-341, 345, 374
-src/physai/solvers/__init__.py                  3      0   100%
-src/physai/solvers/auto_solver.py             393    142    64%   71, 73, 77-78, 96, 101, 112-113, 115-116, 119-120, 122-123, 134-141, 143-144, 146, 149, 153, 158, 160, 162, 169, 180, 183, 202, 205, 207, 221, 224, 226, 229, 241, 243-246, 250, 256, 303, 305-312, 316, 318, 321, 323-324, 326-329, 331, 333, 341, 343, 345-350, 370, 398, 406, 413-415, 417-419, 422-453, 457, 463, 488-489, 496, 519, 527-552, 558-559, 574, 582-587, 592, 597
-src/physai/solvers/solver.py                  800    362    55%   71, 81-85, 100-103, 133, 147, 193-199, 206-208, 215-217, 221, 227-239, 256, 264-265, 270-271, 303-348, 372, 374, 376, 378, 383, 385, 393, 398, 402, 413-416, 446-454, 460, 473, 484, 571, 573, 578, 585-650, 653, 657, 659, 661, 664, 668, 684, 716, 737, 750, 764, 773-795, 845, 850, 853, 895, 902, 904, 907, 909, 914, 918, 921, 926-929, 932, 934, 939, 944, 946, 954, 957, 965, 971, 1030-1194, 1201, 1212, 1230, 1255, 1266-1267, 1286, 1302-1327, 1357, 1360, 1363, 1366, 1369-1375, 1392, 1400, 1405, 1407-1409, 1417-1418, 1437-1442, 1456-1457, 1498, 1502, 1511-1512
-src/physai/trainer.py                         991    169    83%   105-106, 129, 131, 306, 319, 544, 549, 554, 563, 570, 583, 588, 592, 594, 598, 604, 606-607, 649, 651, 653, 658-693, 699, 704, 711, 716, 722, 727, 734, 740, 745, 752, 757, 760, 765, 770, 777, 788, 793, 797, 804, 808, 810, 841, 1063, 1072, 1078, 1095-1096, 1117-1123, 1132, 1193, 1247, 1273-1275, 1297-1298, 1373-1375, 1384-1389, 1396-1399, 1403-1407, 1443, 1451, 1506-1518, 1538, 1668, 1689, 1744, 1794-1801, 1804-1811, 1815, 1871-1906, 1978, 2070, 2121-2128, 2151-2153, 2155, 2169-2173, 2324, 2326, 2329-2330, 2337, 2387, 2389-2390, 2397, 2405
-src/physai/utils.py                           317     15    95%   423, 426-427, 434-435, 441-442, 558, 560, 562-563, 568-569, 574-575
-src/physai/visualization.py                   295      9    97%   498, 581, 671-676, 684
-src/physai/visualization_nd.py                303     47    84%   61, 483-519, 585, 654-657, 697-758, 782, 791-819
-src/physai/workbench_local.py                  57     30    47%   42-48, 57-59, 70-92, 116-132, 136
+src/physresearch/__init__.py                         25      0   100%
+src/physresearch/backends/__init__.py                31      8    74%   57, 80-86
+src/physresearch/backends/base.py                   112      3    97%   194, 380, 392
+src/physresearch/backends/jax_backend.py            255     24    91%   77-80, 87-91, 139-144, 214, 242-244, 247-248, 267, 364, 411, 477, 530-531, 548, 566
+src/physresearch/backends/paddle_backend.py         259     12    95%   68, 250, 283, 302, 352, 444-445, 513-515, 586, 692
+src/physresearch/backends/tensorflow_backend.py     378     32    92%   74, 84-85, 89-94, 97, 100-102, 112-122, 125-129, 193, 227-230, 233, 332, 358, 377, 405, 571, 720-721, 847, 873
+src/physresearch/backends/torch_backend.py          260     51    80%   45-46, 49, 66-70, 75, 90-92, 95-99, 204-205, 432, 494-529, 537, 561, 593, 622-623, 641, 648-655, 658-660
+src/physresearch/chat_setup.py                      141     58    59%   59, 63, 92-93, 101-102, 162-172, 183-227, 291, 299, 329-366, 384-389, 393
+src/physresearch/core/__init__.py                     9      0   100%
+src/physresearch/core/auto_optimizer.py             429     64    85%   219, 221, 256, 259, 273, 310-322, 388, 461, 519-521, 545, 643, 645, 648, 656, 661, 666, 681, 715, 724, 809, 832-835, 887, 930-935, 996-1002, 1052, 1088, 1142, 1189-1204, 1211-1213, 1265-1266, 1274-1277, 1289-1293
+src/physresearch/core/inverse.py                    424     70    83%   107, 128-130, 193, 195-196, 200, 256-260, 266-269, 272, 297, 313, 317-318, 335, 348, 383, 404, 413, 434, 470, 478, 503-504, 515, 523-529, 537-541, 545, 564, 593, 619, 648, 654, 670, 699-702, 714-720, 730, 732, 746-751, 758-759
+src/physresearch/core/latex_pde.py                  425     85    80%   63, 65, 67-74, 136, 219-221, 251, 257, 260, 262, 264, 270, 275, 278, 281-282, 284, 287, 290-291, 295, 302, 305, 312, 317, 319, 324-325, 345, 350, 357, 359, 361, 365, 367, 371, 376, 379, 383, 386, 389, 399, 450, 453, 474, 476-483, 493, 495, 522, 530-532, 534, 536-537, 546, 551, 557, 560, 563, 576-581, 586-590, 669
+src/physresearch/core/losses.py                     363     30    92%   309-310, 328, 479, 675, 799-805, 811, 813, 817, 968-992, 1012, 1058, 1090
+src/physresearch/core/pde_residual.py              1378     63    95%   71-72, 77-83, 109, 111, 115, 127, 168, 211, 395, 2454, 2596, 2649, 2763, 2770, 3233-3238, 3245-3253, 3261-3265, 3278, 3286-3293, 3301-3307, 3359-3360, 3451, 3459, 3499-3509
+src/physresearch/core/tensor_calculus.py            948     20    98%   185-187, 218-219, 221, 267-268, 508-512, 540, 542, 544-545, 564, 602, 1046, 1308, 1354
+src/physresearch/dashboard/__init__.py                2      0   100%
+src/physresearch/dashboard/live.py                  294     57    81%   176, 180, 201-205, 223, 239, 253-262, 290-302, 307-345, 352, 380-382, 427, 507, 511, 541
+src/physresearch/geometry.py                        662    145    78%   137, 149, 157, 185-219, 292, 467, 546, 580, 687, 768, 789, 831, 843, 956, 1008, 1108-1176, 1187-1216, 1231-1282, 1362, 1415
+src/physresearch/models/__init__.py                   9      0   100%
+src/physresearch/models/deep_ritz.py                327    110    66%   54, 58, 65, 68, 110, 113, 119, 140, 144-147, 192-195, 203, 206-214, 272, 274, 276, 278, 280, 284, 286, 288, 306, 309-312, 315, 317, 325, 327, 341, 343, 346, 350, 357, 361-365, 367-373, 389, 397, 401-403, 406-407, 413, 416, 418, 425, 429, 431, 433, 444, 448, 450, 453, 470-473, 482, 487-507, 509-512, 520-528, 538, 542, 548, 563, 570, 573, 595, 597, 599
+src/physresearch/models/fno.py                      324     88    73%   71-88, 358-365, 543-550, 593-596, 605, 609-633, 637-647, 726-734, 746-757, 771-781
+src/physresearch/models/hnn.py                       81     19    77%   53, 55, 57, 59, 61, 63, 76-77, 81, 97, 139, 142, 147, 149, 175, 177, 192, 195, 198
+src/physresearch/models/lnn.py                      164     48    71%   50, 53, 60, 62, 75, 83-84, 92-96, 116-117, 157, 160, 163, 169, 171-174, 176, 224, 237, 257, 259, 267-283, 301, 307-312, 350, 356, 358, 362, 365-369
+src/physresearch/models/pinn.py                     104      2    98%   237, 295
+src/physresearch/models/spectral_element.py         342     42    88%   121, 206, 240, 501, 505, 510, 553, 594-600, 605, 610, 613-615, 618-620, 630-631, 633, 710, 714, 719, 721, 728, 730, 733, 735, 757-758, 780, 785, 829, 836, 880-883, 925
+src/physresearch/models/spectralpinn.py              95     19    80%   41, 70-82, 85-88, 105
+src/physresearch/models/sympnet.py                  433    127    71%   91-102, 113-123, 132-137, 145, 149, 197, 200, 202, 204, 209, 211, 303, 338, 348, 364, 373, 377, 401-403, 407, 411-413, 417-422, 429, 433, 437, 441, 500, 502, 504, 506, 508, 510, 512, 525, 528, 530, 533, 546, 552, 560-561, 564, 566, 570, 572, 578, 580-586, 595, 617, 626-634, 636-640, 647-657, 673, 675, 681, 685, 700-701, 703, 705, 708, 716-717, 721, 739, 764
+src/physresearch/simulator.py                      1824    307    83%   206, 215, 218-219, 283, 294, 312, 324, 329-330, 333, 387-388, 406, 439-444, 450-455, 462, 465, 479, 502-503, 510-511, 514, 521, 527, 530, 553-554, 567-569, 576, 579, 598-603, 643, 645, 656, 662, 664, 672, 690, 726-727, 766, 914, 937, 940, 965, 970, 972, 977, 985, 1026-1032, 1037-1039, 1056, 1072, 1074, 1108, 1116, 1119, 1145, 1165, 1170, 1231, 1263-1290, 1315, 1330, 1335, 1344-1346, 1359, 1372, 1378, 1380, 1386, 1422-1423, 1442, 1445, 1450, 1471, 1480, 1483, 1491, 1495, 1497, 1501, 1505, 1512-1513, 1516, 1520, 1523, 1600, 1614, 1633, 1706, 1713, 1745, 1753, 1790-1791, 1802, 1813, 1823, 1828, 1835, 1837, 1863-1866, 1878, 1925, 1962, 1968, 1983-1985, 1996-1997, 2013-2015, 2033-2036, 2065, 2069, 2096-2103, 2105-2108, 2121, 2137-2141, 2145-2147, 2154-2167, 2207, 2265, 2357-2358, 2365-2366, 2370-2373, 2384-2399, 2430-2459, 2465-2466, 2508, 2524, 2541, 2544-2555, 2573-2602
+src/physresearch/solver_setup.py                    130     39    70%   75-77, 84-85, 151-156, 212, 215, 239-243, 247-276, 323-325, 327-328, 340-341, 345, 374
+src/physresearch/solvers/__init__.py                  3      0   100%
+src/physresearch/solvers/auto_solver.py             393    142    64%   71, 73, 77-78, 96, 101, 112-113, 115-116, 119-120, 122-123, 134-141, 143-144, 146, 149, 153, 158, 160, 162, 169, 180, 183, 202, 205, 207, 221, 224, 226, 229, 241, 243-246, 250, 256, 303, 305-312, 316, 318, 321, 323-324, 326-329, 331, 333, 341, 343, 345-350, 370, 398, 406, 413-415, 417-419, 422-453, 457, 463, 488-489, 496, 519, 527-552, 558-559, 574, 582-587, 592, 597
+src/physresearch/solvers/solver.py                  800    362    55%   71, 81-85, 100-103, 133, 147, 193-199, 206-208, 215-217, 221, 227-239, 256, 264-265, 270-271, 303-348, 372, 374, 376, 378, 383, 385, 393, 398, 402, 413-416, 446-454, 460, 473, 484, 571, 573, 578, 585-650, 653, 657, 659, 661, 664, 668, 684, 716, 737, 750, 764, 773-795, 845, 850, 853, 895, 902, 904, 907, 909, 914, 918, 921, 926-929, 932, 934, 939, 944, 946, 954, 957, 965, 971, 1030-1194, 1201, 1212, 1230, 1255, 1266-1267, 1286, 1302-1327, 1357, 1360, 1363, 1366, 1369-1375, 1392, 1400, 1405, 1407-1409, 1417-1418, 1437-1442, 1456-1457, 1498, 1502, 1511-1512
+src/physresearch/trainer.py                         991    169    83%   105-106, 129, 131, 306, 319, 544, 549, 554, 563, 570, 583, 588, 592, 594, 598, 604, 606-607, 649, 651, 653, 658-693, 699, 704, 711, 716, 722, 727, 734, 740, 745, 752, 757, 760, 765, 770, 777, 788, 793, 797, 804, 808, 810, 841, 1063, 1072, 1078, 1095-1096, 1117-1123, 1132, 1193, 1247, 1273-1275, 1297-1298, 1373-1375, 1384-1389, 1396-1399, 1403-1407, 1443, 1451, 1506-1518, 1538, 1668, 1689, 1744, 1794-1801, 1804-1811, 1815, 1871-1906, 1978, 2070, 2121-2128, 2151-2153, 2155, 2169-2173, 2324, 2326, 2329-2330, 2337, 2387, 2389-2390, 2397, 2405
+src/physresearch/utils.py                           317     15    95%   423, 426-427, 434-435, 441-442, 558, 560, 562-563, 568-569, 574-575
+src/physresearch/visualization.py                   295      9    97%   498, 581, 671-676, 684
+src/physresearch/visualization_nd.py                303     47    84%   61, 483-519, 585, 654-657, 697-758, 782, 791-819
+src/physresearch/workbench_local.py                  57     30    47%   42-48, 57-59, 70-92, 116-132, 136
 -------------------------------------------------------------------------
 TOTAL                                       13387   2297    83%
 
 ==================================================================== test session starts ====================================================================
 platform win32 -- Python 3.13.3, pytest-8.4.2, pluggy-1.6.0
-rootdir: D:\desktop2\public-impact\python-packages\physai-library
+rootdir: [Root Dir hidden for privacy]\physresearch-library
 configfile: pyproject.toml
 plugins: anyio-4.9.0, hydra-core-1.3.8, jaxtyping-0.3.11, langsmith-0.3.42, cov-7.1.0, instafail-0.5.0, timeout-2.4.0, xdist-3.9.0, zarr-3.4.2
 6 workers [2750 items] skipped                                                                                                                               
@@ -1844,17 +1844,17 @@ tests/test-backend/tf_test.py::TestJitVmap::test_jit_wraps_in_tf_function
     new_node = getattr(to, cls)()
 
 tests/test-trainer-backend/jax_train_test.py::TestTrainerJAX::test_grad_clip_norm_path_runs_without_error
-  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:2217: UserWarning: Trainer(compile=True): the first jax.jit call failed (TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]
-  The error occurred while tracing the function step at D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:2143 for jit. This concrete value was not available in Python because it depends on the values of the arguments params['params']['Dense_0']['bias'], params['params']['Dense_0']['kernel'], params['params']['Dense_1']['bias'], params['params']['Dense_1']['kernel'], params['params']['Dense_2']['bias'], params['params']['Dense_2']['kernel'], params['params']['Dense_3']['bias'], params['params']['Dense_3']['kernel'], params['params']['Dense_4']['bias'], params['params']['Dense_4']['kernel'], params['params']['Dense_5']['bias'], params['params']['Dense_5']['kernel'], weights[0], and weights[1].
+  [Root Dir hidden for privacy]\physresearch-library\src\physresearch\trainer.py:2217: UserWarning: Trainer(compile=True): the first jax.jit call failed (TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]
+  The error occurred while tracing the function step at [Root Dir hidden for privacy]\physresearch-library\src\physresearch\trainer.py:2143 for jit. This concrete value was not available in Python because it depends on the values of the arguments params['params']['Dense_0']['bias'], params['params']['Dense_0']['kernel'], params['params']['Dense_1']['bias'], params['params']['Dense_1']['kernel'], params['params']['Dense_2']['bias'], params['params']['Dense_2']['kernel'], params['params']['Dense_3']['bias'], params['params']['Dense_3']['kernel'], params['params']['Dense_4']['bias'], params['params']['Dense_4']['kernel'], params['params']['Dense_5']['bias'], params['params']['Dense_5']['kernel'], weights[0], and weights[1].
   See https://docs.jax.dev/en/latest/errors.html#jax.errors.TracerArrayConversionError). Falling back to eager execution for the rest of training. Set compile=False to skip this attempt next time.
     return self._step_jax()
 
 tests/test_discovery.py::test_burgers_strong_form_low_noise[savgol]
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_discovery.py:318: UserWarning: [u] the data are nearly noise-free but the held-out error is 0.106 with 2 terms: the true equation is likely outside the library (e.g. non-conservative terms need method='strong' with derivative_factors=2, or a larger max_derivative/max_power).
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_discovery.py:318: UserWarning: [u] the data are nearly noise-free but the held-out error is 0.106 with 2 terms: the true equation is likely outside the library (e.g. non-conservative terms need method='strong' with derivative_factors=2, or a larger max_derivative/max_power).
     r = discover_pde(_noisy(u, 0.005), c, periodic=True, method="strong",
 
-tests/test_deprecated_api_usage.py::test_library_does_not_reference_deprecated_dependency_apis[physai\\trainer.py]
-tests/test_deprecated_api_usage.py::test_library_does_not_reference_deprecated_dependency_apis[physai\\trainer.py]
+tests/test_deprecated_api_usage.py::test_library_does_not_reference_deprecated_dependency_apis[physresearch\\trainer.py]
+tests/test_deprecated_api_usage.py::test_library_does_not_reference_deprecated_dependency_apis[physresearch\\trainer.py]
 tests/test_future_deprecations.py::test_library_does_not_pass_deprecated_dependency_parameters
 tests/test_future_deprecations.py::test_library_does_not_pass_deprecated_dependency_parameters
 tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
@@ -1863,8 +1863,8 @@ tests/test_trainer.py::TestTrainerLBFGSPhase::test_lbfgs_phase_runs_and_stays_fi
   C:\Users\DELL\AppData\Local\Programs\Python\Python313\Lib\site-packages\tensorflow_probability\python\__init__.py:57: DeprecationWarning: distutils Version classes are deprecated. Use packaging.version instead.
     if (distutils.version.LooseVersion(tf.__version__) <
 
-tests/test_deprecated_api_usage.py::test_library_does_not_reference_deprecated_dependency_apis[physai\\trainer.py]
-tests/test_deprecated_api_usage.py::test_library_does_not_reference_deprecated_dependency_apis[physai\\trainer.py]
+tests/test_deprecated_api_usage.py::test_library_does_not_reference_deprecated_dependency_apis[physresearch\\trainer.py]
+tests/test_deprecated_api_usage.py::test_library_does_not_reference_deprecated_dependency_apis[physresearch\\trainer.py]
 tests/test_future_deprecations.py::test_library_does_not_pass_deprecated_dependency_parameters
 tests/test_future_deprecations.py::test_library_does_not_pass_deprecated_dependency_parameters
 tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
@@ -1883,16 +1883,16 @@ tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_grad_norm_adapts
     warnings.warn(
 
 tests/test_hardware_aware.py::test_minibatch_ignored_with_warning_under_compile
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_hardware_aware.py:411: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_hardware_aware.py:411: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
     tr = Trainer(b, cfg, m, build_residual("poisson", b), collocation_points=pts, compile=True)
 
 tests/test_losses.py::TestRegularisationLosses::test_sobolev_loss_positive_for_nonconstant_function
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_losses.py:237: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_losses.py:237: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
   Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:821.)
     out = float(sobolev_loss(backend, model_fn, x, grad_fn, order=1, weight=1.0))
 
 tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite[torch]
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_simulator.py::test_heat_equation_matches_analytic_gaussian
@@ -1904,29 +1904,29 @@ tests/test_utils_and_viz.py::test_animate_nd_field_project_mode
     warnings.warn(
 
 tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite[tensorflow]
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'tensorflow' (call set_tape(tape) with an open persistent GradientTape each step). Falling back to static (fixed) weights until it is.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'tensorflow' (call set_tape(tape) with an open persistent GradientTape each step). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite[paddle]
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'paddle' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'paddle' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[torch]
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[tensorflow]
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'tensorflow' (call set_tape(tape) with an open persistent GradientTape each step). Falling back to static (fixed) weights until it is.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'tensorflow' (call set_tape(tape) with an open persistent GradientTape each step). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[paddle]
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'paddle' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'paddle' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
 tests/test_trainer.py::TestTrainerCompile::test_get_composite_fn_returns_same_compiled_instance_across_calls
 tests/test_trainer.py::TestTrainerCompile::test_compile_unsupported_backend_warns_once_and_falls_back
-  D:\desktop2\public-impact\python-packages\physai-library\tests\test_trainer.py:163: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
+  [Root Dir hidden for privacy]\physresearch-library\tests\test_trainer.py:163: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
     trainer = Trainer(
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
@@ -1934,7 +1934,7 @@ tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composit
     check(
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
-  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:1941: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (InductorError: InvalidCxxCompiler: Compiler: cl is not found.
+  [Root Dir hidden for privacy]\physresearch-library\src\physresearch\trainer.py:1941: UserWarning: Trainer(compile=True): the first compiled call failed in this environment (InductorError: InvalidCxxCompiler: Compiler: cl is not found.
   
   Set TORCHDYNAMO_VERBOSE=1 for the full Dynamo stack trace (please do this especially if you're reporting a bug to PyTorch). For even more developer context, set TORCH_LOGS="+dynamo"
   ). Falling back to eager execution for the rest of training instead of crashing. Set compile=False to skip this attempt entirely next time.
@@ -1947,12 +1947,12 @@ tests/test_trainer.py::TestTrainerLiveDashboard::test_live_dashboard_full_traini
 tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
 tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[tensorflow]
 tests/test_trainer.py::TestTrainerLBFGSPhase::test_lbfgs_phase_runs_and_stays_finite[tensorflow]
-  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:2412: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physai[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
+  [Root Dir hidden for privacy]\physresearch-library\src\physresearch\trainer.py:2412: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physresearch[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
     warnings.warn(
 
 tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[paddle]
 tests/test_trainer.py::TestTrainerLBFGSPhase::test_lbfgs_phase_runs_and_stays_finite[paddle]
-  D:\desktop2\public-impact\python-packages\physai-library\src\physai\trainer.py:2310: UserWarning: True L-BFGS fine-tuning is not yet wired up for the paddle backend (paddle.incubate.optimizer.functional.minimize_lbfgs has a functional, flatten-all-params calling convention that needs its own tested integration, not a blind port of the torch/tf paths). Falling back to low-LR fine-tuning.
+  [Root Dir hidden for privacy]\physresearch-library\src\physresearch\trainer.py:2310: UserWarning: True L-BFGS fine-tuning is not yet wired up for the paddle backend (paddle.incubate.optimizer.functional.minimize_lbfgs has a functional, flatten-all-params calling convention that needs its own tested integration, not a blind port of the torch/tf paths). Falling back to low-LR fine-tuning.
     warnings.warn(
 
 tests/test_api_rewrites.py::test_library_does_not_use_removed_tensorflow_apis_with_replacements
@@ -2025,7 +2025,7 @@ pytest .\tests\test_equations_vs_reference.py -n auto -v --instafail
 ==================================================================== test session starts ====================================================================
 platform win32 -- Python 3.13.3, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\DELL\AppData\Local\Programs\Python\Python313\python.exe
 cachedir: .pytest_cache
-rootdir: D:\desktop2\public-impact\python-packages\physai-library
+rootdir: [Root Dir hidden for privacy]\physresearch-library
 configfile: pyproject.toml
 plugins: anyio-4.9.0, hydra-core-1.3.8, jaxtyping-0.3.11, langsmith-0.3.42, cov-7.1.0, instafail-0.5.0, timeout-2.4.0, xdist-3.9.0, zarr-3.4.2
 6 workers [181 items]   
@@ -2398,7 +2398,7 @@ tests/test_equations_vs_reference.py::test_every_parameter_is_actually_tested[dr
 
 ================================================================== test session starts ===================================================================
 platform linux -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0
-rootdir: /teamspace/studios/this_studio/physai-library
+rootdir: /teamspace/studios/this_studio/physresearch-library
 configfile: pyproject.toml
 testpaths: tests
 plugins: anyio-4.16.0, cov-7.1.0, xdist-3.9.0
@@ -2446,10 +2446,10 @@ torch_backend_framework = <module 'torch' from '/teamspace/studios/this_studio/.
                 return int(re.search(r"VmHWM:\\s+(\\d+) kB", open("/proc/self/status").read()).group(1)) * 1024
             def reset_hwm():
                 open("/proc/self/clear_refs", "w").write("5")
-            from physai.backends import get_backend
-            from physai.models.pinn import PINN
-            from physai.core.pde_residual import build_residual
-            from physai.core.auto_optimizer import _estimate_training_bytes, ModelConfig, get_pde_meta
+            from physresearch.backends import get_backend
+            from physresearch.models.pinn import PINN
+            from physresearch.core.pde_residual import build_residual
+            from physresearch.core.auto_optimizer import _estimate_training_bytes, ModelConfig, get_pde_meta
             b = get_backend("torch"); n, w, d, dim = 16384, 128, 5, 2
             ls = (dim,) + (w,) * d + (1,)
             m = PINN(b, layer_sizes=ls, activation="tanh", use_residual=False)
@@ -2480,11 +2480,11 @@ torch_backend_framework = <module 'torch' from '/teamspace/studios/this_studio/.
 >       assert out.returncode == 0, out.stderr[-500:]
 E       AssertionError: Traceback (most recent call last):
 E           File "<string>", line 7, in <module>
-E             from physai.backends import get_backend
-E         ModuleNotFoundError: No module named 'physai'
+E             from physresearch.backends import get_backend
+E         ModuleNotFoundError: No module named 'physresearch'
 E         
 E       assert 1 == 0
-E        +  where 1 = CompletedProcess(args=['/teamspace/studios/this_studio/.venv/bin/python3', '-c', '\nimport json, re, numpy as np\ndef ..., line 7, in <module>\n    from physai.backends import get_backend\nModuleNotFoundError: No module named \'physai\'\n').returncode
+E        +  where 1 = CompletedProcess(args=['/teamspace/studios/this_studio/.venv/bin/python3', '-c', '\nimport json, re, numpy as np\ndef ..., line 7, in <module>\n    from physresearch.backends import get_backend\nModuleNotFoundError: No module named \'physresearch\'\n').returncode
 
 tests/test_hardware_aware.py:319: AssertionError
 ==================================================================== warnings summary ====================================================================
@@ -2492,21 +2492,21 @@ tests/test_trainer.py:382
 tests/test_trainer.py:382
 tests/test_trainer.py:382
 tests/test_trainer.py:382
-  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:382: PytestUnknownMarkWarning: Unknown pytest.mark.timeout - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+  /teamspace/studios/this_studio/physresearch-library/tests/test_trainer.py:382: PytestUnknownMarkWarning: Unknown pytest.mark.timeout - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
     @pytest.mark.timeout(600)  # eager jax/tf training is slow; avoid false timeout kills
 
 tests/test_trainer.py:393
 tests/test_trainer.py:393
 tests/test_trainer.py:393
 tests/test_trainer.py:393
-  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:393: PytestUnknownMarkWarning: Unknown pytest.mark.timeout - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+  /teamspace/studios/this_studio/physresearch-library/tests/test_trainer.py:393: PytestUnknownMarkWarning: Unknown pytest.mark.timeout - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
     @pytest.mark.timeout(600)  # eager jax/tf training is slow; avoid false timeout kills
 
 tests/test_trainer.py:1070
 tests/test_trainer.py:1070
 tests/test_trainer.py:1070
 tests/test_trainer.py:1070
-  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:1070: PytestUnknownMarkWarning: Unknown pytest.mark.timeout - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+  /teamspace/studios/this_studio/physresearch-library/tests/test_trainer.py:1070: PytestUnknownMarkWarning: Unknown pytest.mark.timeout - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
     @pytest.mark.timeout(600)  # eager jax/tf training is slow; avoid false timeout kills
 
 tests/test_auto_solver.py: 11 warnings
@@ -2641,19 +2641,19 @@ tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composit
     warn_once(FP_FUSION_DEFAULT_WARNING)
 
 tests/test-trainer-backend/jax_train_test.py::TestTrainerJAX::test_grad_clip_norm_path_runs_without_error
-  /teamspace/studios/this_studio/physai-library/src/physai/trainer.py:2217: UserWarning: Trainer(compile=True): the first jax.jit call failed (TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]
-  The error occurred while tracing the function step at /teamspace/studios/this_studio/physai-library/src/physai/trainer.py:2143 for jit. This concrete value was not available in Python because it depends on the values of the arguments params['params']['Dense_0']['bias'], params['params']['Dense_0']['kernel'], params['params']['Dense_1']['bias'], params['params']['Dense_1']['kernel'], params['params']['Dense_2']['bias'], params['params']['Dense_2']['kernel'], params['params']['Dense_3']['bias'], params['params']['Dense_3']['kernel'], params['params']['Dense_4']['bias'], params['params']['Dense_4']['kernel'], params['params']['Dense_5']['bias'], params['params']['Dense_5']['kernel'], weights[0], and weights[1].
+  /teamspace/studios/this_studio/physresearch-library/src/physresearch/trainer.py:2217: UserWarning: Trainer(compile=True): the first jax.jit call failed (TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]
+  The error occurred while tracing the function step at /teamspace/studios/this_studio/physresearch-library/src/physresearch/trainer.py:2143 for jit. This concrete value was not available in Python because it depends on the values of the arguments params['params']['Dense_0']['bias'], params['params']['Dense_0']['kernel'], params['params']['Dense_1']['bias'], params['params']['Dense_1']['kernel'], params['params']['Dense_2']['bias'], params['params']['Dense_2']['kernel'], params['params']['Dense_3']['bias'], params['params']['Dense_3']['kernel'], params['params']['Dense_4']['bias'], params['params']['Dense_4']['kernel'], params['params']['Dense_5']['bias'], params['params']['Dense_5']['kernel'], weights[0], and weights[1].
   See https://docs.jax.dev/en/latest/101/errors.html#jax.errors.TracerArrayConversionError). Falling back to eager execution for the rest of training. Set compile=False to skip this attempt next time.
     return self._step_jax()
 
 tests/test_discovery.py::test_burgers_strong_form_low_noise[savgol]
-  /teamspace/studios/this_studio/physai-library/tests/test_discovery.py:318: UserWarning: [u] the data are nearly noise-free but the held-out error is 0.106 with 2 terms: the true equation is likely outside the library (e.g. non-conservative terms need method='strong' with derivative_factors=2, or a larger max_derivative/max_power).
+  /teamspace/studios/this_studio/physresearch-library/tests/test_discovery.py:318: UserWarning: [u] the data are nearly noise-free but the held-out error is 0.106 with 2 terms: the true equation is likely outside the library (e.g. non-conservative terms need method='strong' with derivative_factors=2, or a larger max_derivative/max_power).
     r = discover_pde(_noisy(u, 0.005), c, periodic=True, method="strong",
 
 tests/test-trainer-backend/tf_train_test.py::TestTrainerTensorFlow::test_lbfgs_phase_tf_runs_to_completion_or_falls_back
 tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[tensorflow]
 tests/test_trainer.py::TestTrainerLBFGSPhase::test_lbfgs_phase_runs_and_stays_finite[tensorflow]
-  /teamspace/studios/this_studio/physai-library/src/physai/trainer.py:2412: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physai[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
+  /teamspace/studios/this_studio/physresearch-library/src/physresearch/trainer.py:2412: UserWarning: tensorflow_probability is required for TensorFlow L-BFGS (install via 'pip install physresearch[tensorflow]'). Falling back to low-LR fine-tuning instead of true L-BFGS.
     warnings.warn(
 
 tests/test_hardware_aware.py::test_trainer_minibatch_trains_and_full_batch_is_default
@@ -2661,17 +2661,17 @@ tests/test_hardware_aware.py::test_trainer_minibatch_trains_and_full_batch_is_de
     return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
 
 tests/test_hardware_aware.py::test_minibatch_ignored_with_warning_under_compile
-  /teamspace/studios/this_studio/physai-library/tests/test_hardware_aware.py:411: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
+  /teamspace/studios/this_studio/physresearch-library/tests/test_hardware_aware.py:411: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
     tr = Trainer(b, cfg, m, build_residual("poisson", b), collocation_points=pts, compile=True)
 
 tests/test_losses.py::TestRegularisationLosses::test_sobolev_loss_positive_for_nonconstant_function
-  /teamspace/studios/this_studio/physai-library/tests/test_losses.py:237: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  /teamspace/studios/this_studio/physresearch-library/tests/test_losses.py:237: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
   Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
     out = float(sobolev_loss(backend, model_fn, x, grad_fn, order=1, weight=1.0))
 
 tests/test_adaptive_losses.py::TestTrainerAdaptiveWeights::test_lbfgs_phase_freezes_then_restores_strategy[paddle]
 tests/test_trainer.py::TestTrainerLBFGSPhase::test_lbfgs_phase_runs_and_stays_finite[paddle]
-  /teamspace/studios/this_studio/physai-library/src/physai/trainer.py:2310: UserWarning: True L-BFGS fine-tuning is not yet wired up for the paddle backend (paddle.incubate.optimizer.functional.minimize_lbfgs has a functional, flatten-all-params calling convention that needs its own tested integration, not a blind port of the torch/tf paths). Falling back to low-LR fine-tuning.
+  /teamspace/studios/this_studio/physresearch-library/src/physresearch/trainer.py:2310: UserWarning: True L-BFGS fine-tuning is not yet wired up for the paddle backend (paddle.incubate.optimizer.functional.minimize_lbfgs has a functional, flatten-all-params calling convention that needs its own tested integration, not a blind port of the torch/tf paths). Falling back to low-LR fine-tuning.
     warnings.warn(
 
 tests/test_simulator.py::test_2d_pde_and_errors
@@ -2684,21 +2684,21 @@ tests/test_utils_and_viz.py::test_animate_nd_field_save
     warnings.warn(
 
 tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite[torch]
-  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+  /teamspace/studios/this_studio/physresearch-library/tests/test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite[tensorflow]
-  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'tensorflow' (call set_tape(tape) with an open persistent GradientTape each step). Falling back to static (fixed) weights until it is.
+  /teamspace/studios/this_studio/physresearch-library/tests/test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'tensorflow' (call set_tape(tape) with an open persistent GradientTape each step). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerConstruction::test_pde_and_bc_terms_registered_in_composite[paddle]
-  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'paddle' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+  /teamspace/studios/this_studio/physresearch-library/tests/test_trainer.py:371: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'paddle' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerCompile::test_compile_unsupported_backend_warns_once_and_falls_back
 tests/test_trainer.py::TestTrainerCompile::test_compile_true_trains_and_composite_becomes_compiled
 tests/test_trainer.py::TestTrainerCompile::test_get_composite_fn_returns_same_compiled_instance_across_calls
-  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:163: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
+  /teamspace/studios/this_studio/physresearch-library/tests/test_trainer.py:163: UserWarning: loss_strategy='grad_norm' is not supported with Trainer(compile=True); using static loss weights.
     trainer = Trainer(
 
 tests/test_trainer.py::TestTrainerLiveDashboard::test_live_dashboard_full_training_run_renders_and_exports_log[tensorflow]
@@ -2706,15 +2706,15 @@ tests/test_trainer.py::TestTrainerLiveDashboard::test_live_dashboard_full_traini
     warnings.warn(
 
 tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[torch]
-  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+  /teamspace/studios/this_studio/physresearch-library/tests/test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'torch' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[tensorflow]
-  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'tensorflow' (call set_tape(tape) with an open persistent GradientTape each step). Falling back to static (fixed) weights until it is.
+  /teamspace/studios/this_studio/physresearch-library/tests/test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'tensorflow' (call set_tape(tape) with an open persistent GradientTape each step). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 tests/test_trainer.py::TestTrainerGeometryBoundaryConditions::test_boundary_condition_set_wires_into_composite[paddle]
-  /teamspace/studios/this_studio/physai-library/tests/test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'paddle' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
+  /teamspace/studios/this_studio/physresearch-library/tests/test_trainer.py:585: UserWarning: WeightedLossComposite(strategy='grad_norm') isn't ready yet on backend 'paddle' (call set_shared_params(model.parameters()) first). Falling back to static (fixed) weights until it is.
     total, breakdown = trainer._composite()
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
@@ -2723,109 +2723,109 @@ ____________________________________________________ coverage: platform linux, p
 
 Name                                        Stmts   Miss  Cover
 ---------------------------------------------------------------
-src/physai/__init__.py                         18      0   100%
-src/physai/_rng.py                              9      0   100%
-src/physai/backends/__init__.py                34      8    76%
-src/physai/backends/_forward_ad.py             28      1    96%
-src/physai/backends/base.py                   112      3    97%
-src/physai/backends/jax_backend.py            274     30    89%
-src/physai/backends/paddle_backend.py         294     17    94%
-src/physai/backends/tensorflow_backend.py     382     32    92%
-src/physai/backends/torch_backend.py          263     44    83%
-src/physai/chat_setup.py                      141     59    58%
-src/physai/core/__init__.py                    12      0   100%
-src/physai/core/_tensor_parser.py             473    100    79%
-src/physai/core/auto_optimizer.py             622     59    91%
-src/physai/core/discover_ode.py               177     14    92%
-src/physai/core/discovery.py                  749     52    93%
-src/physai/core/inverse.py                    445     68    85%
-src/physai/core/latex_pde.py                  438     87    80%
-src/physai/core/losses.py                     364     30    92%
-src/physai/core/pde_residual.py              1478     70    95%
-src/physai/core/tensor_calculus.py           1360    378    72%
-src/physai/dashboard/__init__.py                2      0   100%
-src/physai/dashboard/live.py                  294     59    80%
-src/physai/domains/__init__.py                 13      2    85%
-src/physai/domains/angular_momentum.py        283     39    86%
-src/physai/domains/condensed.py               168      0   100%
-src/physai/domains/cosmology.py               185      0   100%
-src/physai/domains/eigenvalues.py             909    142    84%
-src/physai/domains/eqs_from_tfposa.py         419     30    93%
-src/physai/domains/fluids_plasma.py           349     27    92%
-src/physai/domains/nbody.py                   223      0   100%
-src/physai/domains/optics.py                  115      0   100%
-src/physai/domains/particle.py                206      0   100%
-src/physai/domains/qft.py                     449     10    98%
-src/physai/domains/quantum.py                 478    194    59%
-src/physai/domains/spectral.py                475    147    69%
-src/physai/domains/statsmech.py               375      0   100%
-src/physai/domains/stochastic.py              154      0   100%
-src/physai/experiment/__init__.py               8      0   100%
-src/physai/experiment/design.py               273     16    94%
-src/physai/experiment/fitting.py              491     54    89%
-src/physai/experiment/io.py                   855    190    78%
-src/physai/experiment/lineshapes.py           171      5    97%
-src/physai/experiment/preprocess.py           483     37    92%
-src/physai/experiment/signals.py              385     37    90%
-src/physai/geometry.py                        663    145    78%
-src/physai/hardware.py                        729    276    62%
-src/physai/integro/__init__.py                  8      0   100%
-src/physai/integro/classical.py               126     18    86%
-src/physai/integro/deep_ritz_nonlocal.py       27      5    81%
-src/physai/integro/dynamics.py                 61     12    80%
-src/physai/integro/grid.py                     78     19    76%
-src/physai/integro/operators.py                37      1    97%
-src/physai/integro/quadrature.py               66      2    97%
-src/physai/integro/residual.py                 53      3    94%
-src/physai/models/__init__.py                  11      0   100%
-src/physai/models/deep_ritz.py                327    110    66%
-src/physai/models/deeponet.py                 160     11    93%
-src/physai/models/fno.py                      324     84    74%
-src/physai/models/gnn.py                      450    113    75%
-src/physai/models/hnn.py                       81     19    77%
-src/physai/models/lnn.py                      164     48    71%
-src/physai/models/pinn.py                     104      2    98%
-src/physai/models/spectral_element.py         342     42    88%
-src/physai/models/spectralpinn.py              96     20    79%
-src/physai/models/sympnet.py                  433     99    77%
-src/physai/numerics/__init__.py                 6      1    83%
-src/physai/numerics/analysis.py               413    151    63%
-src/physai/numerics/solvers.py                812    337    58%
-src/physai/setup_notice.py                     60     35    42%
-src/physai/simulator.py                      1824    307    83%
-src/physai/solver_setup.py                    142     45    68%
-src/physai/solvers/__init__.py                  5      0   100%
-src/physai/solvers/auto_solver.py             849    358    58%
-src/physai/solvers/solver.py                  801    518    35%
-src/physai/trainer.py                        1356    285    79%
-src/physai/units/__init__.py                   10      0   100%
-src/physai/units/constants.py                  79      0   100%
-src/physai/units/dimcheck.py                  319     45    86%
-src/physai/units/dimensions.py                 87      0   100%
-src/physai/units/library.py                    43      0   100%
-src/physai/units/nondim.py                    367     22    94%
-src/physai/units/quantity.py                  142      1    99%
-src/physai/units/registry.py                  181      1    99%
-src/physai/units/systems.py                   150      8    95%
-src/physai/uq/__init__.py                      10      0   100%
-src/physai/uq/_problem.py                     226     34    85%
-src/physai/uq/bootstrap.py                     48      7    85%
-src/physai/uq/fisher.py                        80      9    89%
-src/physai/uq/mcmc.py                         116      9    92%
-src/physai/uq/plots.py                         34     27    21%
-src/physai/uq/priors.py                       127     32    75%
-src/physai/uq/profile.py                      141     34    76%
-src/physai/uq/propagate.py                     46      4    91%
-src/physai/uq/results.py                      118     55    53%
-src/physai/utils.py                           470     18    96%
-src/physai/verification/__init__.py             5      0   100%
-src/physai/verification/_grid.py              109     12    89%
-src/physai/verification/conservation.py       173     12    93%
-src/physai/verification/constraints.py        192     12    94%
-src/physai/verification/symmetry.py           315     17    95%
-src/physai/visualization.py                   295      9    97%
-src/physai/visualization_nd.py                303     20    93%
-src/physai/workbench_local.py                  57     30    47%
+src/physresearch/__init__.py                         18      0   100%
+src/physresearch/_rng.py                              9      0   100%
+src/physresearch/backends/__init__.py                34      8    76%
+src/physresearch/backends/_forward_ad.py             28      1    96%
+src/physresearch/backends/base.py                   112      3    97%
+src/physresearch/backends/jax_backend.py            274     30    89%
+src/physresearch/backends/paddle_backend.py         294     17    94%
+src/physresearch/backends/tensorflow_backend.py     382     32    92%
+src/physresearch/backends/torch_backend.py          263     44    83%
+src/physresearch/chat_setup.py                      141     59    58%
+src/physresearch/core/__init__.py                    12      0   100%
+src/physresearch/core/_tensor_parser.py             473    100    79%
+src/physresearch/core/auto_optimizer.py             622     59    91%
+src/physresearch/core/discover_ode.py               177     14    92%
+src/physresearch/core/discovery.py                  749     52    93%
+src/physresearch/core/inverse.py                    445     68    85%
+src/physresearch/core/latex_pde.py                  438     87    80%
+src/physresearch/core/losses.py                     364     30    92%
+src/physresearch/core/pde_residual.py              1478     70    95%
+src/physresearch/core/tensor_calculus.py           1360    378    72%
+src/physresearch/dashboard/__init__.py                2      0   100%
+src/physresearch/dashboard/live.py                  294     59    80%
+src/physresearch/domains/__init__.py                 13      2    85%
+src/physresearch/domains/angular_momentum.py        283     39    86%
+src/physresearch/domains/condensed.py               168      0   100%
+src/physresearch/domains/cosmology.py               185      0   100%
+src/physresearch/domains/eigenvalues.py             909    142    84%
+src/physresearch/domains/eqs_from_tfposa.py         419     30    93%
+src/physresearch/domains/fluids_plasma.py           349     27    92%
+src/physresearch/domains/nbody.py                   223      0   100%
+src/physresearch/domains/optics.py                  115      0   100%
+src/physresearch/domains/particle.py                206      0   100%
+src/physresearch/domains/qft.py                     449     10    98%
+src/physresearch/domains/quantum.py                 478    194    59%
+src/physresearch/domains/spectral.py                475    147    69%
+src/physresearch/domains/statsmech.py               375      0   100%
+src/physresearch/domains/stochastic.py              154      0   100%
+src/physresearch/experiment/__init__.py               8      0   100%
+src/physresearch/experiment/design.py               273     16    94%
+src/physresearch/experiment/fitting.py              491     54    89%
+src/physresearch/experiment/io.py                   855    190    78%
+src/physresearch/experiment/lineshapes.py           171      5    97%
+src/physresearch/experiment/preprocess.py           483     37    92%
+src/physresearch/experiment/signals.py              385     37    90%
+src/physresearch/geometry.py                        663    145    78%
+src/physresearch/hardware.py                        729    276    62%
+src/physresearch/integro/__init__.py                  8      0   100%
+src/physresearch/integro/classical.py               126     18    86%
+src/physresearch/integro/deep_ritz_nonlocal.py       27      5    81%
+src/physresearch/integro/dynamics.py                 61     12    80%
+src/physresearch/integro/grid.py                     78     19    76%
+src/physresearch/integro/operators.py                37      1    97%
+src/physresearch/integro/quadrature.py               66      2    97%
+src/physresearch/integro/residual.py                 53      3    94%
+src/physresearch/models/__init__.py                  11      0   100%
+src/physresearch/models/deep_ritz.py                327    110    66%
+src/physresearch/models/deeponet.py                 160     11    93%
+src/physresearch/models/fno.py                      324     84    74%
+src/physresearch/models/gnn.py                      450    113    75%
+src/physresearch/models/hnn.py                       81     19    77%
+src/physresearch/models/lnn.py                      164     48    71%
+src/physresearch/models/pinn.py                     104      2    98%
+src/physresearch/models/spectral_element.py         342     42    88%
+src/physresearch/models/spectralpinn.py              96     20    79%
+src/physresearch/models/sympnet.py                  433     99    77%
+src/physresearch/numerics/__init__.py                 6      1    83%
+src/physresearch/numerics/analysis.py               413    151    63%
+src/physresearch/numerics/solvers.py                812    337    58%
+src/physresearch/setup_notice.py                     60     35    42%
+src/physresearch/simulator.py                      1824    307    83%
+src/physresearch/solver_setup.py                    142     45    68%
+src/physresearch/solvers/__init__.py                  5      0   100%
+src/physresearch/solvers/auto_solver.py             849    358    58%
+src/physresearch/solvers/solver.py                  801    518    35%
+src/physresearch/trainer.py                        1356    285    79%
+src/physresearch/units/__init__.py                   10      0   100%
+src/physresearch/units/constants.py                  79      0   100%
+src/physresearch/units/dimcheck.py                  319     45    86%
+src/physresearch/units/dimensions.py                 87      0   100%
+src/physresearch/units/library.py                    43      0   100%
+src/physresearch/units/nondim.py                    367     22    94%
+src/physresearch/units/quantity.py                  142      1    99%
+src/physresearch/units/registry.py                  181      1    99%
+src/physresearch/units/systems.py                   150      8    95%
+src/physresearch/uq/__init__.py                      10      0   100%
+src/physresearch/uq/_problem.py                     226     34    85%
+src/physresearch/uq/bootstrap.py                     48      7    85%
+src/physresearch/uq/fisher.py                        80      9    89%
+src/physresearch/uq/mcmc.py                         116      9    92%
+src/physresearch/uq/plots.py                         34     27    21%
+src/physresearch/uq/priors.py                       127     32    75%
+src/physresearch/uq/profile.py                      141     34    76%
+src/physresearch/uq/propagate.py                     46      4    91%
+src/physresearch/uq/results.py                      118     55    53%
+src/physresearch/utils.py                           470     18    96%
+src/physresearch/verification/__init__.py             5      0   100%
+src/physresearch/verification/_grid.py              109     12    89%
+src/physresearch/verification/conservation.py       173     12    93%
+src/physresearch/verification/constraints.py        192     12    94%
+src/physresearch/verification/symmetry.py           315     17    95%
+src/physresearch/visualization.py                   295      9    97%
+src/physresearch/visualization_nd.py                303     20    93%
+src/physresearch/workbench_local.py                  57     30    47%
 ---------------------------------------------------------------
 TOTAL                                       30287   5525    82%
 ================================================================ short test summary info =================================================================
