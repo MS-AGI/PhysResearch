@@ -13,7 +13,7 @@
 
 PhysResearch works from the physics: an equation, a domain, and boundary and initial data. Equations come from a registry of 59, from your own Python, or from LaTeX and tensor notation. Solve them with neural methods (PINNs, Fourier Neural Operators, a spectral-element operator, Deep Ritz, Hamiltonian, Lagrangian and symplectic networks) on PyTorch, JAX, TensorFlow or PaddlePaddle, or with classical solvers (native finite elements, finite volume and stiff steppers, embedded-boundary finite differences, Dedalus). Analyse spectra and bifurcations, process experimental data with uncertainties and units, and derive field equations from an action. Describe the domain with signed-distance geometry or imported meshes, fit unknown coefficients to measurements, discover equations from gridded data, and cross-check one answer against another.
 
-**[Install](#installation)** · **[Quick start](#quick-start)** · **[Documentation](docs/index.md)** · **[Project site](https://ms-agi.github.io/PhysResearch/)** · **[WorkBench](https://physai-workbench.vercel.app)** · **[Cite](#citation)**
+**[Install](https://github.com/MS-AGI/PhysResearch#installation)** · **[Quick start](https://github.com/MS-AGI/PhysResearch#quick-start)** · **[Documentation](https://github.com/MS-AGI/PhysResearch/blob/main/docs/index.md)** · **[Project site](https://ms-agi.github.io/PhysResearch/)** · **[WorkBench](https://physai-workbench.vercel.app)** · **[Cite](https://github.com/MS-AGI/PhysResearch#citation)**
 
 If you use PhysResearch, neural operators, or its cross-validation tools in academic work, please cite [DOI 10.5281/zenodo.17214724](https://doi.org/10.5281/zenodo.17214724).
 
@@ -21,26 +21,26 @@ If you use PhysResearch, neural operators, or its cross-validation tools in acad
 
 | If you want to… | Read |
 | --- | --- |
-| See how a physical problem maps onto PhysResearch, and when to trust a result | [Concepts: from a physical problem to a checked solution](docs/concepts.md) |
-| Plot an equation or explore special functions interactively | [Simulator and graphing dashboard](docs/simulator.md) |
-| Browse and run the checked-in examples | [Runnable examples](docs/examples.md) |
-| Infer a governing PDE from gridded measurements | [Data-to-PDE discovery](docs/discovery.md) |
-| Compare training workloads and supported backends | [Performance benchmarks](docs/benchmarks.md) |
-| Fit training to your GPU/CPU memory and precision support | [Hardware-aware training](docs/hardware.md) |
-| Solve your first problem end-to-end (heat equation, checked against the exact answer) | [Tutorial 1: the heat equation](docs/tutorial1.md) |
-| Solve *your own* equation, not one from the built-in list | [Tutorial 2: register your own PDE](docs/tutorial2.md) |
-| Put boundary conditions on a non-rectangular domain | [Boundary conditions and geometry](docs/guide_b_and_g.md) |
-| Learn Hamiltonian/Lagrangian dynamics or symplectic flow maps | [Hamiltonian and Lagrangian models](docs/guide_h_and_l.md) |
-| Work on meshes and point clouds | [Graph neural networks](docs/guide_i_g_d.md#graph-neural-networks) |
-| Map input functions to solutions (operator learning) | [Integral equations and operator learning](docs/guide_i_g_d.md#deeponet) |
-| Solve Volterra or Fredholm integral equations | [Integral equations and operator learning](docs/guide_i_g_d.md#integro-differential-equations) |
-| Fit an unknown coefficient (diffusivity, coupling, …) to measurements | [Inverse problems](docs/guide_inv.md) |
-| Decide whether a trained network is right, including conservation laws and symmetries | [Validating a solution](docs/guide_val.md) |
-| Use a ready-made reference: spin chains, QFT, lattice Monte Carlo, band structure, optics, fluids, N-body | [Domain toolkits](docs/domains.md) |
-| Use units, eigen-solvers, classical numerics, experimental data or uncertainties | [Tools](docs/tools.md) |
-| Look up a built-in equation, its sign conventions and its field ordering | [Equation reference](docs/reference.md) |
-| Look up a numerical or machine-learning term | [Glossary](docs/glossary.md) |
-| Fix an error or a bad result | [Troubleshooting](docs/troubleshooting.md) |
+| See how a physical problem maps onto PhysResearch, and when to trust a result | [Concepts: from a physical problem to a checked solution](https://github.com/MS-AGI/PhysResearch/blob/main/docs/concepts.md) |
+| Plot an equation or explore special functions interactively | [Simulator and graphing dashboard](https://github.com/MS-AGI/PhysResearch/blob/main/docs/simulator.md) |
+| Browse and run the checked-in examples | [Runnable examples](https://github.com/MS-AGI/PhysResearch/blob/main/docs/examples.md) |
+| Infer a governing PDE from gridded measurements | [Data-to-PDE discovery](https://github.com/MS-AGI/PhysResearch/blob/main/docs/discovery.md) |
+| Compare training workloads and supported backends | [Performance benchmarks](https://github.com/MS-AGI/PhysResearch/blob/main/docs/benchmarks.md) |
+| Fit training to your GPU/CPU memory and precision support | [Hardware-aware training](https://github.com/MS-AGI/PhysResearch/blob/main/docs/hardware.md) |
+| Solve your first problem end-to-end (heat equation, checked against the exact answer) | [Tutorial 1: the heat equation](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tutorial1.md) |
+| Solve *your own* equation, not one from the built-in list | [Tutorial 2: register your own PDE](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tutorial2.md) |
+| Put boundary conditions on a non-rectangular domain | [Boundary conditions and geometry](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_b_and_g.md) |
+| Learn Hamiltonian/Lagrangian dynamics or symplectic flow maps | [Hamiltonian and Lagrangian models](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_h_and_l.md) |
+| Work on meshes and point clouds | [Graph neural networks](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_i_g_d.md#graph-neural-networks) |
+| Map input functions to solutions (operator learning) | [Integral equations and operator learning](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_i_g_d.md#deeponet) |
+| Solve Volterra or Fredholm integral equations | [Integral equations and operator learning](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_i_g_d.md#integro-differential-equations) |
+| Fit an unknown coefficient (diffusivity, coupling, …) to measurements | [Inverse problems](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_inv.md) |
+| Decide whether a trained network is right, including conservation laws and symmetries | [Validating a solution](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_val.md) |
+| Use a ready-made reference: spin chains, QFT, lattice Monte Carlo, band structure, optics, fluids, N-body | [Domain toolkits](https://github.com/MS-AGI/PhysResearch/blob/main/docs/domains.md) |
+| Use units, eigen-solvers, classical numerics, experimental data or uncertainties | [Tools](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tools.md) |
+| Look up a built-in equation, its sign conventions and its field ordering | [Equation reference](https://github.com/MS-AGI/PhysResearch/blob/main/docs/reference.md) |
+| Look up a numerical or machine-learning term | [Glossary](https://github.com/MS-AGI/PhysResearch/blob/main/docs/glossary.md) |
+| Fix an error or a bad result | [Troubleshooting](https://github.com/MS-AGI/PhysResearch/blob/main/docs/troubleshooting.md) |
 
 ## Tools
 
@@ -48,27 +48,27 @@ Neural and classical methods, data analysis and symbolic work are all tools for 
 
 | Tool | What it does | Read |
 | --- | --- | --- |
-| **Define equations** | 59 built-in equations, or your own in Python, LaTeX or tensor notation; action to Euler-Lagrange equations | [Define equations](docs/reference.md) |
-| **Describe domains** | Signed-distance geometry, CSG, imported meshes, mixed boundary conditions | [Describe domains](docs/guide_b_and_g.md) |
-| **Neural solvers** | PINN, Fourier Neural Operator, spectral-element operator, Deep Ritz, with `AutoOptimizer`, on PyTorch, JAX, TensorFlow or Paddle | [Neural solvers](docs/tutorial1.md) |
-| **Classical solvers** | `autosolve`, finite elements, shock-capturing finite volume, stiff steppers; Dedalus and other external adapters | [Classical solvers](docs/tools.md#classical-numerics) |
-| **Structured neural models** | Hamiltonian, Lagrangian and symplectic networks | [Structured neural models](docs/guide_h_and_l.md) |
-| **Operators, graphs, integral equations** | DeepONet, graph neural networks, Volterra and Fredholm solvers | [Operators, graphs, integral equations](docs/guide_i_g_d.md) |
-| **Spectra and stability** | Eigenmodes, band structures, dispersion, scattering, resonances | [Spectra and stability](docs/tools.md#spectra-and-eigenvalues) |
-| **Bifurcations and asymptotics** | Continuation, Floquet multipliers, series expansions, WKB, multiple scales | [Bifurcations and asymptotics](docs/tools.md#continuation-and-asymptotics) |
-| **Design and control** | Adjoint gradients, topology optimisation, optimal control | [Design and control](docs/tools.md#classical-numerics) |
-| **Inverse problems** | Fit unknown coefficients and fields to measurements | [Inverse problems](docs/guide_inv.md) |
-| **Equation discovery** | Sparse inference of an evolution equation from gridded data | [Equation discovery](docs/discovery.md) |
-| **Experimental data** | Instrument readers, preprocessing, signal analysis, fitting, experiment design | [Experimental data](docs/tools.md#experimental-data) |
-| **Uncertainty** | Fisher, profile likelihood, bootstrap, MCMC, error propagation | [Uncertainty](docs/tools.md#uncertainty-quantification) |
-| **Units** | Quantities, constants, dimension checks, nondimensionalisation | [Units](docs/tools.md#units-and-dimensions) |
-| **Verification** | Cross-validation, conservation, constraint and symmetry checks | [Verification](docs/guide_val.md) |
-| **Domain toolkits** | Quantum, QFT, statistical mechanics, optics, fluids, plasma, N-body, cosmology | [Domain toolkits](docs/domains.md) |
-| **Simulate and visualise** | Formula plotting, ODEs, N-D plots, animation, WorkBench | [Simulate and visualise](docs/simulator.md) |
+| **Define equations** | 59 built-in equations, or your own in Python, LaTeX or tensor notation; action to Euler-Lagrange equations | [Define equations](https://github.com/MS-AGI/PhysResearch/blob/main/docs/reference.md) |
+| **Describe domains** | Signed-distance geometry, CSG, imported meshes, mixed boundary conditions | [Describe domains](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_b_and_g.md) |
+| **Neural solvers** | PINN, Fourier Neural Operator, spectral-element operator, Deep Ritz, with `AutoOptimizer`, on PyTorch, JAX, TensorFlow or Paddle | [Neural solvers](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tutorial1.md) |
+| **Classical solvers** | `autosolve`, finite elements, shock-capturing finite volume, stiff steppers; Dedalus and other external adapters | [Classical solvers](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tools.md#classical-numerics) |
+| **Structured neural models** | Hamiltonian, Lagrangian and symplectic networks | [Structured neural models](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_h_and_l.md) |
+| **Operators, graphs, integral equations** | DeepONet, graph neural networks, Volterra and Fredholm solvers | [Operators, graphs, integral equations](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_i_g_d.md) |
+| **Spectra and stability** | Eigenmodes, band structures, dispersion, scattering, resonances | [Spectra and stability](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tools.md#spectra-and-eigenvalues) |
+| **Bifurcations and asymptotics** | Continuation, Floquet multipliers, series expansions, WKB, multiple scales | [Bifurcations and asymptotics](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tools.md#continuation-and-asymptotics) |
+| **Design and control** | Adjoint gradients, topology optimisation, optimal control | [Design and control](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tools.md#classical-numerics) |
+| **Inverse problems** | Fit unknown coefficients and fields to measurements | [Inverse problems](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_inv.md) |
+| **Equation discovery** | Sparse inference of an evolution equation from gridded data | [Equation discovery](https://github.com/MS-AGI/PhysResearch/blob/main/docs/discovery.md) |
+| **Experimental data** | Instrument readers, preprocessing, signal analysis, fitting, experiment design | [Experimental data](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tools.md#experimental-data) |
+| **Uncertainty** | Fisher, profile likelihood, bootstrap, MCMC, error propagation | [Uncertainty](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tools.md#uncertainty-quantification) |
+| **Units** | Quantities, constants, dimension checks, nondimensionalisation | [Units](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tools.md#units-and-dimensions) |
+| **Verification** | Cross-validation, conservation, constraint and symmetry checks | [Verification](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_val.md) |
+| **Domain toolkits** | Quantum, QFT, statistical mechanics, optics, fluids, plasma, N-body, cosmology | [Domain toolkits](https://github.com/MS-AGI/PhysResearch/blob/main/docs/domains.md) |
+| **Simulate and visualise** | Formula plotting, ODEs, N-D plots, animation, WorkBench | [Simulate and visualise](https://github.com/MS-AGI/PhysResearch/blob/main/docs/simulator.md) |
 
 ---
 
-> **Two views of this README:** [For physicists](#part-1-for-physicists) · [For scientific-ML practitioners](#part-2-for-scientific-ml-practitioners). (The interactive toggle is on the [project site](https://ms-agi.github.io/PhysResearch/).)
+> **Two views of this README:** [For physicists](https://github.com/MS-AGI/PhysResearch#part-1-for-physicists) · [For scientific-ML practitioners](https://github.com/MS-AGI/PhysResearch#part-2-for-scientific-ml-practitioners). (The interactive toggle is on the [project site](https://ms-agi.github.io/PhysResearch/).)
 
 # Part 1: For physicists
 
@@ -136,7 +136,7 @@ The same name works in `ProblemSpec(pde_name="heat", ...)` and in
 | Electromagnetism | `maxwell`, `maxwell_te`, `maxwell_tm`, `maxwell_1d`, `maxwell_electrostatic`, `maxwell_magnetostatic` |
 | Integro-differential | `integro_differential` |
 
-The [equation table](docs/equations.md) lists the implemented form, outputs,
+The [equation table](https://github.com/MS-AGI/PhysResearch/blob/main/docs/equations.md) lists the implemented form, outputs,
 coordinate order and unit convention of every entry.
 
 ### The demanding ones, explained
@@ -154,7 +154,7 @@ geometric (c = G = 1) by default. Two practical notes from the source: this is
 the heaviest residual in the library (use small collocation batches or
 `diff_mode="forward"`), and an untrained network gives a degenerate metric, so
 parameterise g = η + h(x) with h starting near zero.
-[`schwarzschild_einstein_residual.py`](examples/schwarzschild_einstein_residual.py)
+[`schwarzschild_einstein_residual.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/schwarzschild_einstein_residual.py)
 fits a Schwarzschild exterior this way.
 
 **Dirac equation** (`dirac`). The Hamiltonian form
@@ -163,15 +163,15 @@ the four-component spinor uses the standard Dirac representation. Each complex
 component is stored as an interleaved real and imaginary pair, so a 3+1-D
 network has eight outputs `[u1, v1, …, u4, v4]` at points `[x, y, z, t]`.
 Mass, ħ and c are keyword arguments.
-[`dirac_eqn.py`](examples/dirac_eqn.py)
+[`dirac_eqn.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/dirac_eqn.py)
 trains against an exact plane wave.
 
 **Maxwell.** Registered from its equations, with sources included as fields.
-[`maxwell_latex_register.py`](examples/maxwell_latex_register.py)
+[`maxwell_latex_register.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/maxwell_latex_register.py)
 writes all eight component equations (Gauss, Ampère–Maxwell, no magnetic
 charge, Faraday) in LaTeX and registers them in one call. A hand-written 1-D
 version is in
-[`maxwell_animation.py`](examples/maxwell_animation.py).
+[`maxwell_animation.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/maxwell_animation.py).
 
 **Quantum gases and relativistic fluids.** `bose_einstein` is the
 Gross–Pitaevskii equation with an optional trap, `fermi_gas` closes the fluid
@@ -221,7 +221,7 @@ identities; PhysResearch expands the components and differentiates them with the
 backend. Symmetric, antisymmetric and Riemann tensors are packed into their
 independent channels, `connections="levi-civita"` derives the Christoffel symbols
 from the metric, and `time_coordinate="t"` matches the solvers' point order;
-see [`gravitational_waves_tensor.py`](examples/gravitational_waves_tensor.py)
+see [`gravitational_waves_tensor.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/gravitational_waves_tensor.py)
 for linearized gravity on a symmetric `h_{mu nu}`. Gamma matrices, tetrads and
 other connections stay explicit data that you supply.
 
@@ -364,7 +364,7 @@ the planner.
 
 Then you supply the sample points and train. The shipped examples show the
 whole pattern with the plan applied end to end (via
-[`examples/tutorial_heat_equation.py`](examples/tutorial_heat_equation.py)):
+[`examples/tutorial_heat_equation.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/tutorial_heat_equation.py)):
 
 ```python
 from physresearch.trainer import Trainer
@@ -378,7 +378,7 @@ history = trainer.train(save_path="checkpoints/heat.npz")
 
 Boundary conditions can come from a `BoundaryConditionSet` over any geometry
 (sampled on the real boundary), or be given as explicit points and values as
-in [Tutorial 1](docs/tutorial1.md). `train` logs `pde=`, `bc=`, `ic=` (and `data=`)
+in [Tutorial 1](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tutorial1.md). `train` logs `pde=`, `bc=`, `ic=` (and `data=`)
 separately, optionally shows a live terminal dashboard, and can write a PDF
 training report.
 
@@ -408,7 +408,7 @@ A `BoundaryConditionSet` attaches Dirichlet, Neumann, Robin or periodic
 conditions to any region (`face_region(axis, side)`, `everywhere`, or your own
 predicate), each with its own value function. Hard constraints can also build
 a condition into the ansatz so it holds exactly.
-See [Boundaries and geometry](docs/guide_b_and_g.md).
+See [Boundaries and geometry](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_b_and_g.md).
 
 ## 4. Beyond a forward solve
 
@@ -433,7 +433,7 @@ print(trainer.coefficients["alpha"])
 
 `TrainableField` learns a coefficient that varies in space. The measurements
 must actually determine the coefficient; see
-[Inverse problems](docs/guide_inv.md).
+[Inverse problems](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_inv.md).
 
 ### Discover the equation from field data
 
@@ -451,7 +451,7 @@ print(result.to_latex())
 residual = result.to_residual(backend)    # use the discovered law like any other
 ```
 
-See [Data-to-PDE discovery](docs/discovery.md).
+See [Data-to-PDE discovery](https://github.com/MS-AGI/PhysResearch/blob/main/docs/discovery.md).
 
 For data that depend on time only, `discover_ode` in `physresearch.core` does the same for a sparse polynomial ODE system, first or second order in time, and its result has a `simulate` method to roll the discovered model out. It needs only NumPy and SciPy.
 
@@ -462,14 +462,14 @@ scalar Hamiltonian H(q, p), `LNN` a Lagrangian L(q, q̇), and `SympNet` a
 symplectic map, so the structure comes from how the network is differentiated
 rather than from a penalty. Field Lagrangians use `LagrangianFieldNetwork`
 with an Euler–Lagrange residual. `DeepRitz` minimises an energy functional.
-See [Hamiltonian and Lagrangian models](docs/guide_h_and_l.md).
+See [Hamiltonian and Lagrangian models](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_h_and_l.md).
 
 ### Integral equations, operators and meshes
 
 `physresearch.integro` solves Volterra and Fredholm equations classically and with
 PINNs. `build_deeponet` learns operators from input functions to solutions.
 `build_gnn` and `knn_graph` handle meshes and point clouds. See
-[Integral equations](docs/guide_i_g_d.md) and [Graph neural networks](docs/guide_i_g_d.md#graph-neural-networks).
+[Integral equations](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_i_g_d.md) and [Graph neural networks](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_i_g_d.md#graph-neural-networks).
 
 ### Reference domain toolkits
 
@@ -480,7 +480,7 @@ building blocks, lattice Monte Carlo, SDEs and Fokker-Planck, band topology,
 optics, fluids and plasma, N-body dynamics, and cosmology. Use them as independent
 references for a trained network, or as a source of data.
 Import one area at a time (`from physresearch.domains import quantum`). See
-[Domain toolkits](docs/domains.md).
+[Domain toolkits](https://github.com/MS-AGI/PhysResearch/blob/main/docs/domains.md).
 
 ## 5. Check the answer inside the same workflow
 
@@ -515,7 +515,7 @@ drift in time, or along a trajectory with `check_conservation_trajectory`),
 Each returns a PASS/FAIL report with the numbers behind it. A
 `GriddedSolution` accepts plain arrays, a callable or `autosolve` output, and
 only NumPy and SciPy are needed.
-[Validating a solution](docs/guide_val.md#check-the-physics-with-physresearchverification) lists the checks.
+[Validating a solution](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_val.md#check-the-physics-with-physresearchverification) lists the checks.
 
 ## 6. Installation, backends and tools
 
@@ -548,30 +548,30 @@ and can run them against a local runtime started with `physresearch-workbench`
 
 | I want to… | Read |
 | --- | --- |
-| plot an equation or explore special functions interactively | [Simulator and graphing dashboard](docs/simulator.md) |
-| see how a physical problem maps onto PhysResearch, and when to trust a result | [Concepts](docs/concepts.md) |
-| solve a first problem, checked against its exact answer | [Tutorial 1: the heat equation](docs/tutorial1.md) |
-| solve my own equation, from Python, LaTeX or tensor notation | [Tutorial 2: register your own PDE](docs/tutorial2.md) |
-| use a non-rectangular domain or mixed boundary conditions | [Boundaries and geometry](docs/guide_b_and_g.md) |
-| fit an unknown coefficient (diffusivity, wave speed, coupling) to data | [Inverse problems](docs/guide_inv.md) |
-| infer a governing equation from gridded field measurements | [Data-to-PDE discovery](docs/discovery.md) |
-| learn Hamiltonian or Lagrangian dynamics, or symplectic flow maps | [Hamiltonian and Lagrangian models](docs/guide_h_and_l.md) |
-| solve Volterra or Fredholm integral equations | [Integral equations](docs/guide_i_g_d.md) |
-| work on meshes and point clouds | [Graph neural networks](docs/guide_i_g_d.md#graph-neural-networks) |
-| decide whether a result is right, including conservation laws and symmetries | [Validating a solution](docs/guide_val.md) |
-| use a ready-made reference: spin chains, QFT, lattice Monte Carlo, band structure, optics, fluids, N-body | [Domain toolkits](docs/domains.md) |
-| use units, spectra, finite elements, continuation, data fitting or error bars | [Tools](docs/tools.md) |
-| look up an equation and its conventions | [Equation reference](docs/reference.md) |
-| fit training to my GPU or CPU | [Hardware-aware training](docs/hardware.md) |
-| run a ready-made script | [Runnable examples](docs/examples.md) |
-| decode a numerical or ML term | [Glossary](docs/glossary.md) |
-| fix an error or a bad result | [Troubleshooting](docs/troubleshooting.md) |
+| plot an equation or explore special functions interactively | [Simulator and graphing dashboard](https://github.com/MS-AGI/PhysResearch/blob/main/docs/simulator.md) |
+| see how a physical problem maps onto PhysResearch, and when to trust a result | [Concepts](https://github.com/MS-AGI/PhysResearch/blob/main/docs/concepts.md) |
+| solve a first problem, checked against its exact answer | [Tutorial 1: the heat equation](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tutorial1.md) |
+| solve my own equation, from Python, LaTeX or tensor notation | [Tutorial 2: register your own PDE](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tutorial2.md) |
+| use a non-rectangular domain or mixed boundary conditions | [Boundaries and geometry](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_b_and_g.md) |
+| fit an unknown coefficient (diffusivity, wave speed, coupling) to data | [Inverse problems](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_inv.md) |
+| infer a governing equation from gridded field measurements | [Data-to-PDE discovery](https://github.com/MS-AGI/PhysResearch/blob/main/docs/discovery.md) |
+| learn Hamiltonian or Lagrangian dynamics, or symplectic flow maps | [Hamiltonian and Lagrangian models](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_h_and_l.md) |
+| solve Volterra or Fredholm integral equations | [Integral equations](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_i_g_d.md) |
+| work on meshes and point clouds | [Graph neural networks](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_i_g_d.md#graph-neural-networks) |
+| decide whether a result is right, including conservation laws and symmetries | [Validating a solution](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_val.md) |
+| use a ready-made reference: spin chains, QFT, lattice Monte Carlo, band structure, optics, fluids, N-body | [Domain toolkits](https://github.com/MS-AGI/PhysResearch/blob/main/docs/domains.md) |
+| use units, spectra, finite elements, continuation, data fitting or error bars | [Tools](https://github.com/MS-AGI/PhysResearch/blob/main/docs/tools.md) |
+| look up an equation and its conventions | [Equation reference](https://github.com/MS-AGI/PhysResearch/blob/main/docs/reference.md) |
+| fit training to my GPU or CPU | [Hardware-aware training](https://github.com/MS-AGI/PhysResearch/blob/main/docs/hardware.md) |
+| run a ready-made script | [Runnable examples](https://github.com/MS-AGI/PhysResearch/blob/main/docs/examples.md) |
+| decode a numerical or ML term | [Glossary](https://github.com/MS-AGI/PhysResearch/blob/main/docs/glossary.md) |
+| fix an error or a bad result | [Troubleshooting](https://github.com/MS-AGI/PhysResearch/blob/main/docs/troubleshooting.md) |
 
 ## More
 
-[Runnable examples](docs/examples.md) · [Visualization and animation](#visualization-and-animation) (N-dimensional slicing, projection, isosurfaces and time-sweep animation) · [PhysResearch WorkBench](https://physai-workbench.vercel.app) (interactive dashboard: simulator, inverse fitting and discovery) · [Citation](#citation)
+[Runnable examples](https://github.com/MS-AGI/PhysResearch/blob/main/docs/examples.md) · [Visualization and animation](https://github.com/MS-AGI/PhysResearch#visualization-and-animation) (N-dimensional slicing, projection, isosurfaces and time-sweep animation) · [PhysResearch WorkBench](https://physai-workbench.vercel.app) (interactive dashboard: simulator, inverse fitting and discovery) · [Citation](https://github.com/MS-AGI/PhysResearch#citation)
 
-The full documentation starts at [docs/index.md](docs/index.md).
+The full documentation starts at [docs/index.md](https://github.com/MS-AGI/PhysResearch/blob/main/docs/index.md).
 
 ---
 
@@ -596,21 +596,21 @@ An open-source, multi-backend framework built on Physics-Informed Neural Network
 
 **PhysResearch** is a research framework for physics and mathematics, centred on differential equations, built around the physics rather than around any single method or framework. It defines equations (a registry of 59, plus LaTeX and tensor-notation input), solves them with neural methods (**PINNs**, **FNOs**, **USENO**, Deep Ritz, Hamiltonian/Lagrangian/symplectic networks) or classical solvers (Dedalus, embedded-boundary finite differences, optional native adapters), fits coefficients and discovers equations from data, and cross-checks the results. The neural methods share a backend abstraction spanning **PyTorch, JAX, TensorFlow, and PaddlePaddle**, so the same governing equation, domain, and boundary/initial conditions can be trained through one interface regardless of which framework a lab, cluster, or paper already standardizes on.
 
-The library is organized around the physics problem, not the network architecture: a [**registry of 59 governing equations**](#governing-equations), alongside an [**inbuilt LaTeX to Residual pipeline**](#register-a-pde-from-latex-and-solve-it-with-autosolve) and **traditional custom PDEs write option** — elliptic and parabolic PDEs, the compressible and incompressible Navier–Stokes and Euler systems, the linear and nonlinear Schrödinger equation, reaction–diffusion and pattern-formation systems, stochastic/kinetic (Fokker–Planck) equations, and relativistic and quantum-field residuals spanning the Dirac equation, the Einstein field equations, and quantum-gas statistics — an **SDF/CSG-based arbitrary-geometry system** for domains beyond a box or ball, a heuristic **AutoOptimizer** that reads the order, nonlinearity, and stiffness of a chosen equation to size the network and pick a training schedule, and [**inbuilt independent numerical cross-validation**](#numerical-cross-validation) through **AutoSolve(automatically handles most PDEs solving)** or **inbuilt Dedalus**, embedded-boundary finite differences, or optional **native solver** adapters(**Meep, Fipy, Cupy, Fenics**)
+The library is organized around the physics problem, not the network architecture: a [**registry of 59 governing equations**](https://github.com/MS-AGI/PhysResearch#governing-equations), alongside an [**inbuilt LaTeX to Residual pipeline**](https://github.com/MS-AGI/PhysResearch#register-a-pde-from-latex-and-solve-it-with-autosolve) and **traditional custom PDEs write option** — elliptic and parabolic PDEs, the compressible and incompressible Navier–Stokes and Euler systems, the linear and nonlinear Schrödinger equation, reaction–diffusion and pattern-formation systems, stochastic/kinetic (Fokker–Planck) equations, and relativistic and quantum-field residuals spanning the Dirac equation, the Einstein field equations, and quantum-gas statistics — an **SDF/CSG-based arbitrary-geometry system** for domains beyond a box or ball, a heuristic **AutoOptimizer** that reads the order, nonlinearity, and stiffness of a chosen equation to size the network and pick a training schedule, and [**inbuilt independent numerical cross-validation**](https://github.com/MS-AGI/PhysResearch#numerical-cross-validation) through **AutoSolve(automatically handles most PDEs solving)** or **inbuilt Dedalus**, embedded-boundary finite differences, or optional **native solver** adapters(**Meep, Fipy, Cupy, Fenics**)
 
 ### What's actually here
 
-* **59 governing equations**, spanning elliptic/static problems, diffusion–reaction systems, hyperbolic/wave equations, nonlinear transport, fluid dynamics, quantum and dispersive systems, kinetic/probabilistic equations, excitable media, and relativistic/quantum-field theory (general relativity, the Dirac equation, quantum-gas statistics, phonon transport) — see [Governing Equations](#governing-equations) below, and [Planned Equations](#planned-equations) for what's coming next.
+* **59 governing equations**, spanning elliptic/static problems, diffusion–reaction systems, hyperbolic/wave equations, nonlinear transport, fluid dynamics, quantum and dispersive systems, kinetic/probabilistic equations, excitable media, and relativistic/quantum-field theory (general relativity, the Dirac equation, quantum-gas statistics, phonon transport) — see [Governing Equations](https://github.com/MS-AGI/PhysResearch#governing-equations) below, and [Planned Equations](https://github.com/MS-AGI/PhysResearch#planned-equations) for what's coming next.
 * **Eight model families**: a message-passing graph neural network (`physresearch.models.gnn`), a Fourier-feature PINN (`physresearch.models.pinn`), a Fourier Neural Operator (`physresearch.models.fno`, following Li et al., 2020), a Chebyshev-basis Unified Spectral Element Neural Operator (`physresearch.models.spectral_element` / `spectralpinn`), a Hamiltonian Neural Network (scalar energy with its canonical vector field), a Lagrangian Neural Network (learned scalar Lagrangian with Euler–Lagrange acceleration), a Symplectic Neural Network (structure-preserving fixed-step flow map), and Deep Ritz networks for minimizing variational energy functionals. Field LNN supports structured fields through a user-supplied first-order Lagrangian density and Euler–Lagrange residual. HNN/SympNet can model spatially discretized or modal field phase space using canonical field/momentum packing helpers. Deep Ritz supports scalar or structured vector, spinor, and tensor fields over any coordinate dimension. HNN/LNN supervised dynamics use the shared `Trainer`; field-LNN residuals use its collocation path; SympNet trajectory fitting uses `SympNetTrainer`; Deep Ritz uses `DeepRitzTrainer`.
 * **`AutoOptimizer`**: reads equation order, nonlinearity, and stiffness to emit a frozen `RuntimeConfig` — learning rate, optimizer choice (Adam, with an optional L-BFGS fine-tuning phase), collocation-point density, residual/boundary loss weighting, warm-up/curriculum schedule, network width and depth, and float32 vs. float64 precision.
-* **Hardware-aware planning** (opt-in): `AutoOptimizer(backend, hardware="auto")` fits collocation points, batch size and network size to the device's free memory, adapts float64/TF32 to what the device supports, and sets container-aware CPU threads; `get_backend(name, device="auto")` picks the best device, and `physresearch.calibrate_hardware()` can measure fp64 throughput. See [Hardware-aware training](docs/hardware.md).
+* **Hardware-aware planning** (opt-in): `AutoOptimizer(backend, hardware="auto")` fits collocation points, batch size and network size to the device's free memory, adapts float64/TF32 to what the device supports, and sets container-aware CPU threads; `get_backend(name, device="auto")` picks the best device, and `physresearch.calibrate_hardware()` can measure fp64 throughput. See [Hardware-aware training](https://github.com/MS-AGI/PhysResearch/blob/main/docs/hardware.md).
 * **Arbitrary geometry via signed distance functions**: primitives (box, ball, cylinder, half-space, ellipsoid, torus, capsule, 2-D polygon), CSG combinators (`union`, `intersection`, `difference`, `smooth_union`, `invert`), user-defined SDFs as plain Python callables, and mesh import (`.stl`/`.obj`/`.ply`/`.off`) — with a `BoundaryConditionSet` attaching Dirichlet, Neumann, Robin, or periodic conditions to arbitrary regions of the boundary (`face_region`, `everywhere`, or a custom predicate).
-* **Numerical cross-validation**, not only closed forms: `Trainer.cross_validate(...)` compares model outputs with independent Dedalus, embedded-boundary finite-difference, or optional native solver results. See [Numerical Cross-Validation](#numerical-cross-validation).
-* **Verification of the physics, not only the residual**: `physresearch.verification` measures conservation-law drift over time and along trajectories (energy, norm, momentum, angular momentum, Runge-Lenz, continuity equations), constraint violations (`div B = 0`, Gauss's law, Lorenz, Coulomb and de Donder gauges, the Einstein equations and constraints), and symmetry (Lie point symmetries of an equation, equivariance and gauge invariance of a field, invariant-by-construction features). It runs on a `GriddedSolution` built from arrays, a callable or `autosolve` output, needs only NumPy and SciPy, and returns PASS/FAIL reports. See [Validating a solution](docs/guide_val.md#check-the-physics-with-physresearchverification).
-* **Reference domain toolkits** (`physresearch.domains`, NumPy/SciPy only): angular-momentum algebra (Clebsch-Gordan, Wigner symbols and D-matrices, harmonics, multipoles), quantum mechanics (exact diagonalisation, density matrices, Lindblad, circuits, MPS/DMRG, variational Monte Carlo), quantum field theory (Dirac algebra, spinor-helicity, tree amplitudes, one-loop and running couplings, lattice gauge theory), particle kinematics and phase space, lattice statistical mechanics, SDEs and Fokker-Planck, band structure and topology, optics, fluids/MHD/Vlasov/Navier-Stokes, N-body and molecular dynamics, and cosmology with stellar structure and geodesics. Import one area at a time, for example `from physresearch.domains import quantum`. See [Domain toolkits](docs/domains.md).
-* **Inverse coefficient fitting**: `TrainableCoefficient` jointly estimates one or more scalar parameters with the solution PINN from observations. The Workbench exposes this task for built-in PDEs, custom registered PDEs, and supported LaTeX equations; selected residual parameters must be read during evaluation. See [Inverse problems](docs/guide_inv.md).
-* **Data-to-PDE discovery**: `physresearch.core.discovery.discover_pde(...)` estimates sparse evolution equations and coefficients from gridded measurements, using a weak form for noisy data or derivative-based strong form for cleaner/non-conservative cases. Results include held-out error diagnostics and can be converted into a PhysResearch residual. The Workbench has a discovery task for uniform grids; the Python API also supports advanced coordinate handling. See [Data-to-PDE discovery](docs/discovery.md).
-* **Physics-focused visualization and animation**: loss-history, residual-field, spectrum, and 1-D/2-D solution plots, plus a dedicated N-dimensional toolkit — slicing, projection, volumetric isosurface rendering, and time or parameter-sweep animation — for fields with three, four, or more axes. See [Visualization and Animation](#visualization-and-animation).
+* **Numerical cross-validation**, not only closed forms: `Trainer.cross_validate(...)` compares model outputs with independent Dedalus, embedded-boundary finite-difference, or optional native solver results. See [Numerical Cross-Validation](https://github.com/MS-AGI/PhysResearch#numerical-cross-validation).
+* **Verification of the physics, not only the residual**: `physresearch.verification` measures conservation-law drift over time and along trajectories (energy, norm, momentum, angular momentum, Runge-Lenz, continuity equations), constraint violations (`div B = 0`, Gauss's law, Lorenz, Coulomb and de Donder gauges, the Einstein equations and constraints), and symmetry (Lie point symmetries of an equation, equivariance and gauge invariance of a field, invariant-by-construction features). It runs on a `GriddedSolution` built from arrays, a callable or `autosolve` output, needs only NumPy and SciPy, and returns PASS/FAIL reports. See [Validating a solution](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_val.md#check-the-physics-with-physresearchverification).
+* **Reference domain toolkits** (`physresearch.domains`, NumPy/SciPy only): angular-momentum algebra (Clebsch-Gordan, Wigner symbols and D-matrices, harmonics, multipoles), quantum mechanics (exact diagonalisation, density matrices, Lindblad, circuits, MPS/DMRG, variational Monte Carlo), quantum field theory (Dirac algebra, spinor-helicity, tree amplitudes, one-loop and running couplings, lattice gauge theory), particle kinematics and phase space, lattice statistical mechanics, SDEs and Fokker-Planck, band structure and topology, optics, fluids/MHD/Vlasov/Navier-Stokes, N-body and molecular dynamics, and cosmology with stellar structure and geodesics. Import one area at a time, for example `from physresearch.domains import quantum`. See [Domain toolkits](https://github.com/MS-AGI/PhysResearch/blob/main/docs/domains.md).
+* **Inverse coefficient fitting**: `TrainableCoefficient` jointly estimates one or more scalar parameters with the solution PINN from observations. The Workbench exposes this task for built-in PDEs, custom registered PDEs, and supported LaTeX equations; selected residual parameters must be read during evaluation. See [Inverse problems](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_inv.md).
+* **Data-to-PDE discovery**: `physresearch.core.discovery.discover_pde(...)` estimates sparse evolution equations and coefficients from gridded measurements, using a weak form for noisy data or derivative-based strong form for cleaner/non-conservative cases. Results include held-out error diagnostics and can be converted into a PhysResearch residual. The Workbench has a discovery task for uniform grids; the Python API also supports advanced coordinate handling. See [Data-to-PDE discovery](https://github.com/MS-AGI/PhysResearch/blob/main/docs/discovery.md).
+* **Physics-focused visualization and animation**: loss-history, residual-field, spectrum, and 1-D/2-D solution plots, plus a dedicated N-dimensional toolkit — slicing, projection, volumetric isosurface rendering, and time or parameter-sweep animation — for fields with three, four, or more axes. See [Visualization and Animation](https://github.com/MS-AGI/PhysResearch#visualization-and-animation).
 * **Multi-backend by construction**, not by wrapping one framework: `AbstractBackend` fixes the tensor/autodiff/optimizer surface, and `TorchBackend`, `JAXBackend`, `TensorFlowBackend`, and `PaddleBackend` each implement it, so residuals and losses are written once against the abstraction and run correctly on all four.
 * **Optional, consent-gated extras**: a live terminal training dashboard (`rich`) with an optional local-LLM chat side panel (`llama-cpp-python`); completed runs also produce a PDF with total and per-term loss curves and a target-convergence summary (`physresearch_training_report.pdf` by default). A bundled Conda installer provides Dedalus, FiPy, FEniCS, FEniCSx, Meep, and CuPy — nothing installs on `pip install`/`import physresearch`; setup is user-invoked and stays inert in CI/headless environments.
 
@@ -649,7 +649,7 @@ Python ≥ 3.9. Optional native solvers use compiled dependencies such as MPI an
 
 On the first `import physresearch` of a bare install (no backend, classical solver or Workbench runtime), PhysResearch prints a one-time notice listing the three choices; it installs nothing without a typed yes. Set `PHYSRESEARCH_NO_SETUP_NOTICE=1` to hide it, and `PHYSRESEARCH_NO_SOLVER_NOTICE=1` to hide the classical-solver reminder.
 
-> **JAX users:** install via the `jax` extra (or `requirements.txt`) rather than an unpinned `pip install jax flax` — see [Backend Notes](#backend-notes) for why the pin matters.
+> **JAX users:** install via the `jax` extra (or `requirements.txt`) rather than an unpinned `pip install jax flax` — see [Backend Notes](https://github.com/MS-AGI/PhysResearch#backend-notes) for why the pin matters.
 
 ---
 
@@ -708,7 +708,7 @@ These runnable examples show user-registered Maxwell and Einstein residuals, a w
 
 ### 1. Register Maxwell's equations and animate the field
 
-This example registers a one-dimensional vacuum Maxwell system with `register_pde`, trains six field outputs, and animates the transverse electric field `Ey`. See [examples/maxwell_animation.py](examples/maxwell_animation.py).
+This example registers a one-dimensional vacuum Maxwell system with `register_pde`, trains six field outputs, and animates the transverse electric field `Ey`. See [examples/maxwell_animation.py](https://github.com/MS-AGI/PhysResearch/blob/main/examples/maxwell_animation.py).
 
 ~~~bash
 python examples/maxwell_animation.py
@@ -716,7 +716,7 @@ python examples/maxwell_animation.py
 
 ### 2. Solve the wave equation and cross-validate
 
-This example trains the first-order state `(u, v)` for the wave equation and compares both fields with an independent Dedalus solve. It requires the Conda solver environment: run `python -m physresearch.solver_setup`, activate `physresearch-solvers`, install PhysResearch there with `python -m pip install "physresearch[torch]"`, then run the command below. See [examples/wave_cross_validation.py](examples/wave_cross_validation.py).
+This example trains the first-order state `(u, v)` for the wave equation and compares both fields with an independent Dedalus solve. It requires the Conda solver environment: run `python -m physresearch.solver_setup`, activate `physresearch-solvers`, install PhysResearch there with `python -m pip install "physresearch[torch]"`, then run the command below. See [examples/wave_cross_validation.py](https://github.com/MS-AGI/PhysResearch/blob/main/examples/wave_cross_validation.py).
 
 ~~~bash
 python examples/wave_cross_validation.py
@@ -724,7 +724,7 @@ python examples/wave_cross_validation.py
 
 ### 3. Fit a Schwarzschild exterior with the Einstein field residual
 
-This example trains `einstein_field` against the exact isotropic-coordinate Schwarzschild vacuum metric on a spatial region outside the horizon. It is a Schwarzschild exterior spacetime example, not a cosmological model. See [examples/schwarzschild_einstein_residual.py](examples/schwarzschild_einstein_residual.py).
+This example trains `einstein_field` against the exact isotropic-coordinate Schwarzschild vacuum metric on a spatial region outside the horizon. It is a Schwarzschild exterior spacetime example, not a cosmological model. See [examples/schwarzschild_einstein_residual.py](https://github.com/MS-AGI/PhysResearch/blob/main/examples/schwarzschild_einstein_residual.py).
 
 ~~~bash
 python examples/schwarzschild_einstein_residual.py
@@ -732,7 +732,7 @@ python examples/schwarzschild_einstein_residual.py
 
 ### 4. Learn a Hamiltonian system with HNN and SympNet
 
-This harmonic-oscillator example checks the canonical signs `q_dot = dH/dp` and `p_dot = -dH/dq`. The HNN learns the vector field through the shared `Trainer`; the SympNet learns exact fixed-step trajectory maps with whole trajectories held out for validation. See [examples/hamiltonian_dynamics.py](examples/hamiltonian_dynamics.py).
+This harmonic-oscillator example checks the canonical signs `q_dot = dH/dp` and `p_dot = -dH/dq`. The HNN learns the vector field through the shared `Trainer`; the SympNet learns exact fixed-step trajectory maps with whole trajectories held out for validation. See [examples/hamiltonian_dynamics.py](https://github.com/MS-AGI/PhysResearch/blob/main/examples/hamiltonian_dynamics.py).
 
 ~~~bash
 python examples/hamiltonian_dynamics.py
@@ -812,7 +812,7 @@ history = trainer.train()
 print("Estimated diffusivity:", trainer.coefficients["alpha"])
 ```
 
-See [examples/inverse_heat_diffusivity.py](examples/inverse_heat_diffusivity.py) for a complete synthetic heat-equation example. `TrainableField` instead learns a coordinate-dependent coefficient network; for example, use `TrainableField("alpha", initial=0.2, input_dims=(0,), positive=True)` for a positive `alpha(x)` when the first residual input column is `x`, and query its values with `trainer.field_values("alpha", points)`. A field is passed to the residual as a per-point tensor, so the residual must combine it elementwise with its per-point quantities. For variational inverse problems, `DeepRitzTrainer` accepts the same scalar/field definitions when its energy density uses the supplied `coefficients` mapping; observations are required to identify unknowns.
+See [examples/inverse_heat_diffusivity.py](https://github.com/MS-AGI/PhysResearch/blob/main/examples/inverse_heat_diffusivity.py) for a complete synthetic heat-equation example. `TrainableField` instead learns a coordinate-dependent coefficient network; for example, use `TrainableField("alpha", initial=0.2, input_dims=(0,), positive=True)` for a positive `alpha(x)` when the first residual input column is `x`, and query its values with `trainer.field_values("alpha", points)`. A field is passed to the residual as a per-point tensor, so the residual must combine it elementwise with its per-point quantities. For variational inverse problems, `DeepRitzTrainer` accepts the same scalar/field definitions when its energy density uses the supplied `coefficients` mapping; observations are required to identify unknowns.
 
 ---
 ## Governing Equations
@@ -831,7 +831,7 @@ See [examples/inverse_heat_diffusivity.py](examples/inverse_heat_diffusivity.py)
 | Excitable media / pattern formation | `fitzhugh_nagumo`, `dendritic_solidification` |
 | First-order / geometric | `eikonal` |
 | Integro-differential | `integro_differential` (aliases `ide`, `pide`): Volterra, Fredholm and nonlocal equations |
-| **Electromagnetism** | `maxwell` (full first-order system), with reductions `maxwell_te`, `maxwell_tm`, `maxwell_1d`, `maxwell_electrostatic`, `maxwell_magnetostatic` ([options](docs/equations.md#maxwell-options)) |
+| **Electromagnetism** | `maxwell` (full first-order system), with reductions `maxwell_te`, `maxwell_tm`, `maxwell_1d`, `maxwell_electrostatic`, `maxwell_magnetostatic` ([options](https://github.com/MS-AGI/PhysResearch/blob/main/docs/equations.md#maxwell-options)) |
 | **Relativistic & quantum-field theory** | `einstein_field` (full nonlinear Einstein field equations for a general symmetric 4-D metric), `dirac` (relativistic spin-½ wave equation), `bose_einstein` (Gross–Pitaevskii / BEC), `fermi_gas` (Fermi–Dirac quantum-gas statistics), `phonon` (lattice-vibration dispersion and thermal transport), `quantum_relativistic_fluid` (boson or fermion of any spin, in Madelung variables) |
 | Auxiliary: mathematical finance | `black_scholes_2d`, `heston_volatility` — included because the Black–Scholes and Heston PDEs share the same parabolic/elliptic residual machinery as the rest of the registry, not a primary focus of the library |
 
@@ -1041,7 +1041,7 @@ Tests are expected to pass on GitHub after each push and to have been run on a d
 
 What is in `tests/`:
 
-* **Unit and integration suites**, one per area: `test_numerics.py` for `physresearch.numerics`, `test_domains.py` and `test_verification.py` for the [domain toolkits](docs/domains.md) and the [verification checks](docs/guide_val.md#check-the-physics-with-physresearchverification), plus suites for the PDE registry and residuals, LaTeX and tensor-notation compilation, geometry, losses, adaptive losses, the trainer, inverse fitting, discovery, the simulator, integro-differential solvers, hardware planning, solver adapters, setup and chat consent, the local WorkBench runtime, and scans for deprecated API use.
+* **Unit and integration suites**, one per area: `test_numerics.py` for `physresearch.numerics`, `test_domains.py` and `test_verification.py` for the [domain toolkits](https://github.com/MS-AGI/PhysResearch/blob/main/docs/domains.md) and the [verification checks](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_val.md#check-the-physics-with-physresearchverification), plus suites for the PDE registry and residuals, LaTeX and tensor-notation compilation, geometry, losses, adaptive losses, the trainer, inverse fitting, discovery, the simulator, integro-differential solvers, hardware planning, solver adapters, setup and chat consent, the local WorkBench runtime, and scans for deprecated API use.
 * **`test-model/`**: one suite per model family (PINN, FNO, DeepONet, USENO, Deep Ritz, GNN, Hamiltonian).
 * **`test-backend/` and `test-trainer-backend/`**: backend-specific tests for Torch, JAX, TensorFlow and Paddle, and the training step on each.
 * **`test_pde_everything.py`**, the end-to-end registry suite:
@@ -1056,7 +1056,7 @@ pytest tests/test_pde_everything.py -v                  # the Tier A/B/C registr
 pytest tests --ignore=tests/test_pde_everything.py      # everything else, the faster set
 ```
 
-On GitHub, the **Scheduled tests** workflow runs the suite in six parallel shards with `pytest-xdist`. A partial run (everything except `test_pde_everything.py`) starts on the 18th of every month and on the 1st of even months; a full run starts on the 1st of odd months. Either can be started by hand, with a `full` option. A run that finds problems writes proposed issues into its summary, and the manual **Add found issues** workflow files the ones you select. The **Benchmarks** and **Examples** workflows are manual as well; see [Performance benchmarks](docs/benchmarks.md) and [Runnable examples](docs/examples.md).
+On GitHub, the **Scheduled tests** workflow runs the suite in six parallel shards with `pytest-xdist`. A partial run (everything except `test_pde_everything.py`) starts on the 18th of every month and on the 1st of even months; a full run starts on the 1st of odd months. Either can be started by hand, with a `full` option. A run that finds problems writes proposed issues into its summary, and the manual **Add found issues** workflow files the ones you select. The **Benchmarks** and **Examples** workflows are manual as well; see [Performance benchmarks](https://github.com/MS-AGI/PhysResearch/blob/main/docs/benchmarks.md) and [Runnable examples](https://github.com/MS-AGI/PhysResearch/blob/main/docs/examples.md).
 
 ---
 
@@ -1113,9 +1113,9 @@ All plotting functions return `(fig, axes)` and never call `plt.show()`, so disp
 
 | Problem | Entry points | Example | Benchmark |
 | --- | --- | --- | --- |
-| Dynamics on graphs and point clouds ([guide](docs/guide_i_g_d.md#graph-neural-networks)) | `build_gnn`, `GNNTrainer`, `knn_graph` | [`gnn_graph_diffusion.py`](examples/gnn_graph_diffusion.py) | `gnn_diffusion.py`, `knn_graph_build.py` |
-| Operator learning ([guide](docs/guide_i_g_d.md#deeponet)) | `build_deeponet` | [`deeponet_antiderivative.py`](examples/deeponet_antiderivative.py) | `deeponet_operator.py` |
-| Integral and integro-differential equations ([guide](docs/guide_i_g_d.md)) | `physresearch.integro` | [`volterra_integro_differential.py`](examples/volterra_integro_differential.py) | `integro_pinn.py`, `ide_classical.py` |
+| Dynamics on graphs and point clouds ([guide](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_i_g_d.md#graph-neural-networks)) | `build_gnn`, `GNNTrainer`, `knn_graph` | [`gnn_graph_diffusion.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/gnn_graph_diffusion.py) | `gnn_diffusion.py`, `knn_graph_build.py` |
+| Operator learning ([guide](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_i_g_d.md#deeponet)) | `build_deeponet` | [`deeponet_antiderivative.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/deeponet_antiderivative.py) | `deeponet_operator.py` |
+| Integral and integro-differential equations ([guide](https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_i_g_d.md)) | `physresearch.integro` | [`volterra_integro_differential.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/volterra_integro_differential.py) | `integro_pinn.py`, `ide_classical.py` |
 
 ---
 
@@ -1183,4 +1183,4 @@ The local runtime listens on `127.0.0.1` only, refuses remote access, and genera
 
 ## License
 
-AGPL-3.0 License. See [LICENSE](LICENSE) file.
+AGPL-3.0 License. See [LICENSE](https://github.com/MS-AGI/PhysResearch/blob/main/LICENSE) file.
