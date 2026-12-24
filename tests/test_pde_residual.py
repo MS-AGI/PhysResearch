@@ -1,7 +1,7 @@
 """
 tests/test_pde_residual.py
 
-Comprehensive tests for every PDE registered in physai.core.pde_residual.
+Comprehensive tests for every PDE registered in physresearch.core.pde_residual.
 PDE_REGISTRY.
 
 Two tiers, by design (see the module docstring notes inline for why):
@@ -46,7 +46,7 @@ Multi-backend coverage:
     Parametrized over every installed backend in
     {torch, jax, tensorflow, paddle} (mirrors tests/test_pde_everything.py).
     Uninstalled frameworks are skipped cleanly without collection errors.
-    Set PHYSAI_TEST_BACKENDS=torch (or a comma-separated list) to run one
+    Set PHYSRESEARCH_TEST_BACKENDS=torch (or a comma-separated list) to run one
     backend per process and avoid native runtime conflicts (e.g. torch+paddle).
 
     PaddlePaddle does not provide ops for(Runtime Error is raised for each of the following, so they were marked xfail)
@@ -72,17 +72,17 @@ import os
 import numpy as np
 import pytest
 
-from physai.core.pde_residual import PDE_REGISTRY, build_residual
+from physresearch.core.pde_residual import PDE_REGISTRY, build_residual
 
 # ---------------------------------------------------------------------------
 # Backend discovery (mirrors tests/test_pde_everything.py)
 # ---------------------------------------------------------------------------
 
 _BACKEND_CLASS_IMPORTS = {
-    "torch": ("physai.backends.torch_backend", "TorchBackend"),
-    "jax": ("physai.backends.jax_backend", "JAXBackend"),
-    "tensorflow": ("physai.backends.tensorflow_backend", "TensorFlowBackend"),
-    "paddle": ("physai.backends.paddle_backend", "PaddleBackend"),
+    "torch": ("physresearch.backends.torch_backend", "TorchBackend"),
+    "jax": ("physresearch.backends.jax_backend", "JAXBackend"),
+    "tensorflow": ("physresearch.backends.tensorflow_backend", "TensorFlowBackend"),
+    "paddle": ("physresearch.backends.paddle_backend", "PaddleBackend"),
 }
 
 _FRAMEWORK_MODULES = {
@@ -94,14 +94,14 @@ _FRAMEWORK_MODULES = {
 
 
 def _requested_backend_names():
-    raw = os.environ.get("PHYSAI_TEST_BACKENDS", "").strip()
+    raw = os.environ.get("PHYSRESEARCH_TEST_BACKENDS", "").strip()
     if not raw:
         return list(_BACKEND_CLASS_IMPORTS)
     names = [n.strip() for n in raw.split(",") if n.strip()]
     unknown = [n for n in names if n not in _BACKEND_CLASS_IMPORTS]
     if unknown:
         raise ValueError(
-            f"PHYSAI_TEST_BACKENDS has unknown backend(s) {unknown}; "
+            f"PHYSRESEARCH_TEST_BACKENDS has unknown backend(s) {unknown}; "
             f"valid names are {list(_BACKEND_CLASS_IMPORTS)}"
         )
     return names
@@ -124,7 +124,7 @@ BACKEND_NAMES = sorted(AVAILABLE_BACKENDS)
 
 if not BACKEND_NAMES:
     pytest.skip(
-        "No PhysAI backend (torch/jax/tensorflow/paddle) is installed",
+        "No PhysResearch backend (torch/jax/tensorflow/paddle) is installed",
         allow_module_level=True,
     )
 
@@ -306,7 +306,7 @@ _DOMAIN_RESTRICTED_KEYS = {
 # and a dedicated Tier-2-style stress entry below.
 EIKONAL_CONFIG = (2, 1, {})
 
-# Registered when ``physai.integro`` is imported (``import physai`` does that). The residual is
+# Registered when ``physresearch.integro`` is imported (``import physresearch`` does that). The residual is
 # built from a user-supplied kernel, so it has no default-parameter form for the generic tiers
 # below; tests/test_integro.py covers it.
 _INTEGRO_KEYS = {"integro_differential", "ide", "pide"}
@@ -1321,18 +1321,15 @@ def test_fermi_gas_uniform_equilibrium(backend):
 
 
 def test_quantum_relativistic_fluid_uniform_equilibrium(backend):
-    """A constant, strictly positive enthalpy h0 with u=0: every
-    time/space derivative term vanishes (including the Bohm term, since
-    Laplacian of a constant sqrt(h0) is zero), so the residual is exactly
-    zero regardless of h0>0, mirroring the classical relativistic_fluid
-    constant-state test."""
-    residual = build_residual("quantum_relativistic_fluid", backend, speed_of_light=1.0, mass=1.0, hbar=1.0)
+    """A fluid at rest with constant amplitude: R = const, S = -m c^2 t."""
+    c, m = 1.4, 1.2
+    residual = build_residual("quantum_relativistic_fluid", backend, speed_of_light=c, mass=m, hbar=0.8)
     pts = _points(backend, 6, 2, seed=74)
 
     def model(x):
-        h = 1.3 * _ones_like(backend, x[..., 0])
-        u = _zeros_like(backend, x[..., 0])
-        return backend.stack([h, u], axis=-1)
+        R = 1.3 * _ones_like(backend, x[..., 0])
+        S = -m * c ** 2 * x[..., -1]
+        return backend.stack([R, S], axis=-1)
 
     r = residual(model, pts)
     _assert_finite_and_shaped(backend, r, 6)

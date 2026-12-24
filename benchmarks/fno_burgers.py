@@ -7,10 +7,10 @@ import time
 
 import numpy as np
 
-from physai.backends import get_backend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.models.fno import build_fno
-from physai.trainer import Callback, Trainer
+from physresearch.backends import get_backend
+from physresearch.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.models.fno import build_fno
+from physresearch.trainer import Callback, Trainer
 
 
 def _burgers_pairs(samples: int = 80, grid_size: int = 128, seed: int = 42) -> tuple[np.ndarray, np.ndarray]:

@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from physai.backends import get_backend
-from physai.models.gnn import (GNNTrainer, build_gnn, edge_features_from_coords,
+from physresearch.backends import get_backend
+from physresearch.models.gnn import (GNNTrainer, build_gnn, edge_features_from_coords,
                                graph_laplacian, knn_graph)
 
 N = 10

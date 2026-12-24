@@ -22,7 +22,7 @@ Neural and classical methods, data analysis and symbolic work are all tools for 
 | **Domain toolkits** | Quantum, QFT, statistical mechanics, optics, fluids, plasma, N-body, cosmology | [Domain toolkits](domains.md) |
 | **Simulate and visualise** | Formula plotting, ODEs, N-D plots, animation, WorkBench | [Simulate and visualise](simulator.md) |
 
-The neural solvers need one tensor backend (`pip install "physai[torch]"`,
+The neural solvers need one tensor backend (`pip install "physresearch[torch]"`,
 or JAX, TensorFlow or Paddle). The examples from [Units](#units-and-dimensions)
 onwards need only NumPy and SciPy, plus SymPy for symbolic algebra.
 
@@ -31,8 +31,8 @@ onwards need only NumPy and SciPy, plus SymPy for symbolic algebra.
 State the problem and `AutoOptimizer` plans the network, sampling and training.
 
 ```python
-from physai import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.backends import get_backend
+from physresearch import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.backends import get_backend
 
 backend = get_backend("torch", device="auto")
 domain  = DomainSpec(spatial_dims=1, bounds=[(0.0, 1.0)], time_domain=(0.0, 1.0))
@@ -48,7 +48,7 @@ in [Validating a solution](guide_val.md).
 ## Units and dimensions
 
 ```python
-from physai import units
+from physresearch import units
 
 print(units.Q(1.0, "km").to("m"))
 
@@ -69,7 +69,7 @@ residuals still take plain numbers.
 ## From an action to field equations
 
 ```python
-from physai.domains import eqs_from_tfposa as action
+from physresearch.domains import eqs_from_tfposa as action
 
 eqs = action.euler_lagrange("u_t**2/2 - c**2*u_x**2/2", fields=("u",))
 print(eqs)          # c**2*u_xx - u_tt = 0
@@ -84,8 +84,8 @@ the LaTeX residual registry.
 ## Spectra and eigenvalues
 
 ```python
-from physai.geometry import ball
-from physai.domains import eigenvalues
+from physresearch.geometry import ball
+from physresearch.domains import eigenvalues
 
 res = eigenvalues.schrodinger(ball([0.0, 0.0], 1.0), n_states=4, n=48)
 print(res)
@@ -93,16 +93,16 @@ print(res)
 
 The same module covers Helmholtz and waveguide modes, Bloch band structures,
 Floquet multipliers, linear stability, dispersion relations, one-dimensional
-scattering and black-hole quasi-normal modes. `physai.domains.spectral` adds
+scattering and black-hole quasi-normal modes. `physresearch.domains.spectral` adds
 spectral discretisations and level statistics.
 
 ## Classical numerics
 
-`physai.numerics.solvers` needs no external solver stack.
+`physresearch.numerics.solvers` needs no external solver stack.
 
 ```python
 import numpy as np
-from physai.numerics import solvers
+from physresearch.numerics import solvers
 
 # stiff ODE with adaptive steps
 sol = solvers.integrate_implicit(lambda t, y: -1000 * (y - np.cos(t)),
@@ -138,7 +138,7 @@ eigen-solver accepts a CuPy array module but has only been run with NumPy.
 
 ```python
 import numpy as np
-from physai.numerics import analysis
+from physresearch.numerics import analysis
 
 # two folds of p + u - u^3 = 0
 branch = analysis.continue_branch(lambda u, p: p + u - u**3, [-1.5], -1.875,
@@ -162,7 +162,7 @@ Also available: `switch_branch`, `periodic_orbit`, `continue_periodic`
 
 ```python
 import numpy as np
-from physai import experiment as ex
+from physresearch import experiment as ex
 
 x = np.linspace(-5, 5, 400)
 rng = np.random.default_rng(0)
@@ -182,7 +182,7 @@ measure next.
 
 ```python
 import numpy as np
-from physai import uq
+from physresearch import uq
 
 t = np.linspace(0, 4, 40)
 rng = np.random.default_rng(1)
@@ -195,7 +195,7 @@ est = uq.fisher_uncertainty(model, t, y, 0.03, theta=[2.0, 0.7])
 print(est.summary())
 ```
 
-`physai.uq` also offers profile likelihood, bootstrap, MCMC
+`physresearch.uq` also offers profile likelihood, bootstrap, MCMC
 (`sample_posterior`), error propagation through any function (`propagate`) and
 `predictive_band`. Fisher intervals assume the model is nearly linear over the
 uncertainty; compare with a profile likelihood or MCMC when it may not be. No

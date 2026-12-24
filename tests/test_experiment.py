@@ -1,6 +1,6 @@
 """tests/test_experiment.py
 
-Tests for ``physai.experiment``: readers, preprocessing, signal analysis, line shapes, fitting and
+Tests for ``physresearch.experiment``: readers, preprocessing, signal analysis, line shapes, fitting and
 experiment design.
 
 As elsewhere in this suite the checks lean on references that are independent of the code under test:
@@ -22,9 +22,9 @@ import numpy as np
 import pytest
 from scipy import integrate, signal as sps, stats
 
-import physai
-from physai import experiment as ex
-from physai.experiment import (design, fitting, io as xio, lineshapes as ls, preprocess as pp, signals as sg)
+import physresearch
+from physresearch import experiment as ex
+from physresearch.experiment import (design, fitting, io as xio, lineshapes as ls, preprocess as pp, signals as sg)
 
 
 @pytest.fixture
@@ -35,9 +35,9 @@ def rng():
 # ====================================================================================== namespace
 class TestNamespace:
     def test_lazy_namespace_not_flat(self):
-        assert physai.experiment is ex
+        assert physresearch.experiment is ex
         for leaked in ("read_csv", "curve_fit", "lomb_scargle", "fit_peaks"):
-            assert not hasattr(physai, leaked), leaked
+            assert not hasattr(physresearch, leaked), leaked
 
     def test_all_names_exist(self):
         assert all(hasattr(ex, n) for n in ex.__all__)

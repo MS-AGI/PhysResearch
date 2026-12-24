@@ -17,16 +17,16 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from physai import apply_precision
-from physai.backends import get_backend
-from physai.core.auto_optimizer import AutoOptimizer
-from physai.models.pinn import PINN
-from physai.visualization import plot_loss_history, animate_1d_solution
-from physai.core.auto_optimizer import DomainSpec, ProblemSpec
-from physai.core.latex_pde import register_latex_pde
-from physai.core.pde_residual import build_residual
-from physai.geometry import BoundaryConditionSet, box, face_region
-from physai.trainer import Trainer
+from physresearch import apply_precision
+from physresearch.backends import get_backend
+from physresearch.core.auto_optimizer import AutoOptimizer
+from physresearch.models.pinn import PINN
+from physresearch.visualization import plot_loss_history, animate_1d_solution
+from physresearch.core.auto_optimizer import DomainSpec, ProblemSpec
+from physresearch.core.latex_pde import register_latex_pde
+from physresearch.core.pde_residual import build_residual
+from physresearch.geometry import BoundaryConditionSet, box, face_region
+from physresearch.trainer import Trainer
 
 TARGET_LOSS = 1e-6
 MAX_EPOCHS = 2000
@@ -56,7 +56,7 @@ def report_result(loss, rel_err=None, **extra):
     """Print the one machine-readable line that the CI summary parses."""
     record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
     record.update({key: float(value) for key, value in extra.items()})
-    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+    print("PHYSRESEARCH_RESULT " + json.dumps(record), flush=True)
 
 
 def save_figure(fig, name):

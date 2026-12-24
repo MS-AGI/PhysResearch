@@ -1,6 +1,6 @@
 """tests/test_units.py
 
-Tests for ``physai.units``: physical dimensions, the unit registry and parser, ``Quantity``
+Tests for ``physresearch.units``: physical dimensions, the unit registry and parser, ``Quantity``
 arithmetic, CODATA constants, unit systems (natural, geometric, atomic, Planck), dimensional
 analysis of LaTeX PDEs, dimensionless groups, Buckingham-Pi and nondimensionalisation.
 
@@ -15,7 +15,7 @@ agrees with itself cannot pass:
   nondimensionalisation.
 
 Every check is exercised both ways: a consistent input must PASS and a deliberately wrong one must
-raise or report failure. ``physai.units`` imports SymPy (and the unit-system solver uses mpmath, which
+raise or report failure. ``physresearch.units`` imports SymPy (and the unit-system solver uses mpmath, which
 SymPy installs); the whole module is skipped when they are missing.
 """
 import math
@@ -27,8 +27,8 @@ import pytest
 pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
 
-import physai.units as units  # noqa: E402
-from physai.units import (  # noqa: E402
+import physresearch.units as units  # noqa: E402
+from physresearch.units import (  # noqa: E402
     AMOUNT, BASE_NAMES, BASE_UNITS, CURRENT, DIMENSIONLESS, LENGTH, LUMINOUS, MASS, NAMED_DIMENSIONS, PREFIXES,
     SI, TEMPERATURE, TIME, UNIT_SYSTEM_NAMES, UNITS, REFERENCE_EQUATIONS,
     DimensionError, Dimension, DimensionlessNumber, DimensionlessReport, DimensionReport, NondimResult, PiGroup,
@@ -37,7 +37,7 @@ from physai.units import (  # noqa: E402
     dimensionless_numbers, geometric, get_unit_system, named_dimension, natural, nondimensionalise,
     nondimensionalise_pde, parse_unit, planck, reference_equation,
 )
-from physai.units import constants as C  # noqa: E402
+from physresearch.units import constants as C  # noqa: E402
 
 TWO_PI = 2 * math.pi
 RNG_SEED = 20260101
@@ -1498,7 +1498,7 @@ class TestReferenceEquations:
     def test_parameter_names_match_the_registry_residuals(self):
         """The reference forms claim to use the registry's parameter names; check the registry agrees."""
         import inspect
-        registry = pytest.importorskip("physai.core.pde_residual").PDE_REGISTRY
+        registry = pytest.importorskip("physresearch.core.pde_residual").PDE_REGISTRY
         renamed = {("advection", "c"): "velocity"}              # documented: the registry takes a velocity vector
         for name, ref in REFERENCE_EQUATIONS.items():
             accepted = set(inspect.signature(registry[name]).parameters)
@@ -1611,7 +1611,7 @@ class TestPackageSurface:
 
     def test_star_import(self):
         ns = {}
-        exec("from physai.units import *", ns)
+        exec("from physresearch.units import *", ns)
         assert "Quantity" in ns and "constants" in ns and "nondimensionalise_pde" in ns
 
     def test_exception_hierarchy(self):

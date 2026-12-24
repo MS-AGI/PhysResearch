@@ -1,10 +1,10 @@
 """
 tests/conftest.py
 
-Makes `physai` importable directly from the repo's `src/` layout without
+Makes `physresearch` importable directly from the repo's `src/` layout without
 requiring `pip install -e .` first. Place this `tests/` directory as a
 sibling of `src/` at the repo root (i.e. `<repo_root>/tests/conftest.py`,
-`<repo_root>/src/physai/...`), or adjust SRC_DIR below to match your
+`<repo_root>/src/physresearch/...`), or adjust SRC_DIR below to match your
 layout.
 """
 try:
@@ -18,7 +18,7 @@ import sys
 _GIB = 1024 ** 3
 # Each worker can import several large dependency packages while running the
 # deprecated API source scan, and Python keeps those modules resident.
-_TEST_WORKER_MEMORY = int(os.environ.get("PHYSAI_TEST_WORKER_GIB", "8")) * _GIB
+_TEST_WORKER_MEMORY = int(os.environ.get("PHYSRESEARCH_TEST_WORKER_GIB", "8")) * _GIB
 _TEST_MEMORY_RESERVE = 2 * _GIB
 
 

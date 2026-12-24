@@ -1,6 +1,6 @@
 """tests/test_domains_spectral.py
 
-Tests for ``physai.domains.spectral``: Chebyshev / Fourier / Legendre tools, Sturm-Liouville and DVR
+Tests for ``physresearch.domains.spectral``: Chebyshev / Fourier / Legendre tools, Sturm-Liouville and DVR
 eigenproblems, spectral counting (Weyl, heat trace), level statistics and Green functions.
 Every oracle is a closed form (Bessel zeros, Airy zeros, oscillator levels, Weyl asymptotics) or an exact quadrature.
 """
@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from scipy.special import jn_zeros
 
-from physai.domains import spectral as sp
+from physresearch.domains import spectral as sp
 
 
 class TestQuadratureAndDifferentiation:

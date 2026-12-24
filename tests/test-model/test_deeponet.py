@@ -2,10 +2,10 @@
 import numpy as np
 import pytest
 
-from physai.backends import get_backend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.models.deeponet import build_deeponet
-from physai.trainer import Trainer
+from physresearch.backends import get_backend
+from physresearch.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.models.deeponet import build_deeponet
+from physresearch.trainer import Trainer
 
 SENSORS = 8
 

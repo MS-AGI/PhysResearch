@@ -4,7 +4,7 @@ import importlib.util
 import numpy as np
 import pytest
 
-from physai.core.pde_residual import _laplacian
+from physresearch.core.pde_residual import _laplacian
 
 
 def _make_backend(module_name, backend_name):
@@ -16,7 +16,7 @@ def _make_backend(module_name, backend_name):
     }[module_name]
     if importlib.util.find_spec(framework) is None:
         pytest.skip(f"{framework} framework is not installed")
-    module = importlib.import_module(f"physai.backends.{module_name}")
+    module = importlib.import_module(f"physresearch.backends.{module_name}")
     return getattr(module, backend_name)()
 
 
@@ -51,7 +51,7 @@ def test_laplacian_is_per_sample_hessian_trace(module_name, backend_name, mode):
 
 def test_torch_laplacian_preserves_parameter_gradients():
     torch = pytest.importorskip("torch")
-    from physai.backends.torch_backend import TorchBackend
+    from physresearch.backends.torch_backend import TorchBackend
 
     backend = TorchBackend()
     scale = torch.nn.Parameter(backend.tensor(2.0))

@@ -1,7 +1,7 @@
 """
 tests/test_jax_backend.py
 
-Test chunk 1a — JAXBackend (physai.backends.jax_backend)
+Test chunk 1a — JAXBackend (physresearch.backends.jax_backend)
 
 Covers: tensor creation, math primitives, FFT round-trips, autodiff
 (grad/value_and_grad/jacobian/hessian), MLP construction (Flax path and
@@ -23,9 +23,9 @@ import pytest
 jax = pytest.importorskip("jax", reason="jax not installed")
 jnp = pytest.importorskip("jax.numpy", reason="jax not installed")
 
-from physai.backends import get_backend, clear_backend_cache
-from physai.backends.base import AbstractBackend, BackendCapabilities
-from physai.backends.jax_backend import JAXBackend, _FLAX_AVAILABLE
+from physresearch.backends import get_backend, clear_backend_cache
+from physresearch.backends.base import AbstractBackend, BackendCapabilities
+from physresearch.backends.jax_backend import JAXBackend, _FLAX_AVAILABLE
 
 needs_flax = pytest.mark.skipif(
     not _FLAX_AVAILABLE, reason="flax/optax not installed"
@@ -283,7 +283,7 @@ class TestBuildMLPPureFallback:
     """Exercises the pure-JAX MLP path directly, independent of Flax."""
 
     def test_pure_mlp_shapes(self):
-        from physai.backends.jax_backend import _init_pure_mlp
+        from physresearch.backends.jax_backend import _init_pure_mlp
 
         key = jax.random.PRNGKey(0)
         mlp = _init_pure_mlp([2, 8, 8, 1], key, activation="tanh")
@@ -293,7 +293,7 @@ class TestBuildMLPPureFallback:
         assert mlp.params[2]["W"].shape == (8, 1)
 
     def test_pure_mlp_forward(self):
-        from physai.backends.jax_backend import _init_pure_mlp
+        from physresearch.backends.jax_backend import _init_pure_mlp
 
         key = jax.random.PRNGKey(0)
         mlp = _init_pure_mlp([2, 4, 1], key, activation="relu")
@@ -305,7 +305,7 @@ class TestBuildMLPPureFallback:
         """apply() must honor the activation baked in at construction when
         called with only (params, x), matching PINN.forward()'s call
         pattern of not passing a third arg."""
-        from physai.backends.jax_backend import _init_pure_mlp
+        from physresearch.backends.jax_backend import _init_pure_mlp
 
         key = jax.random.PRNGKey(0)
         mlp_relu = _init_pure_mlp([1, 4, 1], key, activation="relu")
@@ -322,7 +322,7 @@ class TestBuildMLPPureFallback:
 
     @pytest.mark.skipif(_FLAX_AVAILABLE, reason="only exercises the no-flax fallback branch")
     def test_build_mlp_falls_back_when_no_flax(self, backend):
-        from physai.backends.jax_backend import _PureJAXMLP
+        from physresearch.backends.jax_backend import _PureJAXMLP
 
         model = backend.build_mlp([2, 8, 1], activation="tanh")
         assert isinstance(model, _PureJAXMLP)
@@ -342,7 +342,7 @@ class TestBuildMLPPureFallback:
 @needs_flax
 class TestBuildMLPFlax:
     def test_build_mlp_returns_flax_handle(self, backend):
-        from physai.backends.jax_backend import _FlaxModelHandle
+        from physresearch.backends.jax_backend import _FlaxModelHandle
 
         model = backend.build_mlp([2, 16, 16, 1], activation="tanh")
         assert isinstance(model, _FlaxModelHandle)

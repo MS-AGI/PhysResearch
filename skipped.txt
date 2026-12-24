@@ -1,0 +1,3 @@
+tests.test_deprecated_api_usage::test_matplotlib_cm_get_cmap_deprecation_is_detected_through_pyplot_alias  --  This Matplotlib version no longer marks cm.get_cmap deprecated.
+tests.test_equations_vs_reference::test_residual_matches_its_own_documented_form[NOTSET]  --  got empty parameter set for (c)
+tests.test_solver_adapters::test_cupy_geometry_solver_uses_an_available_cuda_device  --  cupy is not installed

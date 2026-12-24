@@ -2,12 +2,12 @@
 
 ## Integro-differential equations
 
-`physai.integro` covers Volterra and Fredholm problems in two ways.
+`physresearch.integro` covers Volterra and Fredholm problems in two ways.
 
 **Classical solvers** need only NumPy and SciPy:
 
 ```python
-from physai.integro import solve_volterra_ide, solve_fredholm
+from physresearch.integro import solve_volterra_ide, solve_fredholm
 
 # u'(t) = -int_0^t u(s) ds, u(0) = 1   (exact: cos t)
 sol = solve_volterra_ide(lambda t, u, integral: -integral, lambda t, s, u: u,
@@ -23,7 +23,7 @@ sol["x"], sol["u"]
 kernel `K(z, s, u)`, the problem kind, the coefficient `lam` of the integral and
 the number of quadrature points `n_quad`. Add the initial or boundary loss
 yourself, as in
-[`examples/volterra_integro_differential.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/volterra_integro_differential.py).
+[`examples/volterra_integro_differential.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/volterra_integro_differential.py).
 
 ## DeepONet
 
@@ -31,7 +31,7 @@ A DeepONet learns a map between functions. `build_deeponet(backend, n_sensors, c
 returns a model whose `forward(u, y)` takes input functions sampled at fixed
 sensors (`[B, n_sensors]`) and query coordinates (`[P, coord_dim]`), and returns
 `[B, 1, P]` for a single output field.
-[`examples/deeponet_antiderivative.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/deeponet_antiderivative.py)
+[`examples/deeponet_antiderivative.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/deeponet_antiderivative.py)
 learns the antiderivative operator this way.
 
 For inference and persistence:
@@ -57,8 +57,8 @@ decodes each node (encode, process, decode).
 `edge_index` is an integer array `[2, E]`: row 0 holds senders, row 1 receivers.
 
 ```python
-from physai import knn_graph, edge_features_from_coords, build_gnn
-from physai.backends import get_backend
+from physresearch import knn_graph, edge_features_from_coords, build_gnn
+from physresearch.backends import get_backend
 
 backend = get_backend("torch")
 edges = knn_graph(coords, k=6)                        # coords: [N, d]
@@ -84,7 +84,7 @@ with the interaction range in mind.
 Use `(x, y)` pairs of shape `[S, N, F]`, or trajectories `[n_traj, T, N, F]`.
 
 ```python
-from physai import GNNTrainer
+from physresearch import GNNTrainer
 
 trainer = GNNTrainer(model, trajectories=traj, rollout_steps=3, batch_size=16)
 trainer.train(epochs=100, save_path="checkpoints/gnn")

@@ -16,8 +16,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from physai.core import auto_optimizer as ao
-from physai.core import tensor_calculus as tensor_calculus_module
+from physresearch.core import auto_optimizer as ao
+from physresearch.core import tensor_calculus as tensor_calculus_module
 
 
 # --------------------------------------------------------------------------
@@ -36,7 +36,7 @@ from physai.core import tensor_calculus as tensor_calculus_module
     ],
 )
 def test_nonlinearity_detection_sees_derivative_products(expression, expected):
-    from physai.core import latex_pde
+    from physresearch.core import latex_pde
 
     node = ast.parse(expression, mode="eval").body
     assert latex_pde._has_nonlinear_product(node, {"u"}) is expected
@@ -187,19 +187,19 @@ def test_connection_shorthand_is_validated():
 
 pytestmark_cadabra = pytest.mark.skipif(
     importlib.util.find_spec("cadabra2") is None or importlib.util.find_spec("jax") is None,
-    reason="Cadabra and a PhysAI backend are required.",
+    reason="Cadabra and a PhysResearch backend are required.",
 )
 
 
 @pytest.fixture(scope="module")
 def backend():
-    from physai.backends.jax_backend import JAXBackend
+    from physresearch.backends.jax_backend import JAXBackend
 
     return JAXBackend()
 
 
 def _tc():
-    from physai.core import tensor_calculus
+    from physresearch.core import tensor_calculus
 
     return tensor_calculus
 
@@ -322,7 +322,7 @@ def test_order_ignores_derivatives_declared_by_other_equations(backend):
 
 @pytestmark_cadabra
 def test_registered_meta_is_derived_from_the_compiled_residual():
-    from physai.core import pde_residual
+    from physresearch.core import pde_residual
 
     tc = _tc()
     context = _space_context()
@@ -344,8 +344,8 @@ def test_registered_meta_is_derived_from_the_compiled_residual():
 _METRIC_SCRIPT = """
 import numpy as np
 import jax.numpy as jnp
-from physai.backends.jax_backend import JAXBackend
-from physai.core import tensor_calculus as tc
+from physresearch.backends.jax_backend import JAXBackend
+from physresearch.core import tensor_calculus as tc
 
 context = tc.CadabraTensorContext(raise_lower_indices=True)
 context.add_index_space("polar", 2, coordinates=("r", "th"), metric_components=METRIC)
@@ -432,8 +432,8 @@ def test_cyclic_elimination_changes_riemann_channel_count(backend, cyclic, chann
 _LEVI_CIVITA_SCRIPT = """
 import numpy as np
 import jax.numpy as jnp
-from physai.backends.jax_backend import JAXBackend
-from physai.core import tensor_calculus as tc
+from physresearch.backends.jax_backend import JAXBackend
+from physresearch.core import tensor_calculus as tc
 
 context = tc.CadabraTensorContext()
 context.add_index_space("polar", 2, metric_name="g", coordinates=("r", "th"),
@@ -465,8 +465,8 @@ import sys
 sys.path.insert(0, EXAMPLES)
 import numpy as np
 import jax.numpy as jnp
-from physai.backends.jax_backend import JAXBackend
-from physai.core.pde_residual import build_residual
+from physresearch.backends.jax_backend import JAXBackend
+from physresearch.core.pde_residual import build_residual
 import gravitational_waves_tensor as gw
 
 gw.register()

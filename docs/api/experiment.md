@@ -1,9 +1,9 @@
 # Experiment
 
-::: physai.experiment
-::: physai.experiment.design
-::: physai.experiment.fitting
-::: physai.experiment.io
-::: physai.experiment.lineshapes
-::: physai.experiment.preprocess
-::: physai.experiment.signals
+::: physresearch.experiment
+::: physresearch.experiment.design
+::: physresearch.experiment.fitting
+::: physresearch.experiment.io
+::: physresearch.experiment.lineshapes
+::: physresearch.experiment.preprocess
+::: physresearch.experiment.signals

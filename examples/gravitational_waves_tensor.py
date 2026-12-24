@@ -2,10 +2,10 @@ r"""Linearized gravitational waves in tensor notation, trained as a PINN.
 
 Vacuum linearized gravity in the transverse-traceless (Lorenz) gauge is written with abstract
 indices on a symmetric ``h_{mu nu}``: the wave equation, the gauge condition and tracelessness.
-PhysAI packs the symmetric tensor into its 10 independent channels and prunes duplicate components.
+PhysResearch packs the symmetric tensor into its 10 independent channels and prunes duplicate components.
 A plane wave along z (plus and cross polarisations) is the reference solution.
 
-Needs Cadabra (``pip install "physai[field-theory]"``).
+Needs Cadabra (``pip install "physresearch[field-theory]"``).
 Run:  python examples/gravitational_waves_tensor.py [--backend torch|jax|tensorflow|paddle]
 
 Plots are saved to example_outputs/gravitational_waves_tensor/.
@@ -17,15 +17,15 @@ import argparse
 
 import numpy as np
 
-from physai import apply_precision
-from physai.backends import get_backend
-from physai.core.auto_optimizer import AutoOptimizer
-from physai.models.pinn import PINN
-from physai.visualization import plot_loss_history, animate_1d_solution
-from physai import CadabraTensorContext, register_tensor_latex_pde
-from physai.core.auto_optimizer import DomainSpec, ProblemSpec
-from physai.core.pde_residual import build_residual
-from physai.trainer import Trainer
+from physresearch import apply_precision
+from physresearch.backends import get_backend
+from physresearch.core.auto_optimizer import AutoOptimizer
+from physresearch.models.pinn import PINN
+from physresearch.visualization import plot_loss_history, animate_1d_solution
+from physresearch import CadabraTensorContext, register_tensor_latex_pde
+from physresearch.core.auto_optimizer import DomainSpec, ProblemSpec
+from physresearch.core.pde_residual import build_residual
+from physresearch.trainer import Trainer
 
 TARGET_LOSS = 1e-6
 MAX_EPOCHS = 2000
@@ -60,7 +60,7 @@ def report_result(loss, rel_err=None, **extra):
     """Print the one machine-readable line that the CI summary parses."""
     record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
     record.update({key: float(value) for key, value in extra.items()})
-    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+    print("PHYSRESEARCH_RESULT " + json.dumps(record), flush=True)
 
 
 def save_figure(fig, name):

@@ -5,9 +5,9 @@ import importlib.util
 import numpy as np
 import pytest
 
-from physai.backends import get_backend
-from physai.geometry import box
-from physai.solvers.auto_solver import (
+from physresearch.backends import get_backend
+from physresearch.geometry import box
+from physresearch.solvers.auto_solver import (
     AutoSolver,
     AutoSolverOptimizer,
     _as_points,

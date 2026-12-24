@@ -5,7 +5,7 @@
 import numpy as np
 
 from _bench import main
-from physai.integro import solve_fredholm, solve_volterra_ide
+from physresearch.integro import solve_fredholm, solve_volterra_ide
 
 
 def run(n_steps):

@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from physai.backends import get_backend
+from physresearch.backends import get_backend
 
 BACKENDS = ["torch", "jax", "tensorflow", "paddle"]
 

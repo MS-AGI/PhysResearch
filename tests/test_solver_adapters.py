@@ -10,10 +10,10 @@ import textwrap
 import numpy as np
 import pytest
 
-from physai.backends import get_backend
-from physai.geometry import box
-from physai.solvers import solver
-from physai.solvers.solver import Solver, register_equation_solver, register_solver
+from physresearch.backends import get_backend
+from physresearch.geometry import box
+from physresearch.solvers import solver
+from physresearch.solvers.solver import Solver, register_equation_solver, register_solver
 
 
 @pytest.fixture(
@@ -194,9 +194,9 @@ def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
     code = textwrap.dedent("""
         import numpy as np
         import sys
-        # Importing PhysAI must not initialize optional Dedalus/MPI stacks;
+        # Importing PhysResearch must not initialize optional Dedalus/MPI stacks;
         # those are only needed for an explicit Dedalus solve.
-        from physai.solvers.solver import Solver
+        from physresearch.solvers.solver import Solver
         assert "dedalus.public" not in sys.modules
         from mpi4py import MPI
         from dolfinx import fem, mesh as dmesh
@@ -218,7 +218,7 @@ def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
             method="fenicsx_linear",
             bilinear_form=bilinear,
             linear_form=linear,
-            petsc_options_prefix="physai_test_linear_",
+            petsc_options_prefix="physresearch_test_linear_",
         )
         assert np.isfinite(linear_solution.x.array).all()
         print("FENICSX_LINEAR_SOLVE_PASSED", flush=True)
@@ -235,7 +235,7 @@ def test_fenicsx_linear_and_nonlinear_adapters_use_real_dolfinx():
             method="fenicsx",
             residual_form=residual_form,
             solution=solution,
-            petsc_options_prefix="physai_test_nonlinear_",
+            petsc_options_prefix="physresearch_test_nonlinear_",
         )
         assert np.isfinite(nonlinear_solution.x.array).all()
         print("FENICSX_NONLINEAR_SOLVE_PASSED", flush=True)
@@ -248,7 +248,7 @@ def test_meep_adapter_builds_and_runs_a_real_simulation():
         pytest.skip("meep is not installed")
     code = textwrap.dedent("""
         import meep as mp
-        from physai.solvers.solver import Solver
+        from physresearch.solvers.solver import Solver
 
         result = Solver.solve(
             method="meep",
@@ -265,12 +265,12 @@ def test_meep_adapter_builds_and_runs_a_real_simulation():
 def test_cupy_geometry_solver_uses_an_available_cuda_device():
     if importlib.util.find_spec("cupy") is None:
         pytest.skip("cupy is not installed")
-    skip_marker = "PHYSAI_SKIP_CUPY_TEST:"
+    skip_marker = "PHYSRESEARCH_SKIP_CUPY_TEST:"
     code = textwrap.dedent(f"""
         import numpy as np
         import cupy as cp
-        from physai.geometry import box
-        from physai.solvers.solver import Solver
+        from physresearch.geometry import box
+        from physresearch.solvers.solver import Solver
 
         try:
             if cp.cuda.runtime.getDeviceCount() < 1:

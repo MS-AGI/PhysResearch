@@ -14,7 +14,7 @@ try:
 except ImportError:
     torch = None
 
-SOURCE_ROOT = Path(__file__).resolve().parents[1] / "src" / "physai"
+SOURCE_ROOT = Path(__file__).resolve().parents[1] / "src" / "physresearch"
 _MISSING = object()
 _DEPRECATED_DOC = re.compile(
     r"(?is)^\s*(?:\[\*deprecated\*\]|\.\.\s+deprecated::|"
@@ -36,8 +36,8 @@ class _DeprecatedAPI:
         self.reason = reason
 
 
-def _is_physai_module(name):
-    return name == "physai" or name.startswith("physai.")
+def _is_physresearch_module(name):
+    return name == "physresearch" or name.startswith("physresearch.")
 
 
 def _module_name(source_path):
@@ -322,7 +322,7 @@ def _external_imports(tree, current_module):
             for alias in node.names:
                 _import_module(alias.name)
                 imported_name = alias.name if alias.asname else alias.name.split(".", 1)[0]
-                if _is_physai_module(imported_name) or _is_standard_library_module(imported_name):
+                if _is_physresearch_module(imported_name) or _is_standard_library_module(imported_name):
                     continue
                 module = _import_module(imported_name)
                 if module is not None:
@@ -339,7 +339,7 @@ def _external_imports(tree, current_module):
                 imported_name = node.module or ""
             if (
                 not imported_name
-                or _is_physai_module(imported_name)
+                or _is_physresearch_module(imported_name)
                 or _is_standard_library_module(imported_name)
             ):
                 continue
@@ -530,5 +530,5 @@ def find_deprecated_references(source_path):
     return _scan_deprecated_references(source, _package_name(source_path))
 
 
-def scan_deprecated_references(source, current_module="physai.probe"):
+def scan_deprecated_references(source, current_module="physresearch.probe"):
     return _scan_deprecated_references(source, current_module)

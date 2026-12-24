@@ -93,7 +93,7 @@ if "create" not in sys.argv:
             + "\n".join(f"- `{t}`" for t in tests[:60])
             + (f"\n- ... and {len(tests)-60} more" if len(tests) > 60 else "")
             + "\n\n</details>\n\n**Representative traceback**\n```\n" + g["trace"].strip() + "\n```\n"
-            f"\n<!-- physai-ci-fp:{fp} -->"
+            f"\n<!-- physresearch-ci-fp:{fp} -->"
         )
         issues.append((fp, f"[CI] {g['title']}"[:120], body, len(tests)))
 
@@ -104,14 +104,14 @@ if "create" not in sys.argv:
         fp = hashlib.sha1(f"infra-{sh}".encode()).hexdigest()[:12]
         issues.append((fp, f"[CI] Shard {sh} produced no test results",
                        f"Shard {sh} of the {MODE} run crashed before reporting (install or collection error).\n\n"
-                       f"Run: {RUN_URL}\n\n```\n{log}\n```\n\n<!-- physai-ci-fp:{fp} -->", 0))
+                       f"Run: {RUN_URL}\n\n```\n{log}\n```\n\n<!-- physresearch-ci-fp:{fp} -->", 0))
 
     issues.sort(key=lambda i: -i[3])
     if len(issues) > MAX_ISSUES:
         rest = issues[MAX_ISSUES - 1:]
         fp = hashlib.sha1(b"overflow").hexdigest()[:12]
         body = (f"{len(rest)} further failure groups in {RUN_URL}:\n\n"
-                + "\n".join(f"- {t}" for _, t, _, _ in rest) + f"\n\n<!-- physai-ci-fp:{fp} -->")
+                + "\n".join(f"- {t}" for _, t, _, _ in rest) + f"\n\n<!-- physresearch-ci-fp:{fp} -->")
         issues = issues[: MAX_ISSUES - 1] + [(fp, "[CI] Additional failure groups", body, 0)]
 
 
@@ -139,7 +139,7 @@ def create():
     existing = {}
     out = gh("issue", "list", "--label", LABEL, "--state", "open", "--limit", "200", "--json", "number,body")
     for it in json.loads(out or "[]"):
-        m = re.search(r"physai-ci-fp:(\w+)", it["body"] or "")
+        m = re.search(r"physresearch-ci-fp:(\w+)", it["body"] or "")
         if m:
             existing[m.group(1)] = it["number"]
     for o in props:

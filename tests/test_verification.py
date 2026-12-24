@@ -1,6 +1,6 @@
 """tests/test_verification.py
 
-Tests for ``physai.verification``: the gridded-solution container, conservation laws
+Tests for ``physresearch.verification``: the gridded-solution container, conservation laws
 (global invariants, trajectories, local continuity equations), constraints (div B = 0,
 Gauss, gauge conditions, Einstein equations) and symmetries (Lie point symmetries,
 equivariance, gauge invariance, invariance by construction).
@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
 
-from physai.verification import (
+from physresearch.verification import (
     GriddedSolution,
     angular_momentum, check_conservation, check_conservation_trajectory, check_continuity,
     first_moment, norm_squared, runge_lenz, schrodinger_charge_current, schrodinger_energy,

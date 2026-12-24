@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="google-site-verification" content="tVmj-E9E21jz2KGCHmP1FyOudRZHyvZZK1ARGaNubEE" />
-<title>PhysAI — A research framework for physics and mathematics</title>
-<meta name="description" content="PhysAI is a research framework for physics and mathematics, centred on differential equations: 59 built-in equations plus LaTeX input, neural and classical solvers, inverse fitting, equation discovery and cross-validation.">
+<title>PhysResearch — A research framework for physics and mathematics</title>
+<meta name="description" content="PhysResearch is a research framework for physics and mathematics, centred on differential equations: 59 built-in equations plus LaTeX input, neural and classical solvers, inverse fitting, equation discovery and cross-validation.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="PhysAI — A research framework for physics and mathematics">
+<meta property="og:title" content="PhysResearch — A research framework for physics and mathematics">
 <meta property="og:description" content="Define, simulate, solve, fit and discover equations with neural and classical methods.">
-<meta property="og:url" content="https://ms-agi.github.io/PhysAI/">
+<meta property="og:url" content="https://ms-agi.github.io/PhysResearch/">
 <style>
   :root {
     --bg: #030712;
@@ -436,7 +436,7 @@
 
 <nav class="nav">
   <div class="nav-inner">
-    <div class="nav-brand">PhysAI</div>
+    <div class="nav-brand">PhysResearch</div>
     <div class="nav-links">
       <a href="#tools">Tools</a>
       <a class="physicist-only" href="#for-physicists">Overview</a>
@@ -448,14 +448,14 @@
       <a class="physicist-only" href="#ov-6">Install and tools</a>
       <a class="physicist-only" href="#physics-equations">Equation table</a>
       <a class="physicist-only" href="#physics-reading">Guides</a>
-      <a class="physicist-only" href="https://physai-workbench.vercel.app/" style="font-style: italic;">WorkBench</a>
+      <a class="physicist-only" href="https://physresearch-workbench.vercel.app/" style="font-style: italic;">WorkBench</a>
       <a class="sciml-only" href="#overview">Overview</a>
       <a class="sciml-only" href="#installation">Installation</a>
       <a class="sciml-only" href="#structure">Structure</a>
       <a class="sciml-only" href="#quick-start">Quick Start</a>
       <a class="sciml-only" href="#testing">Testing</a>
       <a class="sciml-only" href="#citation">Citation</a>
-      <a class="sciml-only" href="https://physai-workbench.vercel.app/" style="font-style: italic;">WorkBench</a>
+      <a class="sciml-only" href="https://physresearch-workbench.vercel.app/" style="font-style: italic;">WorkBench</a>
     </div>
   </div>
 </nav>
@@ -478,13 +478,13 @@
       If you leverage this library, its neural operators, or its cross-validation pipelines in academic work, please cite the repository or the official Zenodo DOI: <code>10.5281/zenodo.17214724</code>.
     </a>
     <a href="#testing" class="badge sciml-only">Tiered test suite (A/B/C)</a>
-    <h1>PhysAI:
+    <h1>PhysResearch:
       <span class="text-gradient physicist-only">A research framework for physics and mathematics</span>
       <span class="text-gradient sciml-only">Define, simulate, solve, fit and discover equations</span>
     </h1>
     <p class="lead physicist-only">
       State the physics: a governing equation, a domain, boundary and initial data, and the constants you know.
-      PhysAI can plot it, solve it with a classical or a neural method, analyse its spectrum and bifurcations, fit unknown coefficients to measurements,
+      PhysResearch can plot it, solve it with a classical or a neural method, analyse its spectrum and bifurcations, fit unknown coefficients to measurements,
       infer an equation from field data, and check one answer against another, an exact solution or a conservation
       law. A neural solution lowers equation and data mismatch at sampled points; that does not prove the equation
       holds everywhere, so the checking tools are part of the workflow.
@@ -506,7 +506,7 @@
       <a href="#quick-start" class="btn btn-secondary">Quick Start</a>
     </div>
     <div class="cta-group sciml-only">
-      <a href="#workbench-setup" class="btn btn-wb">PhysAI WorkBench Setup</a>
+      <a href="#workbench-setup" class="btn btn-wb">PhysResearch WorkBench Setup</a>
     </div>
   </div>
 </section>
@@ -545,8 +545,8 @@
   <!-- Audience: physicists -->
   <div class="panel" id="panel-physicists">
   <section class="block part-banner" id="for-physicists">
-    <h2 class="section-title">What PhysAI does for you</h2>
-<p>PhysAI is built so that you state the physics and the library supplies the
+    <h2 class="section-title">What PhysResearch does for you</h2>
+<p>PhysResearch is built so that you state the physics and the library supplies the
 rest: the equation (often already written), the geometry handling, the choice
 of network and optimiser, the hardware plan, an independent check, and the
 plots. This section explains each of those pieces, what it decides for you, and
@@ -556,7 +556,7 @@ section shows how they fit together.</p>
 <thead>
 <tr>
 <th>You provide</th>
-<th>PhysAI supplies</th>
+<th>PhysResearch supplies</th>
 </tr>
 </thead>
 <tbody>
@@ -586,11 +586,11 @@ section shows how they fit together.</p>
 </tr>
 <tr>
 <td>A wish to check the answer</td>
-<td>Cross-validation against Dedalus, finite differences, FiPy, FEniCS or Meep; metrics; residual maps; conservation, constraint and symmetry checks (<code>physai.verification</code>); N-D plots and animation</td>
+<td>Cross-validation against Dedalus, finite differences, FiPy, FEniCS or Meep; metrics; residual maps; conservation, constraint and symmetry checks (<code>physresearch.verification</code>); N-D plots and animation</td>
 </tr>
 <tr>
 <td>A problem that is not one PDE</td>
-<td>Reference toolkits in <code>physai.domains</code>: quantum many-body, QFT, lattice Monte Carlo, band topology, optics, fluids and plasma, N-body, cosmology</td>
+<td>Reference toolkits in <code>physresearch.domains</code>: quantum many-body, QFT, lattice Monte Carlo, band topology, optics, fluids and plasma, N-body, cosmology</td>
 </tr>
 </tbody>
 </table>
@@ -601,7 +601,7 @@ section shows how they fit together.</p>
 <h3>Registry by physics area</h3>
 <p><code>PDE_REGISTRY</code> holds 59 equations (73 names, counting aliases and five Maxwell
 reductions). Use one by name:</p>
-<pre><code class="language-python">from physai.core.pde_residual import build_residual
+<pre><code class="language-python">from physresearch.core.pde_residual import build_residual
 
 residual = build_residual(&quot;heat&quot;, backend, alpha=0.1)
 </code></pre>
@@ -698,7 +698,7 @@ potential.</p>
 <p><strong>1. LaTeX, for scalar equations.</strong>
 <code>register_latex_pde</code> compiles a LaTeX equation into a differentiable residual
 and registers it, so it behaves like a built-in:</p>
-<pre><code class="language-python">from physai import register_latex_pde
+<pre><code class="language-python">from physresearch import register_latex_pde
 
 register_latex_pde(
     &quot;custom_burgers&quot;,
@@ -710,9 +710,9 @@ register_latex_pde(
 <p>For vector or tensor fields declare <code>field_shapes</code> and write one scalar
 equation per component, as in the Maxwell example.</p>
 <p><strong>2. Abstract-index tensor notation.</strong> With the optional Cadabra engine
-(<code>pip install "physai[field-theory]"</code>), declare an index space, tensors,
+(<code>pip install "physresearch[field-theory]"</code>), declare an index space, tensors,
 metric and connection, and write the equation with indices:</p>
-<pre><code class="language-python">from physai import CadabraTensorContext, build_tensor_latex_residual
+<pre><code class="language-python">from physresearch import CadabraTensorContext, build_tensor_latex_residual
 
 ctx = CadabraTensorContext()
 ctx.add_index_space(&quot;space&quot;, 1, coordinates=(&quot;x&quot;,), metric_components=[[1.0]])
@@ -725,12 +725,12 @@ divergence = build_tensor_latex_residual(
 )
 </code></pre>
 <p>Cadabra handles dummy indices, symmetries, Clifford products and Fierz
-identities; PhysAI expands the components and differentiates them with the
+identities; PhysResearch expands the components and differentiates them with the
 backend. Metrics, gamma matrices, tetrads and connections stay explicit data
 that you supply.</p>
 <p><strong>3. A short Python residual.</strong> Subclass <code>PDEResidual</code>, return the residual
 components, and register it with a few hints for <code>AutoOptimizer</code>:</p>
-<pre><code class="language-python">from physai.core.pde_residual import PDEResidual, register_pde
+<pre><code class="language-python">from physresearch.core.pde_residual import PDEResidual, register_pde
 
 class MyPDE(PDEResidual):
     def __init__(self, backend, k=1.0, *, diff_mode=&quot;reverse&quot;):
@@ -760,8 +760,8 @@ geometry and the equation, balances the equation block against the constraint
 blocks, picks the kernel width on a small pilot problem, adds regularisation
 if the system is ill-conditioned, and reports its own residual.</p>
 <pre><code class="language-python">import numpy as np
-from physai import BoundaryConditionSet, autosolve, box
-from physai.backends import get_backend
+from physresearch import BoundaryConditionSet, autosolve, box
+from physresearch.backends import get_backend
 
 backend  = get_backend(&quot;torch&quot;)
 geometry = box([(0.0, 1.0)])                       # x in [0, 1]
@@ -790,8 +790,8 @@ converge (<code>require_convergence=True</code>). Convergence still depends on t
 equation, the constraints and the geometry.</p>
 <h3>A neural solver with an automatic plan: <code>AutoOptimizer</code></h3>
 <p>Describe the problem and let <code>AutoOptimizer</code> plan everything else:</p>
-<pre><code class="language-python">from physai import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.backends import get_backend
+<pre><code class="language-python">from physresearch import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.backends import get_backend
 
 backend = get_backend(&quot;torch&quot;, device=&quot;auto&quot;)
 domain  = DomainSpec(spatial_dims=1, bounds=[(0.0, 1.0)], time_domain=(0.0, 1.0))
@@ -852,7 +852,7 @@ the planner.</p>
 <p>Then you supply the sample points and train. The shipped examples show the
 whole pattern with the plan applied end to end (via
 <a href="examples/_common.py"><code>examples/_common.py</code></a>):</p>
-<pre><code class="language-python">from physai.trainer import Trainer
+<pre><code class="language-python">from physresearch.trainer import Trainer
 
 trainer = Trainer(backend, config, model, residual,
                   collocation_points=T(coll),
@@ -879,7 +879,7 @@ cross-validation unchanged.</p>
 Combinators: <code>union</code>, <code>intersection</code>, <code>difference</code>, <code>smooth_union</code>, <code>invert</code>.
 Any plain Python function can be a signed-distance function, and
 <code>geometry_from_file(...)</code> loads <code>.stl</code>, <code>.obj</code>, <code>.ply</code> and <code>.off</code> meshes.</p>
-<pre><code class="language-python">from physai import ball, box, difference
+<pre><code class="language-python">from physresearch import ball, box, difference
 
 plate = difference(box([(-1, 1), (-1, 1)]), ball((0.0, 0.0), 0.3))   # square with a hole
 </code></pre>
@@ -896,8 +896,8 @@ See <a href="docs/guide_b_and_g.md">Boundaries and geometry</a>.</p>
 <h3>Fit unknown coefficients to measurements</h3>
 <p>Mark the unknowns, supply the observations, and the network and the
 coefficient are fitted together:</p>
-<pre><code class="language-python">from physai.core.inverse import TrainableCoefficient
-from physai.core.pde_residual import HeatResidual
+<pre><code class="language-python">from physresearch.core.inverse import TrainableCoefficient
+from physresearch.core.pde_residual import HeatResidual
 
 trainer = Trainer(
     backend, config, model, HeatResidual(backend, alpha=0.05),   # deliberate wrong guess
@@ -915,7 +915,7 @@ must actually determine the coefficient; see
 <p><code>discover_pde</code> takes a gridded field (time last), builds a library of
 candidate terms (derivatives and powers), and selects a sparse equation by
 regression, with a weak form for noisy data:</p>
-<pre><code class="language-python">from physai.core.discovery import discover_pde
+<pre><code class="language-python">from physresearch.core.discovery import discover_pde
 
 result = discover_pde(u, [x, t], fields=[&quot;u&quot;], periodic=True,
                       method=&quot;weak&quot;, max_derivative=2, max_power=1)
@@ -924,7 +924,7 @@ print(result.to_latex())
 residual = result.to_residual(backend)    # use the discovered law like any other
 </code></pre>
 <p>See <a href="docs/discovery.md">Data-to-PDE discovery</a>.</p>
-<p>For data that depend on time only, <code>discover_ode</code> in <code>physai.core</code> does the same for a sparse polynomial ODE system, first or second order in time, and its result has a <code>simulate</code> method to roll the discovered model out. It needs only NumPy and SciPy.</p>
+<p>For data that depend on time only, <code>discover_ode</code> in <code>physresearch.core</code> does the same for a sparse polynomial ODE system, first or second order in time, and its result has a <code>simulate</code> method to roll the discovered model out. It needs only NumPy and SciPy.</p>
 <h3>Conservative dynamics</h3>
 <p>For trajectory data from a system with a conserved structure, <code>HNN</code> learns a
 scalar Hamiltonian H(q, p), <code>LNN</code> a Lagrangian L(q, q̇), and <code>SympNet</code> a
@@ -933,18 +933,18 @@ rather than from a penalty. Field Lagrangians use <code>LagrangianFieldNetwork</
 with an Euler–Lagrange residual. <code>DeepRitz</code> minimises an energy functional.
 See <a href="docs/guide_h_and_l.md">Hamiltonian and Lagrangian models</a>.</p>
 <h3>Integral equations, operators and meshes</h3>
-<p><code>physai.integro</code> solves Volterra and Fredholm equations classically and with
+<p><code>physresearch.integro</code> solves Volterra and Fredholm equations classically and with
 PINNs. <code>build_deeponet</code> learns operators from input functions to solutions.
 <code>build_gnn</code> and <code>knn_graph</code> handle meshes and point clouds. See
 <a href="docs/guide_i_g_d.md">Integral equations</a> and <a href="docs/guide_i_g_d.md#graph-neural-networks">Graph neural networks</a>.</p>
 <h3>Reference domain toolkits</h3>
-<p><code>physai.domains</code> collects NumPy/SciPy-only toolkits for problems that are not a
+<p><code>physresearch.domains</code> collects NumPy/SciPy-only toolkits for problems that are not a
 single PDE residual: angular-momentum algebra, few- and many-body quantum
 mechanics (exact diagonalisation, Lindblad, circuits, DMRG), quantum field theory
 building blocks, lattice Monte Carlo, SDEs and Fokker-Planck, band topology,
 optics, fluids and plasma, N-body dynamics, and cosmology. Use them as independent
 references for a trained network, or as a source of data.
-Import one area at a time (<code>from physai.domains import quantum</code>). See
+Import one area at a time (<code>from physresearch.domains import quantum</code>). See
 <a href="docs/domains.md">Domain toolkits</a>.</p>
   </section>
 
@@ -963,42 +963,42 @@ relative L2 errors:</p>
 <p>Box domains use Dedalus. For arbitrary geometry the reference is a
 sparse embedded-boundary finite-difference solve or <code>autosolve</code>. FiPy, FEniCS,
 FEniCSx and Meep are available through <code>solver_method=</code>. For the classical
-stack, run <code>python -m physai.solver_setup</code> once (it creates a separate Conda
-environment); nothing installs on <code>pip install physai</code>.</p>
+stack, run <code>python -m physresearch.solver_setup</code> once (it creates a separate Conda
+environment); nothing installs on <code>pip install physresearch</code>.</p>
 <p>Alongside it: <code>relative_l2_error</code>, <code>relative_linf_error</code>, <code>rmse</code> and
-<code>compute_metrics</code> in <code>physai.utils</code>; <code>plot_residual_field</code> to see where a
+<code>compute_metrics</code> in <code>physresearch.utils</code>; <code>plot_residual_field</code> to see where a
 solution is furthest from the law; <code>plot_spectrum</code>; and N-dimensional slicing,
-projection, isosurfaces and animation in <code>physai.visualization_nd</code>.
+projection, isosurfaces and animation in <code>physresearch.visualization_nd</code>.
 Conservation laws, constraints and symmetries are checked on the returned
-field by <code>physai.verification</code>: <code>check_conservation</code> (energy, norm or momentum
+field by <code>physresearch.verification</code>: <code>check_conservation</code> (energy, norm or momentum
 drift in time, or along a trajectory with <code>check_conservation_trajectory</code>),
 <code>check_divergence_free</code>, <code>check_gauss_law</code> and the gauge-condition checks,
 <code>check_einstein_equations</code>, <code>check_equivariance</code> and <code>find_lie_symmetries</code>.
 Each returns a PASS/FAIL report with the numbers behind it. A
 <code>GriddedSolution</code> accepts plain arrays, a callable or <code>autosolve</code> output, and
 only NumPy and SciPy are needed.
-<a href="docs/guide_val.md#check-the-physics-with-physaiverification">Validating a solution</a> lists the checks.</p>
+<a href="docs/guide_val.md#check-the-physics-with-physresearchverification">Validating a solution</a> lists the checks.</p>
   </section>
 
   <section class="block" id="ov-6">
     <h2 class="section-title">6. Installation, backends and tools</h2>
-<pre><code class="language-bash">pip install &quot;physai[torch]&quot;         # also [jax], [tensorflow], [paddle], [all]
-pip install &quot;physai[field-theory]&quot;  # Cadabra tensor algebra (Linux)
-python -m physai.solver_setup       # classical solvers, in a Conda environment
+<pre><code class="language-bash">pip install &quot;physresearch[torch]&quot;         # also [jax], [tensorflow], [paddle], [all]
+pip install &quot;physresearch[field-theory]&quot;  # Cadabra tensor algebra (Linux)
+python -m physresearch.solver_setup       # classical solvers, in a Conda environment
 </code></pre>
 <p>One abstract backend runs PyTorch, JAX, TensorFlow or PaddlePaddle, so a
-residual is written once. <code>physai[dashboard]</code> adds a live terminal dashboard,
-and <code>physai[chat]</code> a local chat panel. <code>simulate(...)</code> plots formulas with
-NumPy and SciPy only. The <a href="https://physai-workbench.vercel.app">WorkBench</a>
-generates complete PhysAI scripts from a geometry, an equation and a method,
-and can run them against a local runtime started with <code>physai-workbench</code>
-(<code>pip install "physai[workbench-local]"</code>).</p>
+residual is written once. <code>physresearch[dashboard]</code> adds a live terminal dashboard,
+and <code>physresearch[chat]</code> a local chat panel. <code>simulate(...)</code> plots formulas with
+NumPy and SciPy only. The <a href="https://physresearch-workbench.vercel.app">WorkBench</a>
+generates complete PhysResearch scripts from a geometry, an equation and a method,
+and can run them against a local runtime started with <code>physresearch-workbench</code>
+(<code>pip install "physresearch[workbench-local]"</code>).</p>
   </section>
 
   <section class="block" id="ov-7">
     <h2 class="section-title">What it does not do</h2>
 <ul>
-<li>Solvers and residuals take plain numbers. <code>physai.units</code> checks dimensions, converts and
+<li>Solvers and residuals take plain numbers. <code>physresearch.units</code> checks dimensions, converts and
   nondimensionalises only where you call it.</li>
 <li>A neural solution lowers sampled residuals; it does not prove the equation
   holds everywhere. Check it as in section 5.</li>
@@ -1014,7 +1014,7 @@ and can run them against a local runtime started with <code>physai-workbench</co
     <p class="section-sub">
       Elliptic and static problems, diffusion and pattern formation, waves and nonlinear transport,
       fluids, quantum and dispersive systems, kinetic and stochastic equations, and relativistic fields, with their
-      output fields, coordinate order and unit convention. PhysAI does not assign or convert units: except where stated, choose a consistent system
+      output fields, coordinate order and unit convention. PhysResearch does not assign or convert units: except where stated, choose a consistent system
       yourself. The <a href="docs/equations.md">full reference</a> explains dimensional checks and implementation details.
     </p>
     <div class="equation-table-scroll" role="region" aria-label="All 59 built-in equations" tabindex="0">
@@ -1096,7 +1096,7 @@ and can run them against a local runtime started with <code>physai-workbench</co
   <section class="block" id="physics-reading">
     <h2 class="section-title">Examples and references</h2>
     <ul class="reference-list">
-      <li><a href="docs/overview.md">What PhysAI does for you</a><span>The full explanation: equations, solvers, AutoOptimizer, checks.</span></li>
+      <li><a href="docs/overview.md">What PhysResearch does for you</a><span>The full explanation: equations, solvers, AutoOptimizer, checks.</span></li>
       <li><a href="examples/tutorial_heat_equation.py">Heat-equation example</a><span>Code and measured comparison with the analytic solution above.</span></li>
       <li><a href="docs/tutorial2.md">Custom PDE tutorial</a><span>Advection-diffusion residual and registration workflow.</span></li>
       <li><a href="docs/examples.md">All runnable examples</a><span>Scripts, configured training budgets and commands.</span></li>
@@ -1119,7 +1119,7 @@ and can run them against a local runtime started with <code>physai-workbench</co
   <section class="block" id="overview">
     <h2 class="section-title">Overview</h2>
     <p class="section-sub">
-      PhysAI is a research framework for physics and mathematics, centred on differential equations, built around the physics rather than
+      PhysResearch is a research framework for physics and mathematics, centred on differential equations, built around the physics rather than
       around any single method or framework. It defines equations (a registry of 59, plus LaTeX and tensor-notation
       input), solves them with neural methods (PINNs, FNOs, USENO, Deep Ritz, Hamiltonian, Lagrangian and symplectic
       networks, graph neural networks) or classical solvers (Dedalus, embedded-boundary finite differences, optional native adapters), fits
@@ -1140,12 +1140,12 @@ and can run them against a local runtime started with <code>physai-workbench</co
       <li><strong><code>AutoOptimizer</code></strong> — reads equation order, nonlinearity, and stiffness to emit a frozen <code>RuntimeConfig</code>: learning rate, optimizer choice, collocation-point density, loss weighting, warm-up schedule, network size, and precision.</li>
       <li><strong>Arbitrary geometry via SDFs</strong> — box, ball, cylinder, half-space, ellipsoid, torus, capsule, 2-D polygon primitives; CSG combinators; user-defined SDFs; mesh import (<code>.stl</code>/<code>.obj</code>/<code>.ply</code>/<code>.off</code>); Dirichlet/Neumann/Robin/periodic boundary conditions on arbitrary regions.</li>
       <li><strong>Numerical cross-validation</strong> — <code>Trainer.cross_validate(...)</code> compares the model with an independent Dedalus box solve, embedded-boundary finite differences, or optional native solver adapters for FiPy, FEniCS, FEniCSx, and Meep.</li>
-      <li><strong>Verification of the physics</strong> — <code>physai.verification</code> measures conservation-law drift (fields and trajectories), constraint violations (<code>div B = 0</code>, Gauss's law, gauge conditions, Einstein equations) and symmetry (Lie point symmetries, equivariance, gauge invariance) on a <code>GriddedSolution</code>, with NumPy and SciPy only. See <a href="docs/guide_val.md#check-the-physics-with-physaiverification">Validating a solution</a>.</li>
-      <li><strong>Reference domain toolkits</strong> — <code>physai.domains</code> (NumPy/SciPy only): angular momentum, quantum many-body (ED, Lindblad, circuits, DMRG, VMC), QFT, lattice statistical mechanics, SDEs, band topology, optics, fluids and plasma, N-body, cosmology. See <a href="docs/domains.md">Domain toolkits</a>.</li>
+      <li><strong>Verification of the physics</strong> — <code>physresearch.verification</code> measures conservation-law drift (fields and trajectories), constraint violations (<code>div B = 0</code>, Gauss's law, gauge conditions, Einstein equations) and symmetry (Lie point symmetries, equivariance, gauge invariance) on a <code>GriddedSolution</code>, with NumPy and SciPy only. See <a href="docs/guide_val.md#check-the-physics-with-physresearchverification">Validating a solution</a>.</li>
+      <li><strong>Reference domain toolkits</strong> — <code>physresearch.domains</code> (NumPy/SciPy only): angular momentum, quantum many-body (ED, Lindblad, circuits, DMRG, VMC), QFT, lattice statistical mechanics, SDEs, band topology, optics, fluids and plasma, N-body, cosmology. See <a href="docs/domains.md">Domain toolkits</a>.</li>
       <li><strong>LaTeX-to-residual AutoSolve</strong> — validate supported equation syntax with <code>build_latex_residual(...)</code>, then pass the differentiable residual to <code>autosolve(residual, geometry, ...)</code>; or register it with <code>register_latex_pde(...)</code> and solve by its PDE name.</li>
       <li><strong>Physics-focused visualization</strong> — loss-history, residual-field, spectrum, and 1-D/2-D plots, plus an N-D toolkit for slicing, projection, isosurfaces, and animation.</li>
       <li><strong>Multi-backend by construction</strong> — <code>AbstractBackend</code> fixes the tensor/autodiff/optimizer surface; <code>TorchBackend</code>, <code>JAXBackend</code>, <code>TensorFlowBackend</code>, and <code>PaddleBackend</code> each implement it, so residuals and losses are written once and run correctly on all four.</li>
-      <li><strong>Optional, consent-gated extras</strong> — a live terminal dashboard (<code>rich</code>) with an optional local-LLM chat panel, and a bundled Conda installer for Dedalus, FiPy, FEniCS, FEniCSx, Meep, and CuPy. Nothing installs on <code>pip install</code>/<code>import physai</code>; setup is user-invoked and inert in CI.</li>
+      <li><strong>Optional, consent-gated extras</strong> — a live terminal dashboard (<code>rich</code>) with an optional local-LLM chat panel, and a bundled Conda installer for Dedalus, FiPy, FEniCS, FEniCSx, Meep, and CuPy. Nothing installs on <code>pip install</code>/<code>import physresearch</code>; setup is user-invoked and inert in CI.</li>
     </ul>
   </section>
 
@@ -1153,34 +1153,34 @@ and can run them against a local runtime started with <code>physai-workbench</co
   <section class="block" id="installation">
     <h2 class="section-title">Installation</h2>
     <p class="section-sub">A base install stays light — numpy + scipy + matplotlib only. Install at least one backend; PyTorch is used when none is specified. Backends and features are opt-in extras.</p>
-    <pre><code>pip install "physai[torch]"       # PyTorch backend (the default)</code></pre>
-    <pre><code>pip install "physai[jax]"          # JAX backend (jax, flax, optax)
-pip install "physai[tensorflow]"   # TensorFlow backend
-pip install "physai[paddle]"       # PaddlePaddle backend
-pip install "physai[dashboard]"    # live terminal training dashboard (rich)
-pip install "physai[chat]"         # dashboard + local GGUF chat side panel (llama-cpp-python)
-pip install "physai[mesh]"         # trimesh, for geometry_from_file on difficult meshes
-pip install "physai[field-theory]" # Cadabra tensor algebra (Linux x86_64/arm64, Python &gt;= 3.10)
-pip install "physai[workbench-local]"  # `physai-workbench` local runtime for the WorkBench
-pip install "physai[all]"          # all backends plus dashboard, chat, mesh and workbench-local (not field-theory)
+    <pre><code>pip install "physresearch[torch]"       # PyTorch backend (the default)</code></pre>
+    <pre><code>pip install "physresearch[jax]"          # JAX backend (jax, flax, optax)
+pip install "physresearch[tensorflow]"   # TensorFlow backend
+pip install "physresearch[paddle]"       # PaddlePaddle backend
+pip install "physresearch[dashboard]"    # live terminal training dashboard (rich)
+pip install "physresearch[chat]"         # dashboard + local GGUF chat side panel (llama-cpp-python)
+pip install "physresearch[mesh]"         # trimesh, for geometry_from_file on difficult meshes
+pip install "physresearch[field-theory]" # Cadabra tensor algebra (Linux x86_64/arm64, Python &gt;= 3.10)
+pip install "physresearch[workbench-local]"  # `physresearch-workbench` local runtime for the WorkBench
+pip install "physresearch[all]"          # all backends plus dashboard, chat, mesh and workbench-local (not field-theory)
 pip install -e ".[dev]"            # from a checkout: everything in [all] plus pytest and pytest-cov</code></pre>
     <p class="section-sub" style="margin-top:1.5rem;">Or, from source:</p>
-    <pre><code>git clone https://github.com/MS-AGI/PhysAI.git
-cd PhysAI
+    <pre><code>git clone https://github.com/MS-AGI/PhysResearch.git
+cd PhysResearch
 pip install -e ".[jax,tensorflow,dashboard]"</code></pre>
-    <p class="section-sub" style="margin-top:1.5rem;">Optional classical solvers use a separate Conda environment. Run <code>python -m physai.solver_setup</code>, activate <code>physai-solvers</code>, then install PhysAI in that environment with <code>python -m pip install "physai[torch]"</code>. The installer includes Dedalus, FiPy, classic FEniCS, FEniCSx, Meep, and CuPy.</p>
+    <p class="section-sub" style="margin-top:1.5rem;">Optional classical solvers use a separate Conda environment. Run <code>python -m physresearch.solver_setup</code>, activate <code>physresearch-solvers</code>, then install PhysResearch in that environment with <code>python -m pip install "physresearch[torch]"</code>. The installer includes Dedalus, FiPy, classic FEniCS, FEniCSx, Meep, and CuPy.</p>
     <div class="pill-row">
       <span class="pill">Python ≥ 3.9</span>
-      <span class="pill">Solver dependencies on request via physai.install_solver_dependencies()</span>
+      <span class="pill">Solver dependencies on request via physresearch.install_solver_dependencies()</span>
       <span class="pill">JAX: pin via the jax extra, not an unpinned pip install</span>
-      <span class="pill">Bare install: a one-time setup notice (silence with PHYSAI_NO_SETUP_NOTICE=1)</span>
+      <span class="pill">Bare install: a one-time setup notice (silence with PHYSRESEARCH_NO_SETUP_NOTICE=1)</span>
     </div>
   </section>
 
   <!-- Repository Structure -->
   <section class="block" id="structure">
     <h2 class="section-title">Repository Structure</h2>
-    <pre><code>src/physai/
+    <pre><code>src/physresearch/
 ├── core/
 │   ├── pde_residual.py      # PDE_REGISTRY: 59 governing-equation residuals
 │   ├── latex_pde.py         # validated LaTeX equations -> backend residuals
@@ -1212,7 +1212,7 @@ pip install -e ".[jax,tensorflow,dashboard]"</code></pre>
 ├── visualization_nd.py          # slicing / projection / isosurfaces / animation for N-D fields
 ├── dashboard/live.py            # optional live terminal dashboard (Callback)
 ├── chat_setup.py, solver_setup.py, setup_notice.py   # consent-gated optional setup and notices
-├── workbench_local.py           # `physai-workbench`: local runtime for the WorkBench
+├── workbench_local.py           # `physresearch-workbench`: local runtime for the WorkBench
 └── utils.py                    # sampling (LHS/Sobol), metrics, seeding, dtype helpers
 tests/                           # unit suites, test-model/, test-backend/, test-trainer-backend/, test_pde_everything.py
 examples/                        # 15 runnable scripts (see docs/examples.md)
@@ -1230,7 +1230,7 @@ requirements.txt</code></pre>
     <p class="section-sub">
       These runnable examples demonstrate a user-registered Maxwell residual with animation,
       a wave PINN compared with AutoSolve or the optional custom solve-box path, and the Einstein vacuum residual with Schwarzschild
-      exterior metric data. Run the commands from the repository root after installing PhysAI and
+      exterior metric data. Run the commands from the repository root after installing PhysResearch and
       the dependencies required by each example.
     </p>
 
@@ -1266,31 +1266,31 @@ requirements.txt</code></pre>
     <div class="card-grid">
       <div class="card">
         <h3>Fourier-Feature PINN</h3>
-        <p><code>physai.models.pinn</code> — a classic PINN with Fourier-feature input encoding and optional hard boundary-constraint support.</p>
+        <p><code>physresearch.models.pinn</code> — a classic PINN with Fourier-feature input encoding and optional hard boundary-constraint support.</p>
       </div>
       <div class="card">
         <h3>Fourier Neural Operator</h3>
-        <p><code>physai.models.fno</code> — following Li et al. (2020); learns a resolution-independent solution operator rather than a single field.</p>
+        <p><code>physresearch.models.fno</code> — following Li et al. (2020); learns a resolution-independent solution operator rather than a single field.</p>
       </div>
       <div class="card">
         <h3>USENO (Spectral Element)</h3>
-        <p><code>physai.models.spectral_element</code> / <code>spectralpinn</code> — Chebyshev-basis Unified Spectral Element Neural Operator with C⁰/C¹ interface-continuity losses for stiff multiphysics problems.</p>
+        <p><code>physresearch.models.spectral_element</code> / <code>spectralpinn</code> — Chebyshev-basis Unified Spectral Element Neural Operator with C⁰/C¹ interface-continuity losses for stiff multiphysics problems.</p>
       </div>
       <div class="card">
         <h3>Hamiltonian and Symplectic Networks</h3>
-        <p><code>physai.models.hnn</code> learns a scalar Hamiltonian and its canonical vector field. For spatially discretized fields, pack field and conjugate momentum arrays with <code>pack_field_phase_space</code>. <code>physai.models.sympnet</code> learns a fixed-step symplectic map on the same finite-dimensional state.</p>
+        <p><code>physresearch.models.hnn</code> learns a scalar Hamiltonian and its canonical vector field. For spatially discretized fields, pack field and conjugate momentum arrays with <code>pack_field_phase_space</code>. <code>physresearch.models.sympnet</code> learns a fixed-step symplectic map on the same finite-dimensional state.</p>
       </div>
       <div class="card">
         <h3>Lagrangian Neural Network</h3>
-        <p><code>physai.models.lnn</code> learns a scalar <code>L(q, q_dot[, t])</code> and computes acceleration by solving the Euler-Lagrange equations. For continuous field equations, <code>build_field_lnn</code> and <code>LagrangianFieldResidual</code> accept structured fields and a user-defined first-order density for residual training.</p>
+        <p><code>physresearch.models.lnn</code> learns a scalar <code>L(q, q_dot[, t])</code> and computes acceleration by solving the Euler-Lagrange equations. For continuous field equations, <code>build_field_lnn</code> and <code>LagrangianFieldResidual</code> accept structured fields and a user-defined first-order density for residual training.</p>
       </div>
       <div class="card">
         <h3>Deep Ritz</h3>
-        <p><code>physai.models.deep_ritz</code> minimizes a user-defined variational energy density for scalar or structured vector, spinor, and tensor fields over any coordinate dimension. Use quadrature weights or a domain measure, with optional Dirichlet boundary penalties.</p>
+        <p><code>physresearch.models.deep_ritz</code> minimizes a user-defined variational energy density for scalar or structured vector, spinor, and tensor fields over any coordinate dimension. Use quadrature weights or a domain measure, with optional Dirichlet boundary penalties.</p>
       </div>
       <div class="card">
         <h3>Graph Neural Network</h3>
-        <p><code>physai.models.gnn</code> passes messages over meshes or point clouds to map node fields to node fields. <code>GNNTrainer</code> fits targets, trajectory rollouts, or a physics residual.</p>
+        <p><code>physresearch.models.gnn</code> passes messages over meshes or point clouds to map node fields to node fields. <code>GNNTrainer</code> fits targets, trajectory rollouts, or a physics residual.</p>
       </div>
     </div>
   </section>
@@ -1299,7 +1299,7 @@ requirements.txt</code></pre>
   <section class="block" id="numerical-cross-validation">
     <h2 class="section-title">Numerical Cross-Validation</h2>
     <p class="section-sub"><code>Trainer.cross_validate(...)</code> evaluates a trained model at points from an independent classical solve and reports L2 errors. Box problems can use Dedalus spectral methods; arbitrary geometries use embedded-boundary finite-difference fast paths for Poisson, Helmholtz, and heat, or AutoSolve for other registered PDEs and caller-supplied residuals. Optional native adapters support FiPy, FEniCS, FEniCSx, and Meep. Native adapters accept solver-specific inputs through <code>solver_kwargs</code>; Meep and custom result types may need a result adapter.</p>
-    <p class="section-sub">The native solver packages are installed through the bundled Conda environment. Run <code>python -m physai.solver_setup</code>, activate <code>physai-solvers</code>, and install PhysAI in that environment before using these adapters.</p>
+    <p class="section-sub">The native solver packages are installed through the bundled Conda environment. Run <code>python -m physresearch.solver_setup</code>, activate <code>physresearch-solvers</code>, and install PhysResearch in that environment before using these adapters.</p>
   </section>
 
   <!-- LaTeX PDE Registration -->
@@ -1307,8 +1307,8 @@ requirements.txt</code></pre>
     <h2 class="section-title">Build a Residual from LaTeX</h2>
     <p class="section-sub"><code>build_latex_residual</code> parses the equation when called, checks its symbols and syntax, and returns a residual that uses the selected backend for automatic differentiation. Declare field names, coordinate order, and numeric parameters explicitly. The supported notation includes arithmetic, common scalar functions, partial derivative fractions and subscripts, and scalar Laplacians. Pass this residual directly to <code>autosolve(residual, geometry, ...)</code>, or register it with <code>register_latex_pde</code> and ask AutoSolve to build it by name. In either case, provide the geometry and suitable boundary, initial, or data constraints; these are not inferred from the equation.</p>
     <pre><code>import numpy as np
-from physai.backends import get_backend
-from physai import BoundaryConditionSet, autosolve, box, register_latex_pde
+from physresearch.backends import get_backend
+from physresearch import BoundaryConditionSet, autosolve, box, register_latex_pde
 
 backend = get_backend("torch")
 equation = r"\frac{\partial u}{\partial t} + u\frac{\partial u}{\partial x} - \nu\frac{\partial^2 u}{\partial x^2} = 0"
@@ -1343,23 +1343,23 @@ solution = autosolve(
   <!-- Graphs, operators, integral equations -->
   <section class="block" id="graphs-operators">
     <h2 class="section-title">Graphs, Operators and Integral Equations</h2>
-    <p class="section-sub">Message-passing networks for meshes and point clouds, DeepONet operator learning, and Volterra and Fredholm solvers in <code>physai.integro</code>. The three examples below take <code>--backend</code> (torch, jax, tensorflow or paddle).</p>
+    <p class="section-sub">Message-passing networks for meshes and point clouds, DeepONet operator learning, and Volterra and Fredholm solvers in <code>physresearch.integro</code>. The three examples below take <code>--backend</code> (torch, jax, tensorflow or paddle).</p>
     <table class="notes-table">
       <tr><th>Example</th><th>What it does</th></tr>
-      <tr><td><a href="https://github.com/MS-AGI/PhysAI/blob/main/examples/gnn_graph_diffusion.py"><code>gnn_graph_diffusion.py</code></a></td><td>Learns diffusion on a point cloud and rolls out an unseen trajectory.</td></tr>
-      <tr><td><a href="https://github.com/MS-AGI/PhysAI/blob/main/examples/deeponet_antiderivative.py"><code>deeponet_antiderivative.py</code></a></td><td>Learns the antiderivative operator and tests it on unseen functions.</td></tr>
-      <tr><td><a href="https://github.com/MS-AGI/PhysAI/blob/main/examples/volterra_integro_differential.py"><code>volterra_integro_differential.py</code></a></td><td>Solves an integro-differential equation with a PINN and a classical solver.</td></tr>
+      <tr><td><a href="https://github.com/MS-AGI/PhysResearch/blob/main/examples/gnn_graph_diffusion.py"><code>gnn_graph_diffusion.py</code></a></td><td>Learns diffusion on a point cloud and rolls out an unseen trajectory.</td></tr>
+      <tr><td><a href="https://github.com/MS-AGI/PhysResearch/blob/main/examples/deeponet_antiderivative.py"><code>deeponet_antiderivative.py</code></a></td><td>Learns the antiderivative operator and tests it on unseen functions.</td></tr>
+      <tr><td><a href="https://github.com/MS-AGI/PhysResearch/blob/main/examples/volterra_integro_differential.py"><code>volterra_integro_differential.py</code></a></td><td>Solves an integro-differential equation with a PINN and a classical solver.</td></tr>
     </table>
-    <p class="section-sub" style="margin-top:1.5rem;">Five matching benchmarks are described in the <a href="https://github.com/MS-AGI/PhysAI/blob/main/docs/benchmarks.md">benchmark notes</a>; the API is in the <a href="https://github.com/MS-AGI/PhysAI/blob/main/docs/guide_integro_deeponet.md">integral equations and operator learning guide</a>.</p>
+    <p class="section-sub" style="margin-top:1.5rem;">Five matching benchmarks are described in the <a href="https://github.com/MS-AGI/PhysResearch/blob/main/docs/benchmarks.md">benchmark notes</a>; the API is in the <a href="https://github.com/MS-AGI/PhysResearch/blob/main/docs/guide_integro_deeponet.md">integral equations and operator learning guide</a>.</p>
   </section>
 
   <!-- Testing -->
   <section class="block" id="testing">
     <h2 class="section-title">Testing</h2>
-    <p class="section-sub">Tests are expected to pass on GitHub after each push and to have been run on a developer machine first. The most recent scheduled CI run covered everything except <code>test_pde_everything.py</code>: 4682 tests, 0 failed, 0 errors and 87 skipped, with 84% line coverage over <code>src/physai</code>. A missing optional framework or solver is skipped, not a failure.</p>
+    <p class="section-sub">Tests are expected to pass on GitHub after each push and to have been run on a developer machine first. The most recent scheduled CI run covered everything except <code>test_pde_everything.py</code>: 4682 tests, 0 failed, 0 errors and 87 skipped, with 84% line coverage over <code>src/physresearch</code>. A missing optional framework or solver is skipped, not a failure.</p>
     <table class="notes-table">
       <tr><th>Where</th><th>What it checks</th></tr>
-      <tr><td><strong>tests/test_*.py</strong></td><td>One suite per area: the <a href="docs/domains.md">domain toolkits</a> and <a href="docs/guide_val.md#check-the-physics-with-physaiverification">verification checks</a>, the PDE registry and residuals, LaTeX and tensor-notation compilation, geometry, losses, the trainer, inverse fitting, discovery, the simulator, integro-differential solvers, hardware planning, solver adapters, setup and chat consent, the local WorkBench runtime, and deprecated-API scans.</td></tr>
+      <tr><td><strong>tests/test_*.py</strong></td><td>One suite per area: the <a href="docs/domains.md">domain toolkits</a> and <a href="docs/guide_val.md#check-the-physics-with-physresearchverification">verification checks</a>, the PDE registry and residuals, LaTeX and tensor-notation compilation, geometry, losses, the trainer, inverse fitting, discovery, the simulator, integro-differential solvers, hardware planning, solver adapters, setup and chat consent, the local WorkBench runtime, and deprecated-API scans.</td></tr>
       <tr><td><strong>tests/test-model/</strong></td><td>One suite per model family: PINN, FNO, DeepONet, USENO, Deep Ritz, GNN, Hamiltonian.</td></tr>
       <tr><td><strong>tests/test-backend/, test-trainer-backend/</strong></td><td>Backend-specific tests for Torch, JAX, TensorFlow and Paddle, and the training step on each.</td></tr>
       <tr><td><strong>Tier A</strong> (test_pde_everything.py)</td><td>Every one of the 59 registered equations trains for a few steps on a simple domain and is checked for finite, non-diverging loss — a mechanical pipeline test, not a convergence claim.</td></tr>
@@ -1389,18 +1389,18 @@ pytest tests --ignore=tests/test_pde_everything.py      # everything else, the f
   <!-- Citation -->
   <section class="block" id="citation">
     <h2 class="section-title">Citation</h2>
-    <p class="section-sub">If you use PhysAI in research, academic publication, or official work, citation is required.</p>
+    <p class="section-sub">If you use PhysResearch in research, academic publication, or official work, citation is required.</p>
     <div class="citation-panel">
       <div class="label">APA</div>
       <p style="margin:0 0 1.25rem;color:var(--text-muted);">
         Singh, M. (<a href="https://orcid.org/0009-0009-3913-6929">orcid.org/0009-0009-3913-6929</a>) (2026).
-        <em>PhysAI: A Research Framework for Physics and Mathematics</em> (Version 5.6.0) [Computer software]. Zenodo.
+        <em>PhysResearch: A Research Framework for Physics and Mathematics</em> (Version 5.6.0) [Computer software]. Zenodo.
         <a href="https://doi.org/10.5281/zenodo.17214724">https://doi.org/10.5281/zenodo.17214724</a>
       </p>
       <div class="label">BibTeX</div>
-      <pre style="margin:0;"><code>@software{singh_physai_2026,
+      <pre style="margin:0;"><code>@software{singh_physresearch_2026,
   author    = {Mankrit Singh},
-  title     = {PhysAI: A Research Framework for Physics and Mathematics},
+  title     = {PhysResearch: A Research Framework for Physics and Mathematics},
   month     = dec,
   year      = 2026,
   publisher = {Zenodo},
@@ -1412,18 +1412,18 @@ pytest tests --ignore=tests/test_pde_everything.py      # everything else, the f
     </div>
   </section>
   <section id="workbench-setup" class="block">
-    <h2 class="section-title" style="font-style: italic;">PhysAI WorkBench</h2>
+    <h2 class="section-title" style="font-style: italic;">PhysResearch WorkBench</h2>
     <p class="section-sub" style="white-space: pre-line;">
-      This is a new feature introduced from physai-5.5.0 onwards.
+      This is a new feature introduced from physresearch-5.5.0 onwards.
     
-      An interactive instant code generator(obviously not AI-generated) for PhysAI.
-      Choose a task to solve a known PDE, fit scalar parameters for a built-in, registered custom or supported LaTeX PDE, or discover an equation from uniformly sampled field grids. Workbench generates an official PhysAI script. Running scripts from Workbench in a connected Python/Jupyter runtime is one option; another is to run `pip install "physai[torch]"` and then run the copied-from-platform script yourself.
+      An interactive instant code generator(obviously not AI-generated) for PhysResearch.
+      Choose a task to solve a known PDE, fit scalar parameters for a built-in, registered custom or supported LaTeX PDE, or discover an equation from uniformly sampled field grids. Workbench generates an official PhysResearch script. Running scripts from Workbench in a connected Python/Jupyter runtime is one option; another is to run `pip install "physresearch[torch]"` and then run the copied-from-platform script yourself.
 
       Workbench runs entirely in the browser and never sends your script or data to
       any server it doesn't already trust: it talks straight to a Jupyter server on
       your own machine over a token-authenticated WebSocket
       (@jupyterlab/services), the same way JupyterLab itself does. This module is
-      the "physai-runner" side of that connection -- it starts that local server
+      the "physresearch-runner" side of that connection -- it starts that local server
       with the right flags so the browser is allowed to reach it, and prints the
       URL (with token) to paste into Workbench's "Local runtime" panel.
 
@@ -1431,20 +1431,20 @@ pytest tests --ignore=tests/test_pde_everything.py      # everything else, the f
     <pre><code>
 
       Install:
-          pip install "physai[workbench-local]"
+          pip install "physresearch[workbench-local]"
 
       Run:
-          physai-workbench
+          physresearch-workbench
 
           or
 
-          physai-workbench --origin [url] # This is strictly for potential contributors,
+          physresearch-workbench --origin [url] # This is strictly for potential contributors,
                                           # ALLOWS TO CHANGE THE ORIGIN(WORKBENCHURL) 
                                           # FOR THAT SPECIFIC RUN
 
           or
 
-          physai-workbench --port [port] --open-browser  # Select a 
+          physresearch-workbench --port [port] --open-browser  # Select a 
                                                         # custom port-> --port [port] , 
                                                         # or add --open-browser 
                                                         # for opening a tab also
@@ -1473,7 +1473,7 @@ pytest tests --ignore=tests/test_pde_everything.py      # everything else, the f
       panels[k].hidden = (k !== aud);
       tabs[k].setAttribute('aria-selected', k === aud ? 'true' : 'false');
     });
-    if (remember) { try { localStorage.setItem('physai-audience', aud); } catch (e) {} }
+    if (remember) { try { localStorage.setItem('physresearch-audience', aud); } catch (e) {} }
   }
   function audienceOf(el) {
     for (var k in panels) { if (panels[k].contains(el)) return k; }
@@ -1492,7 +1492,7 @@ pytest tests --ignore=tests/test_pde_everything.py      # everything else, the f
     if (aud && panels[aud].hidden) { show(aud, true); target.scrollIntoView(); e.preventDefault(); }
   });
   var start = 'physicists';
-  try { start = localStorage.getItem('physai-audience') || start; } catch (e) {}
+  try { start = localStorage.getItem('physresearch-audience') || start; } catch (e) {}
   var hash = location.hash.slice(1);
   if (hash === 'for-sciml') start = 'sciml';
   else if (hash === 'for-physicists') start = 'physicists';

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from physai import chat_setup
+from physresearch import chat_setup
 
 
 def _use_temp_config(monkeypatch, tmp_path):
@@ -24,7 +24,7 @@ def test_chat_config_round_trip_preserves_other_keys(monkeypatch, tmp_path):
 def test_explicit_override_and_environment_override(monkeypatch, tmp_path):
     _use_temp_config(monkeypatch, tmp_path)
     monkeypatch.setattr(chat_setup, "get_chat_model_path", lambda: Path("existing.gguf"))
-    monkeypatch.setenv("PHYSAI_ENABLE_CHAT", "no")
+    monkeypatch.setenv("PHYSRESEARCH_ENABLE_CHAT", "no")
     assert chat_setup.ensure_chat_consent(enable=True)
     assert chat_setup.ensure_chat_consent(enable=False, persist=True) is False
     assert chat_setup._load_config()["chat_enabled"] is False
@@ -32,8 +32,8 @@ def test_explicit_override_and_environment_override(monkeypatch, tmp_path):
 
 
 def test_noninteractive_defaults_off_without_prompt(monkeypatch, capsys):
-    monkeypatch.delenv("PHYSAI_ENABLE_CHAT", raising=False)
-    monkeypatch.setenv("PHYSAI_NO_PROMPT", "1")
+    monkeypatch.delenv("PHYSRESEARCH_ENABLE_CHAT", raising=False)
+    monkeypatch.setenv("PHYSRESEARCH_NO_PROMPT", "1")
     monkeypatch.setattr(chat_setup, "_load_config", lambda: {})
     assert chat_setup.ensure_chat_consent(quiet=True) is False
     assert capsys.readouterr().out == ""
@@ -42,7 +42,7 @@ def test_noninteractive_defaults_off_without_prompt(monkeypatch, capsys):
 def test_existing_user_model_path_skips_download(monkeypatch, tmp_path):
     model = tmp_path / "user-model.gguf"
     model.write_bytes(b"model")
-    monkeypatch.setenv("PHYSAI_CHAT_MODEL_PATH", str(model))
+    monkeypatch.setenv("PHYSRESEARCH_CHAT_MODEL_PATH", str(model))
     assert chat_setup.get_chat_model_path() == model
 
 

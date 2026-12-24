@@ -6,7 +6,7 @@ validation of scalar and spatially varying unknowns.
 
 Every backend-specific test is parametrised over torch / jax / tensorflow /
 paddle; a backend whose framework is not installed is *skipped* (not failed),
-so a partial environment still runs everything it can. physai.trainer imports
+so a partial environment still runs everything it can. physresearch.trainer imports
 torch at module scope, so torch must be installed for this file to import.
 
 Training integration tests for inverse problems live in
@@ -22,18 +22,18 @@ import math
 import numpy as np
 import pytest
 
-from physai.backends import get_backend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.core.inverse import (
+from physresearch.backends import get_backend
+from physresearch.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.core.inverse import (
     CoefficientSet,
     InverseResidual,
     TrainableCoefficient,
     TrainableField,
 )
-from physai.core.pde_residual import HeatResidual
-from physai.core.latex_pde import build_latex_residual
-from physai.models.pinn import PINN
-from physai.trainer import Trainer
+from physresearch.core.pde_residual import HeatResidual
+from physresearch.core.latex_pde import build_latex_residual
+from physresearch.models.pinn import PINN
+from physresearch.trainer import Trainer
 
 BACKENDS = ["torch", "jax", "tensorflow", "paddle"]
 _REQUIRES = {
@@ -165,14 +165,14 @@ class TestTrainableField:
 
 
 def test_inverse_api_is_exported():
-    from physai import CoefficientSet as TopLevelCoefficientSet
-    from physai import InverseResidual as TopLevelInverseResidual
-    from physai import TrainableCoefficient as TopLevelTrainableCoefficient
-    from physai import TrainableField as TopLevelTrainableField
-    from physai.core import CoefficientSet as CoreCoefficientSet
-    from physai.core import InverseResidual as CoreInverseResidual
-    from physai.core import TrainableCoefficient as CoreTrainableCoefficient
-    from physai.core import TrainableField as CoreTrainableField
+    from physresearch import CoefficientSet as TopLevelCoefficientSet
+    from physresearch import InverseResidual as TopLevelInverseResidual
+    from physresearch import TrainableCoefficient as TopLevelTrainableCoefficient
+    from physresearch import TrainableField as TopLevelTrainableField
+    from physresearch.core import CoefficientSet as CoreCoefficientSet
+    from physresearch.core import InverseResidual as CoreInverseResidual
+    from physresearch.core import TrainableCoefficient as CoreTrainableCoefficient
+    from physresearch.core import TrainableField as CoreTrainableField
 
     assert TopLevelCoefficientSet is CoreCoefficientSet is CoefficientSet
     assert TopLevelInverseResidual is CoreInverseResidual is InverseResidual
@@ -371,7 +371,7 @@ class TestMixedCoefficients:
 
 class TestDeepRitzInverse:
     def _build(self, backend, *, with_data=True):
-        from physai.models.deep_ritz import DeepRitzTrainer, build_deep_ritz, poisson_energy_density
+        from physresearch.models.deep_ritz import DeepRitzTrainer, build_deep_ritz, poisson_energy_density
 
         model = build_deep_ritz(backend, spatial_dim=1, hidden_sizes=(8, 8))
         rng = np.random.default_rng(0)

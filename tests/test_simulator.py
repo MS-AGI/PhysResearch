@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from scipy import special
 
-from physai.simulator import (
+from physresearch.simulator import (
     animate_morph,
     inspect_equation,
     morph,
@@ -499,7 +499,7 @@ def test_animate_morph_runs_without_display():
 
 
 def test_overlay_and_sweep_still_work():
-    from physai.simulator import Simulator
+    from physresearch.simulator import Simulator
 
     Simulator().sweep(r"y = \sin(kx)", "k", [1, 2]).plot()
     Simulator().add("x^2 + y^2 = 1").add("y = x").plot()

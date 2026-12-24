@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   add:
-    if: github.repository == 'MS-AGI/PhysAI'
+    if: github.repository == 'MS-AGI/PhysResearch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

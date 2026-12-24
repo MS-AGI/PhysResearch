@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Any
 
 
-RESULT_PREFIX = "PHYSAI_RESULT "
+RESULT_PREFIX = "PHYSRESEARCH_RESULT "
 
 
 def read_metrics(result_dir: Path, record: dict[str, Any]) -> dict[str, Any] | None:
-    """Last ``PHYSAI_RESULT {...}`` line in the workload log, if the workload printed one."""
+    """Last ``PHYSRESEARCH_RESULT {...}`` line in the workload log, if the workload printed one."""
     log_name = record.get("log")
     if not isinstance(log_name, str):
         return None

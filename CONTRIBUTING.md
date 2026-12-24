@@ -1,4 +1,4 @@
-# Contributing to PhysAI
+# Contributing to PhysResearch
 
 Thank you for considering a contribution. This guide describes how to propose changes that are clear, reproducible, and straightforward to review.
 
@@ -11,7 +11,7 @@ Thank you for considering a contribution. This guide describes how to propose ch
 
 ## Development setup
 
-PhysAI supports Python 3.9 and newer. From a local clone, install the package in editable mode and pytest:
+PhysResearch supports Python 3.9 and newer. From a local clone, install the package in editable mode and pytest:
 
 ```bash
 python -m pip install -e .
@@ -30,7 +30,7 @@ Add or update tests for behavior changes, bug fixes, and new public APIs. Prefer
 python -m pytest tests/test_geometry.py
 ```
 
-Tests live in `tests/`: one `test_*.py` suite per area (including `test_numerics.py`, `test_domains.py` and `test_verification.py` for `physai.numerics`, `physai.domains` and `physai.verification`), per-model suites in `tests/test-model/`, backend suites in `tests/test-backend/` and `tests/test-trainer-backend/`, and the registry-wide Tier A/B/C suite in `tests/test_pde_everything.py`, which is the slowest. `python -m pytest tests --ignore=tests/test_pde_everything.py` runs everything else.
+Tests live in `tests/`: one `test_*.py` suite per area (including `test_numerics.py`, `test_domains.py` and `test_verification.py` for `physresearch.numerics`, `physresearch.domains` and `physresearch.verification`), per-model suites in `tests/test-model/`, backend suites in `tests/test-backend/` and `tests/test-trainer-backend/`, and the registry-wide Tier A/B/C suite in `tests/test_pde_everything.py`, which is the slowest. `python -m pytest tests --ignore=tests/test_pde_everything.py` runs everything else.
 
 Run the relevant focused test file while iterating, then run the full suite before submitting when the installed dependencies permit it:
 
@@ -66,6 +66,6 @@ Maintainers may ask for revisions, tests, or a narrower scope before merging. Pl
 
 ## Licensing and conduct
 
-PhysAI is distributed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). By submitting a contribution, you agree that it may be distributed under that license. Do not submit code or other material unless you have the right to contribute it.
+PhysResearch is distributed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). By submitting a contribution, you agree that it may be distributed under that license. Do not submit code or other material unless you have the right to contribute it.
 
 All contributors are expected to follow the project’s [Code of Conduct](CODE_OF_CONDUCT.md).

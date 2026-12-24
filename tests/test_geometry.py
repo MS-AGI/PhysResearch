@@ -1,7 +1,7 @@
 """
 tests/test_geometry.py
 
-Full-coverage correctness tests for physai.geometry.
+Full-coverage correctness tests for physresearch.geometry.
 
 geometry.py has no PDEMeta/registry to enumerate against, so "coverage"
 here means: every public primitive/transform/combinator/BC class gets at
@@ -27,7 +27,7 @@ Run with: pytest tests/test_geometry.py -v
 import numpy as np
 import pytest
 
-from physai.geometry import (
+from physresearch.geometry import (
     Geometry, box, ball, ellipsoid, cylinder, torus, capsule, half_space,
     polygon, cone, frustum, revolve, extrude, tile, rounded_box,
     round_geometry, shell, translate, scale, rotate2d, rotate3d,

@@ -9,8 +9,8 @@ import warnings
 
 import pytest
 
-from physai.core import auto_optimizer as ao
-from physai.core.pde_residual import (
+from physresearch.core import auto_optimizer as ao
+from physresearch.core.pde_residual import (
     PDE_REGISTRY,
     PDEResidual,
     build_residual,
@@ -31,7 +31,7 @@ def _clean_registry():
     PDE_REGISTRY.update(reg_before)
     ao._PDE_META.clear()
     ao._PDE_META.update(meta_before)
-    from physai.core import pde_residual as pr
+    from physresearch.core import pde_residual as pr
     pr._USER_PDE_NAMES.intersection_update(reg_before)
     pr._BUILTIN_META_BACKUP.clear()
 

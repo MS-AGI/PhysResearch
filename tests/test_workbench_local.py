@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from physai import workbench_local
+from physresearch import workbench_local
 
 
 def test_origin_pattern_escapes_and_combines_origins():
@@ -31,7 +31,7 @@ def test_workbench_app_initializes_real_jupyter_server(tmp_path):
         [
             sys.executable,
             "-c",
-            "from physai.workbench_local import build_app; "
+            "from physresearch.workbench_local import build_app; "
             "app = build_app(port=0, origins=['https://example.org'], "
             "token='test-token', open_browser=False); "
             "assert app is not None; print('JUPYTER_APP_READY')",

@@ -1,6 +1,6 @@
 # Discovering a PDE from field data
 
-`physai.core.discovery.discover_pde` estimates a sparse governing equation
+`physresearch.core.discovery.discover_pde` estimates a sparse governing equation
 from one or more measured fields sampled on a space-time grid. For example,
 it can test whether measurements are consistent with
 `u_t = c u_xx + ...` and estimate the coefficients. This is equation
@@ -23,7 +23,7 @@ periodic spatial axes. The input arrays must be finite and have at least five
 samples along every axis.
 
 Use consistent coordinate and field units. The reported coefficients have
-the units implied by those inputs; PhysAI does not infer or convert units.
+the units implied by those inputs; PhysResearch does not infer or convert units.
 
 ## A heat-equation example
 
@@ -33,7 +33,7 @@ modes help distinguish the diffusion term from other candidate terms.
 ```python
 import numpy as np
 
-from physai.core.discovery import discover_pde
+from physresearch.core.discovery import discover_pde
 
 x = np.linspace(0.0, 2.0 * np.pi, 128, endpoint=False)
 t = np.linspace(0.0, 2.0, 100)
@@ -88,9 +88,9 @@ derivative order and polynomial field degree. Increase them only when the
 physics or diagnostics justify the additional candidates. `time_order=1`
 fits equations with a first time derivative; `time_order=2` fits equations
 with a second time derivative, such as wave equations. `noise_std` can supply
-known measurement-noise standard deviations; otherwise PhysAI estimates
+known measurement-noise standard deviations; otherwise PhysResearch estimates
 them. The full argument list and defaults are in the
-[`discover_pde` API](https://github.com/MS-AGI/PhysAI/blob/main/src/physai/core/discovery.py).
+[`discover_pde` API](https://github.com/MS-AGI/PhysResearch/blob/main/src/physresearch/core/discovery.py).
 
 ## Interpret warnings and validate the result
 
@@ -111,19 +111,19 @@ estimates and recovery are least reliable for strongly correlated or
 non-zero-mean noise and when the sampled evolution does not excite enough
 independent modes.
 
-## Use the discovered equation in PhysAI
+## Use the discovered equation in PhysResearch
 
 Convert the equation into a differentiable residual for a chosen backend:
 
 ```python
-from physai.backends import get_backend
+from physresearch.backends import get_backend
 
 backend = get_backend("torch")
 residual = result.to_residual(backend)
 ```
 
 The residual expects model inputs ordered `[x, y, ..., t]` and model outputs
-in the discovered field order. It can be passed to PhysAI's custom-residual
+in the discovered field order. It can be passed to PhysResearch's custom-residual
 training paths. The returned residual differentiates the model with respect
 to its inputs; it is distinct from the numerical derivatives used to discover
 the equation.
@@ -146,7 +146,7 @@ ODE system with the same machinery (sparse regression, blocked cross-validation,
 block-bootstrap stability selection). It needs only NumPy and SciPy.
 
 ```python
-from physai.core import discover_ode
+from physresearch.core import discover_ode
 
 result = discover_ode({"x": x, "y": y, "z": z}, t, max_power=2)
 print(result.summary())
@@ -175,5 +175,5 @@ operator from input/target grid pairs, whereas discovery estimates an
 equation from observed field grids. The generated script calls
 `discover_pde`; uploaded measurements are sent only to the connected local
 runtime for execution. See the
-[Workbench guide](https://github.com/MS-AGI/PhysAI/tree/main/python-packages/physai-web#physai-workbench)
+[Workbench guide](https://github.com/MS-AGI/PhysResearch/tree/main/python-packages/physresearch-web#physresearch-workbench)
 for runtime setup.

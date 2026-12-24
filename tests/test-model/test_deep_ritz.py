@@ -7,12 +7,12 @@ except ImportError:
     torch = None
 
 from _backends import _each_backend, assert_close, to_np  # noqa: F401
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.models import (
+from physresearch.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.models import (
     DeepRitz, DeepRitzTrainer, LagrangianFieldResidual, build_deep_ritz,
     build_field_lnn, field_jacobian, poisson_energy_density,
 )
-from physai.trainer import Trainer
+from physresearch.trainer import Trainer
 
 
 backend = None  # set per backend by _each_backend

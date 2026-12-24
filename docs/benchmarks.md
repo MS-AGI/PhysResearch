@@ -1,38 +1,38 @@
 # Performance benchmarks
 
-The manually triggered [Benchmarks workflow](https://github.com/MS-AGI/PhysAI/blob/main/.github/workflows/benchmark.yml)
+The manually triggered [Benchmarks workflow](https://github.com/MS-AGI/PhysResearch/blob/main/.github/workflows/benchmark.yml)
 runs every script below. It runs independent jobs in parallel on CPU
 GitHub-hosted runners and reports per-job runtime; timings include Python
 startup and model setup but exclude dependency installation.
 
 | Script | Model and backend | Benchmark setup |
 | --- | --- | --- |
-| [`fno_burgers.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/fno_burgers.py) | FNO on Torch, JAX, TensorFlow, and Paddle | Same 64-sample periodic viscous-Burgers dataset on 128 grid points; targets use five explicit time steps. Each backend trains for 3,500 updates. |
-| [`useno_jax.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/useno_jax.py) | USENO on JAX | 3,500 optimization updates for the current spectral-element implementation. |
-| [`deep_ritz_poisson.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/deep_ritz_poisson.py) | Deep Ritz on Torch | 3,500 updates for the manufactured solution of `-Delta u = 2*pi^2 sin(pi*x) sin(pi*y)` on the unit square with zero Dirichlet data. Reports relative L2 error on an evaluation grid. |
-| [`hamiltonian_oscillator.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/hamiltonian_oscillator.py) | HNN and SympNet on Torch | 3,500 updates for each model on the one-dimensional harmonic oscillator; reports held-out HNN loss and the SympNet symplectic residual. |
-| [`gnn_diffusion.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/gnn_diffusion.py) | GNN on Torch | 200 epochs of graph diffusion; rollout MSE and relative L2 on a held-out trajectory. |
-| [`deeponet_operator.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/deeponet_operator.py) | DeepONet on Torch | 3,500 updates; relative L2 on unseen input functions. |
-| [`gravitational_waves.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/gravitational_waves.py) | PINN on Torch, tensor notation | 3,500 updates of linearized gravitational waves written with abstract indices on a symmetric `h_{mu nu}` (Cadabra, `field-theory` extra); relative L2 against the exact plane wave. |
-| [`integro_pinn.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/integro_pinn.py) | PINN on Torch | 3,500 updates of a Volterra integro-differential equation; relative L2 against `cos t`. |
-| [`poisson_2d.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/poisson_2d.py) | PINN on Torch | 3,500 updates of the 2-D Poisson problem; relative L2 against the exact solution. |
-| [`maxwell_cavity.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/maxwell_cavity.py) | PINN on Torch | 3,500 updates of the built-in `maxwell_tm` cavity mode; relative L2 of `Ez, Bx, By`. |
-| [`maxwell_conducting.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/maxwell_conducting.py) | PINN on Torch | 3,500 updates of `maxwell_1d` with conductivity; relative L2 of `Ey, Bz`. |
-| [`maxwell_electrostatic.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/maxwell_electrostatic.py) | PINN on Torch | 3,500 updates of `maxwell_electrostatic`; relative L2 of `E`. |
-| [`experiment_peak_fit.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/experiment_peak_fit.py) | NumPy/SciPy | `experiment`: fit two noisy peaks. |
-| [`uq_decay_fit.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/uq_decay_fit.py) | NumPy/SciPy | `uq`: Fisher, profile likelihood and MCMC. |
-| [`units_pipe_flow.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/units_pipe_flow.py) | NumPy/SciPy | `units`: conversion, Reynolds number, Buckingham pi. |
-| [`domains_quantum_orbit.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/domains_quantum_orbit.py) | NumPy/SciPy | `domains`: exact diagonalisation and symplectic orbit. |
-| [`experiment_periodogram.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/experiment_periodogram.py) | NumPy/SciPy | `experiment`: Lomb-Scargle period search. |
-| [`uq_bootstrap_line.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/uq_bootstrap_line.py) | NumPy/SciPy | `uq`: bootstrap against Fisher errors. |
-| [`domains_ising.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/domains_ising.py) | NumPy/SciPy | `domains`: statistical mechanics against Onsager's result. |
-| [`domains_star_optics.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/domains_star_optics.py) | NumPy/SciPy | `domains`: cosmology and optics checks. |
-| [`ide_classical.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/ide_classical.py) | NumPy/SciPy | Maximum error of the Volterra and Fredholm solvers against exact solutions. |
-| [`knn_graph_build.py`](https://github.com/MS-AGI/PhysAI/blob/main/benchmarks/knn_graph_build.py) | NumPy | 20 builds of a 2,000-node, 8-neighbour graph with edge features. |
+| [`fno_burgers.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/fno_burgers.py) | FNO on Torch, JAX, TensorFlow, and Paddle | Same 64-sample periodic viscous-Burgers dataset on 128 grid points; targets use five explicit time steps. Each backend trains for 3,500 updates. |
+| [`useno_jax.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/useno_jax.py) | USENO on JAX | 3,500 optimization updates for the current spectral-element implementation. |
+| [`deep_ritz_poisson.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/deep_ritz_poisson.py) | Deep Ritz on Torch | 3,500 updates for the manufactured solution of `-Delta u = 2*pi^2 sin(pi*x) sin(pi*y)` on the unit square with zero Dirichlet data. Reports relative L2 error on an evaluation grid. |
+| [`hamiltonian_oscillator.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/hamiltonian_oscillator.py) | HNN and SympNet on Torch | 3,500 updates for each model on the one-dimensional harmonic oscillator; reports held-out HNN loss and the SympNet symplectic residual. |
+| [`gnn_diffusion.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/gnn_diffusion.py) | GNN on Torch | 200 epochs of graph diffusion; rollout MSE and relative L2 on a held-out trajectory. |
+| [`deeponet_operator.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/deeponet_operator.py) | DeepONet on Torch | 3,500 updates; relative L2 on unseen input functions. |
+| [`gravitational_waves.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/gravitational_waves.py) | PINN on Torch, tensor notation | 3,500 updates of linearized gravitational waves written with abstract indices on a symmetric `h_{mu nu}` (Cadabra, `field-theory` extra); relative L2 against the exact plane wave. |
+| [`integro_pinn.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/integro_pinn.py) | PINN on Torch | 3,500 updates of a Volterra integro-differential equation; relative L2 against `cos t`. |
+| [`poisson_2d.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/poisson_2d.py) | PINN on Torch | 3,500 updates of the 2-D Poisson problem; relative L2 against the exact solution. |
+| [`maxwell_cavity.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/maxwell_cavity.py) | PINN on Torch | 3,500 updates of the built-in `maxwell_tm` cavity mode; relative L2 of `Ez, Bx, By`. |
+| [`maxwell_conducting.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/maxwell_conducting.py) | PINN on Torch | 3,500 updates of `maxwell_1d` with conductivity; relative L2 of `Ey, Bz`. |
+| [`maxwell_electrostatic.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/maxwell_electrostatic.py) | PINN on Torch | 3,500 updates of `maxwell_electrostatic`; relative L2 of `E`. |
+| [`experiment_peak_fit.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/experiment_peak_fit.py) | NumPy/SciPy | `experiment`: fit two noisy peaks. |
+| [`uq_decay_fit.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/uq_decay_fit.py) | NumPy/SciPy | `uq`: Fisher, profile likelihood and MCMC. |
+| [`units_pipe_flow.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/units_pipe_flow.py) | NumPy/SciPy | `units`: conversion, Reynolds number, Buckingham pi. |
+| [`domains_quantum_orbit.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/domains_quantum_orbit.py) | NumPy/SciPy | `domains`: exact diagonalisation and symplectic orbit. |
+| [`experiment_periodogram.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/experiment_periodogram.py) | NumPy/SciPy | `experiment`: Lomb-Scargle period search. |
+| [`uq_bootstrap_line.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/uq_bootstrap_line.py) | NumPy/SciPy | `uq`: bootstrap against Fisher errors. |
+| [`domains_ising.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/domains_ising.py) | NumPy/SciPy | `domains`: statistical mechanics against Onsager's result. |
+| [`domains_star_optics.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/domains_star_optics.py) | NumPy/SciPy | `domains`: cosmology and optics checks. |
+| [`ide_classical.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/ide_classical.py) | NumPy/SciPy | Maximum error of the Volterra and Fredholm solvers against exact solutions. |
+| [`knn_graph_build.py`](https://github.com/MS-AGI/PhysResearch/blob/main/benchmarks/knn_graph_build.py) | NumPy | 20 builds of a 2,000-node, 8-neighbour graph with edge features. |
 
 The GNN, DeepONet, integro PINN, gravitational-wave, Poisson and three Maxwell scripts take `--backend torch|jax|tensorflow|paddle`
 (default `torch`). The eighteen newer scripts have no recorded results yet; the gravitational-wave script
-needs `pip install "physai[field-theory]"`.
+needs `pip install "physresearch[field-theory]"`.
 
 The Burgers workload uses FNO, which the PDE registry recommends for operator
 learning.
@@ -41,14 +41,14 @@ USENO's current objective does not include the time derivative or initial
 condition required to claim that it solves transient Burgers. Its workload is
 therefore identified as an optimization benchmark, not a Burgers PDE result.
 The PINN backend training matrix is intentionally omitted because
-[test_pde_everything.py](https://github.com/MS-AGI/PhysAI/blob/main/tests/test_pde_everything.py) already provides
+[test_pde_everything.py](https://github.com/MS-AGI/PhysResearch/blob/main/tests/test_pde_everything.py) already provides
 broad multi-backend training coverage.
 
 Every job has a five-hour workload limit and leaves a log and JSON result
 artifact. A final report distinguishes passed, failed, timed-out, interrupted,
 and missing results; missing records indicate setup failure or a runner ending
 before the artifact could be uploaded. The 27 examples are run separately by
-the [Examples workflow](https://github.com/MS-AGI/PhysAI/blob/main/.github/workflows/example.yml), capped at 3,000
+the [Examples workflow](https://github.com/MS-AGI/PhysResearch/blob/main/.github/workflows/example.yml), capped at 3,000
 epochs each.
 
 To install the dependencies and run all twenty-two workloads one after another from
@@ -102,4 +102,4 @@ also includes process startup and shutdown.
 | Maxwell conducting PINN / Torch (`maxwell-conducting`) | torch | 3500 | 48.873 s / 50.013 s | `0.0104184` | `8.3995e-02` | `0.000459467` |
 | Maxwell electrostatic PINN / Torch (`maxwell-electrostatic`) | torch | 3500 | 48.921 s / 50.060 s | `0.000118643` | `4.4132e+01` | `0.000105013` |
 
-For USENO, `best_loss=79.6562` (`final_loss=6077.48`, down from `initial_loss=6.38909e+06`) is the unnormalized sum of 4 batch-averaged squared L2 CP norm terms (2 PDE elements with `Total_Rank=20`, `n_modes=9`, plus 1 continuity and 1 flux term with `Total_Rank=8`, `n_modes=1`) — `19.914` per term at the best step. The updated `report.json`, dependency-install log, and all 22 workload JSON/log pairs(along with report.json) are preserved in the [recorded run folder](https://github.com/MS-AGI/PhysAI/tree/main/benchmark-results/run-20261221-172923-000287/).
+For USENO, `best_loss=79.6562` (`final_loss=6077.48`, down from `initial_loss=6.38909e+06`) is the unnormalized sum of 4 batch-averaged squared L2 CP norm terms (2 PDE elements with `Total_Rank=20`, `n_modes=9`, plus 1 continuity and 1 flux term with `Total_Rank=8`, `n_modes=1`) — `19.914` per term at the best step. The updated `report.json`, dependency-install log, and all 22 workload JSON/log pairs(along with report.json) are preserved in the [recorded run folder](https://github.com/MS-AGI/PhysResearch/tree/main/benchmark-results/run-20261221-172923-000287/).

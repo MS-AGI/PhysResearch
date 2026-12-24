@@ -1,13 +1,13 @@
 # Classical & Auto Solvers
 
-::: physai.solvers
-::: physai.solvers.solver
-::: physai.solvers.auto_solver
+::: physresearch.solvers
+::: physresearch.solvers.solver
+::: physresearch.solvers.auto_solver
 
 ## Native numerics
 
 See [Tools](../tools.md#classical-numerics).
 
-::: physai.numerics
-::: physai.numerics.solvers
-::: physai.numerics.analysis
+::: physresearch.numerics
+::: physresearch.numerics.solvers
+::: physresearch.numerics.analysis

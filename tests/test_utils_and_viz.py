@@ -2,9 +2,9 @@
 tests/test_utils_and_viz.py
 
 Combined coverage-focused tests for:
-  - physai.utils
-  - physai.visualization
-  - physai.visualization_nd
+  - physresearch.utils
+  - physresearch.visualization
+  - physresearch.visualization_nd
 
 Goal: exercise as many code paths (branches, optional args, fallbacks)
 as possible in one file. Uses matplotlib's non-interactive "Agg" backend
@@ -24,9 +24,9 @@ matplotlib.use("Agg")  # noqa: E402  -- must happen before pyplot import
 
 import matplotlib.pyplot as plt  # noqa: E402
 
-from physai import utils as U  # noqa: E402
-from physai import visualization as V  # noqa: E402
-from physai import visualization_nd as VN  # noqa: E402
+from physresearch import utils as U  # noqa: E402
+from physresearch import visualization as V  # noqa: E402
+from physresearch import visualization_nd as VN  # noqa: E402
 
 
 # ============================================================================
@@ -376,14 +376,14 @@ def test_get_dtype_string(dtype_str, expected):
 # ============================================================================
 
 def test_timer_context_manager_logs(caplog):
-    with caplog.at_level(logging.INFO, logger="physai"):
+    with caplog.at_level(logging.INFO, logger="physresearch"):
         with U.timer("my-op"):
             time.sleep(0.001)
     assert any("my-op" in r.message for r in caplog.records)
 
 
 def test_timer_default_label(caplog):
-    with caplog.at_level(logging.INFO, logger="physai"):
+    with caplog.at_level(logging.INFO, logger="physresearch"):
         with U.timer():
             pass
     assert len(caplog.records) >= 1
@@ -767,7 +767,7 @@ def test_plot_slice_grid_invalid_sweep_axis():
 
 def test_plot_isosurface_3d_matplotlib_fallback():
     field = np.random.default_rng(20).normal(size=(10, 10, 10))
-    import physai.visualization_nd as vn_mod
+    import physresearch.visualization_nd as vn_mod
     original = vn_mod._PLOTLY_AVAILABLE
     vn_mod._PLOTLY_AVAILABLE = False
     try:

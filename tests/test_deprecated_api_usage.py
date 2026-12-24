@@ -1,4 +1,4 @@
-"""Fail when PhysAI references currently deprecated dependency APIs."""
+"""Fail when PhysResearch references currently deprecated dependency APIs."""
 
 import ast
 import inspect
@@ -36,7 +36,7 @@ def _find_deprecated_references_isolated(source_path):
         from deprecated_api_finder import find_deprecated_references
 
         result = find_deprecated_references(Path(sys.argv[3]))
-        print("PHYSAI_DEPRECATION_SCAN=" + json.dumps(result), flush=True)
+        print("PHYSRESEARCH_DEPRECATION_SCAN=" + json.dumps(result), flush=True)
     """)
     tests_dir = str(SOURCE_ROOT.parents[1] / "tests")
     source_dir = str(SOURCE_ROOT.parent)
@@ -61,7 +61,7 @@ def _find_deprecated_references_isolated(source_path):
             f"(exit code {result.returncode}):\n"
             f"{result.stdout[-2000:]}\n{result.stderr[-2000:]}"
         )
-    marker = "PHYSAI_DEPRECATION_SCAN="
+    marker = "PHYSRESEARCH_DEPRECATION_SCAN="
     output = next(
         (line[len(marker):] for line in reversed(result.stdout.splitlines())
          if line.startswith(marker)),
@@ -92,7 +92,7 @@ def test_library_does_not_reference_deprecated_dependency_apis(source_path):
         for lineno, reference, reason in source_findings
     ]
     assert not findings, (
-        "PhysAI source references deprecated dependency APIs:\n"
+        "PhysResearch source references deprecated dependency APIs:\n"
         + "\n".join(findings)
     )
 

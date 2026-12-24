@@ -54,7 +54,7 @@ library matches the form its own docstring states, a companion
 
 Backend
 -------
-Runs on JAX by default (float64), or torch with PHYSAI_REF_BACKEND=torch.
+Runs on JAX by default (float64), or torch with PHYSRESEARCH_REF_BACKEND=torch.
 Only the JAX path has been executed by the author of this file.
 """
 from __future__ import annotations
@@ -75,7 +75,7 @@ sp = pytest.importorskip("sympy")
 
 
 def _select_backend():
-    wanted = os.environ.get("PHYSAI_REF_BACKEND")
+    wanted = os.environ.get("PHYSRESEARCH_REF_BACKEND")
     names = [wanted] if wanted else ["jax", "torch"]
     for name in names:
         try:
@@ -83,14 +83,14 @@ def _select_backend():
                 import jax
 
                 jax.config.update("jax_enable_x64", True)
-                from physai.backends import get_backend
+                from physresearch.backends import get_backend
 
                 return "jax", get_backend("jax", enable_x64=True)
             if name == "torch":
                 import torch
 
                 torch.set_default_dtype(torch.float64)
-                from physai.backends import get_backend
+                from physresearch.backends import get_backend
 
                 return "torch", get_backend("torch", device="cpu")
         except Exception:  # pragma: no cover - environment dependent
@@ -114,8 +114,8 @@ def to_tensor(arr: np.ndarray):
 
 _LAMBDIFY_MODULE = {"jax": "jax", "torch": "torch"}[BACKEND_NAME]
 
-from physai.core.auto_optimizer import get_pde_meta
-from physai.core.pde_residual import PDE_REGISTRY, build_residual  # noqa: E402
+from physresearch.core.auto_optimizer import get_pde_meta
+from physresearch.core.pde_residual import PDE_REGISTRY, build_residual  # noqa: E402
 
 TOL = 1e-8          # relative, float64
 MIN_NORM = 1e-2     # a reference component this small would make a check vacuous
@@ -859,30 +859,32 @@ def _rel_energy_momentum(h, u, c, p):
 @case
 def _relativistic_fluid():
     X, h, u, raw = _relativistic_fields(1.0)
-    # The equation of state is a closure the library states (p = 0.333 h); we take it as given and test the
+    # The equation of state is a closure the library states (p = h/4); we take it as given and test the
     # conservation-law STRUCTURE, which is textbook.
-    ref = lambda P: _rel_energy_momentum(h, u, P["speed_of_light"], sp.Float(0.333) * h)
+    ref = lambda P: _rel_energy_momentum(h, u, P["speed_of_light"], sp.Rational(1, 4) * h)
     return Case("relativistic_fluid", X, [h, raw], {"speed_of_light": 1.0}, ref, tag="c=1")
 
 
 @case
 def _relativistic_fluid_c():
     X, h, u, raw = _relativistic_fields(3.0)
-    ref = lambda P: _rel_energy_momentum(h, u, P["speed_of_light"], sp.Float(0.333) * h)
+    ref = lambda P: _rel_energy_momentum(h, u, P["speed_of_light"], sp.Rational(1, 4) * h)
     return Case("relativistic_fluid", X, [h, raw], {"speed_of_light": 3.0}, ref, tag="c=3")
 
 
 @case
 def _quantum_relativistic_fluid():
-    X, h, u, raw = _relativistic_fields(1.0)
-    hbar, m = 0.9, 1.3
-    # Bohm potential Q = -(hbar^2/2m) (sqrt h)_xx / sqrt h, entering the pressure: p_tot = h/3 + Q
-    h_s = sp.sqrt(h ** 2 + sp.Float(1e-6))  # the library's smooth |h|
+    X = (x, t)
+    R, S = pos(X, 1.0), gen(X)
+    cl, hbar, m = 1.7, 0.9, 1.3
+
     def ref(P):
-        Q = -(P["hbar"] ** 2 / (2 * P["mass"])) * D(sp.sqrt(h_s), x, 2) / sp.sqrt(h_s)
-        return _rel_energy_momentum(h_s, u, P["speed_of_light"], sp.Float(0.333) * h_s + Q)
-    return Case("quantum_relativistic_fluid", X, [h, raw],
-                {"speed_of_light": 1.0, "mass": m, "hbar": hbar}, ref)
+        c_, hb, m_ = P["speed_of_light"], P["hbar"], P["mass"]
+        hj = R * (D(S, t) ** 2 / c_ ** 2 - D(S, x) ** 2 - m_ ** 2 * c_ ** 2) - hb ** 2 * (D(R, t, 2) / c_ ** 2 - D(R, x, 2))
+        current = D(R ** 2 * D(S, t), t) / c_ ** 2 - D(R ** 2 * D(S, x), x)
+        return [hj, current]
+    return Case("quantum_relativistic_fluid", X, [R, S],
+                {"speed_of_light": cl, "mass": m, "hbar": hbar}, ref)
 
 
 @case

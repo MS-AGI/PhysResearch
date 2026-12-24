@@ -1,12 +1,12 @@
 # Equation simulator and graphing dashboard
 
-PhysAI's simulator evaluates and plots equations: curves, surfaces, 3-D
+PhysResearch's simulator evaluates and plots equations: curves, surfaces, 3-D
 isosurfaces, roots, complex functions, vector fields, ODE systems, recurrence
 maps and 1-D or 2-D time-dependent PDEs. It accepts plain text or LaTeX-style
 input and uses NumPy and SciPy; it does not require a neural-network backend.
 
 ```python
-from physai import simulate
+from physresearch import simulate
 
 result = simulate(r"y = \operatorname{Ai}(x)", domain=(-8, 5), n=1200)
 figure, axes = result.plot()
@@ -107,7 +107,7 @@ silently reduced to its real part.
 
 ## Workbench dashboard
 
-In the signed-in [PhysAI Workbench](https://physai-workbench.vercel.app), click
+In the signed-in [PhysResearch Workbench](https://physai-workbench.vercel.app), click
 the fixed **Simulator** side button to open the full-screen dashboard. Choose
 an example or enter an equation, parameters, interval, sample count, and
 surface view, then select **Simulate and graph**. The simulator runs in the

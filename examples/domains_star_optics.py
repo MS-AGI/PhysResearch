@@ -9,8 +9,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from physai.visualization import plot_solution_1d
-from physai.domains import cosmology, optics
+from physresearch.visualization import plot_solution_1d
+from physresearch.domains import cosmology, optics
 
 OUT_DIR = Path("example_outputs") / "domains_star_optics"  # where the plots are written
 
@@ -19,7 +19,7 @@ def report_result(loss, rel_err=None, **extra):
     """Print the one machine-readable line that the CI summary parses."""
     record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
     record.update({key: float(value) for key, value in extra.items()})
-    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+    print("PHYSRESEARCH_RESULT " + json.dumps(record), flush=True)
 
 
 def save_figure(fig, name):

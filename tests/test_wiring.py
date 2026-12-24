@@ -1,37 +1,37 @@
-"""Wiring of ``physai.utils`` / ``physai.core.losses`` into the trainer stack, and the
-shape of the flat ``physai`` namespace. (Added without being run in the authoring sandbox.)"""
+"""Wiring of ``physresearch.utils`` / ``physresearch.core.losses`` into the trainer stack, and the
+shape of the flat ``physresearch`` namespace. (Added without being run in the authoring sandbox.)"""
 from __future__ import annotations
 
 import types
 
 import pytest
 
-import physai
-from physai import utils
-from physai.core import auto_optimizer as ao
-from physai.core import losses
+import physresearch
+from physresearch import utils
+from physresearch.core import auto_optimizer as ao
+from physresearch.core import losses
 
 
 class TestNamespace:
     def test_subpackages_are_namespaces_not_flat(self):
         for name in ("core", "domains", "units", "verification", "integro"):
-            assert isinstance(getattr(physai, name), types.ModuleType)
+            assert isinstance(getattr(physresearch, name), types.ModuleType)
         # names that used to leak into the flat API through star imports
         for leaked in ("Quantity", "PoissonResidual", "curl", "mse_loss", "solve_ide"):
-            assert not hasattr(physai, leaked), leaked
+            assert not hasattr(physresearch, leaked), leaked
 
     def test_essentials_stay_flat(self):
         for name in ("AutoOptimizer", "ProblemSpec", "DomainSpec", "Trainer", "PDEResidual",
                      "register_pde", "build_residual", "build_pinn", "autosolve", "simulate",
                      "TrainableCoefficient", "register_latex_pde", "box", "set_global_seed"):
-            assert hasattr(physai, name), name
+            assert hasattr(physresearch, name), name
 
     def test_simulate_is_the_main_simulator(self):
-        assert physai.simulate is physai.simulator.simulate
+        assert physresearch.simulate is physresearch.simulator.simulate
 
     def test_full_residual_set_lives_in_core(self):
-        assert physai.core.PoissonResidual is not None
-        assert physai.core.register_tensor_latex_pde is physai.register_tensor_latex_pde
+        assert physresearch.core.PoissonResidual is not None
+        assert physresearch.core.register_tensor_latex_pde is physresearch.register_tensor_latex_pde
 
 
 class TestSharedDefinitions:

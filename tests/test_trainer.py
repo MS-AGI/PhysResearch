@@ -1,7 +1,7 @@
 """
 tests/test_trainer.py
 
-Tests for physai.trainer: TrainingHistory, Callback classes, the
+Tests for physresearch.trainer: TrainingHistory, Callback classes, the
 backend-agnostic gradient-clip helpers, and the Trainer class itself
 (construction, the Adam training loop, checkpointing, prediction, RAR
 resampling, the L-BFGS fine-tune phase, and the arbitrary-geometry
@@ -43,15 +43,15 @@ import warnings
 import numpy as np
 import pytest
 
-from physai.backends import get_backend
-from physai.core.auto_optimizer import (
+from physresearch.backends import get_backend
+from physresearch.core.auto_optimizer import (
     AutoOptimizer, DomainSpec, ProblemSpec, RuntimeConfig, ModelConfig,
     TrainingConfig, SchedulerConfig, PDEMeta,
 )
-from physai.core.pde_residual import build_residual
-from physai.geometry import BoundaryConditionSet, box, ball, face_region
-from physai.models.pinn import PINN
-from physai.trainer import (
+from physresearch.core.pde_residual import build_residual
+from physresearch.geometry import BoundaryConditionSet, box, ball, face_region
+from physresearch.models.pinn import PINN
+from physresearch.trainer import (
     Callback,
     CheckpointCallback,
     EarlyStoppingCallback,
@@ -67,7 +67,7 @@ _BACKENDS = ("torch", "jax", "tensorflow", "paddle")
 
 @pytest.fixture(params=_BACKENDS, ids=_BACKENDS)
 def backend(request):
-    """Every PhysAI backend whose framework is installed (others are skipped)."""
+    """Every PhysResearch backend whose framework is installed (others are skipped)."""
     if importlib.util.find_spec(request.param) is None:
         pytest.skip(f"{request.param} framework is not installed")
     return get_backend(request.param)
@@ -932,7 +932,7 @@ class TestTrainerCrossValidateValidation:
 
     def test_box_path_supports_multidimensional_domain(self, backend, monkeypatch):
         trainer = _build_poisson_trainer(backend, max_epochs=1)
-        from physai.solvers.solver import Solver
+        from physresearch.solvers.solver import Solver
 
         monkeypatch.setattr(
             Solver,
@@ -955,7 +955,7 @@ class TestTrainerCrossValidateValidation:
         assert np.isfinite(result["u_l2_abs"])
 
     def test_cross_validate_dispatches_to_registered_solver_adapter(self, backend, monkeypatch):
-        from physai.solvers import solver as solver_module
+        from physresearch.solvers import solver as solver_module
 
         trainer = _build_poisson_trainer(backend, max_epochs=1)
         monkeypatch.setitem(
@@ -1029,7 +1029,7 @@ class TestTrainerCrossValidateGeometryPath:
 
 class TestTrainerLiveDashboard:
     def test_live_dashboard_true_attaches_rich_callback(self, backend):
-        from physai.dashboard import RichDashboardCallback
+        from physresearch.dashboard import RichDashboardCallback
         trainer = _build_poisson_trainer(backend, max_epochs=1)
         # _build_poisson_trainer doesn't expose live_dashboard, so build a
         # second Trainer directly to check attachment, without training it
@@ -1048,7 +1048,7 @@ class TestTrainerLiveDashboard:
         assert isinstance(t.callbacks[0], RichDashboardCallback)
 
     def test_live_dashboard_appended_when_callbacks_also_given(self, backend):
-        from physai.dashboard import RichDashboardCallback
+        from physresearch.dashboard import RichDashboardCallback
 
         class _Recorder(Callback):
             pass
@@ -1070,7 +1070,7 @@ class TestTrainerLiveDashboard:
 
     @pytest.mark.timeout(600)  # eager jax/tf training is slow; avoid false timeout kills
     def test_live_dashboard_full_training_run_renders_and_exports_log(self, backend, tmp_path, monkeypatch):
-        from physai.dashboard import RichDashboardCallback
+        from physresearch.dashboard import RichDashboardCallback
         monkeypatch.chdir(tmp_path)  # RichDashboardCallback's log_file is a relative path
 
         domain = DomainSpec(spatial_dims=2, bounds=[(0.0, 1.0), (0.0, 1.0)])
@@ -1094,13 +1094,13 @@ class TestTrainerLiveDashboard:
         assert isinstance(dashboard, RichDashboardCallback)
         assert len(dashboard.logs) > 0
         assert "training complete" in dashboard.logs[-1].lower()
-        assert (tmp_path / "physai_session.log").exists()
+        assert (tmp_path / "physresearch_session.log").exists()
 
     def test_pdf_report_exports_with_headless_matplotlib(self, backend, monkeypatch):
         from types import SimpleNamespace
         from pathlib import Path
         import matplotlib
-        from physai.dashboard import RichDashboardCallback
+        from physresearch.dashboard import RichDashboardCallback
 
         # Force an interactive backend first so the report's explicit Agg
         # selection is exercised in a headless terminal-style run.
@@ -1118,7 +1118,7 @@ class TestTrainerLiveDashboard:
             model=SimpleNamespace(arch="pinn"),
         )
         trainer = SimpleNamespace(history=history, config=config, backend=backend)
-        report = Path.cwd() / "_physai_headless_report_test.pdf"
+        report = Path.cwd() / "_physresearch_headless_report_test.pdf"
         callback = RichDashboardCallback(
             enable_chat=False, log_file=None,
             report_file=str(report),
@@ -1134,12 +1134,12 @@ class TestTrainerLiveDashboard:
             report.unlink(missing_ok=True)
 
     def test_dashboard_chat_without_model_path_raises(self):
-        from physai.dashboard import RichDashboardCallback
+        from physresearch.dashboard import RichDashboardCallback
         with pytest.raises(ValueError, match="model_path"):
             RichDashboardCallback(enable_chat=True)
 
     def test_dashboard_send_chat_disabled_raises(self):
-        from physai.dashboard import RichDashboardCallback
+        from physresearch.dashboard import RichDashboardCallback
         dashboard = RichDashboardCallback(enable_chat=False)
         with pytest.raises(RuntimeError, match="Chat is disabled"):
             dashboard.send_chat("hello")
@@ -1185,7 +1185,7 @@ class TestTrainerSpectralElement:
         config = _make_spectral_element_config()
         t_points = backend.tensor(torch.rand(3, 1))
         trainer = Trainer.for_spectral_element(config, [{2: 1.0}], t_points, nonlinear_fn=None)
-        from physai.models.spectral_element import USENOCPModule
+        from physresearch.models.spectral_element import USENOCPModule
         assert isinstance(trainer.model, USENOCPModule)
         assert trainer.residual is None
         assert trainer._composite is None
@@ -1286,7 +1286,7 @@ class TestTrainerRobustness:
         assert sorted(p.name for p in tmp_path.iterdir()) == ["a.npz"]
 
     def test_failed_write_keeps_previous_checkpoint(self, backend, tmp_path, monkeypatch):
-        from physai import trainer as tr
+        from physresearch import trainer as tr
         trainer = _build_poisson_trainer(backend, max_epochs=1)
         trainer.save_checkpoint(str(tmp_path / "a"))
         before = (tmp_path / "a.npz").read_bytes()
@@ -1329,7 +1329,7 @@ class TestTrainerRobustness:
         assert len(trainer.history.steps) == 3
 
     def test_seed_makes_numpy_stream_reproducible(self, backend):
-        from physai.trainer import set_global_seed
+        from physresearch.trainer import set_global_seed
         set_global_seed(123, backend)
         a = np.random.rand(4)
         set_global_seed(123, backend)

@@ -1,7 +1,7 @@
 """
 tests/test_trainer_jax.py
 
-Covers the JAX-specific dispatch branches in physai.trainer that
+Covers the JAX-specific dispatch branches in physresearch.trainer that
 tests/test_trainer.py's torch-only suite structurally cannot reach:
 _step_jax, the relevant _apply_lr branch, _lbfgs_phase_jax (real
 L-BFGS or the documented fallback), and (where applicable) the JAX
@@ -26,10 +26,10 @@ import dataclasses
 import numpy as np
 import pytest
 
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.core.pde_residual import build_residual
-from physai.models.pinn import PINN
-from physai.trainer import Trainer
+from physresearch.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.core.pde_residual import build_residual
+from physresearch.models.pinn import PINN
+from physresearch.trainer import Trainer
 
 
 def _build_backend_trainer(backend, *, max_epochs=3, use_lbfgs_phase=False,
@@ -71,7 +71,7 @@ jax = pytest.importorskip("jax", reason="jax not installed")
 
 @pytest.fixture()
 def jax_backend():
-    from physai.backends.jax_backend import JAXBackend
+    from physresearch.backends.jax_backend import JAXBackend
     return JAXBackend()
 
 

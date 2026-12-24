@@ -19,9 +19,9 @@ Symplecticity likewise constrains the SympNet map; none of these statements
 guarantees exact energy conservation by a finite-step numerical rollout.
 
 Runnable versions of everything below live in
-[`hamiltonian_dynamics.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/hamiltonian_dynamics.py),
-[`lagrangian_dynamics.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/lagrangian_dynamics.py) and
-[`deep_ritz_poisson.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/deep_ritz_poisson.py).
+[`hamiltonian_dynamics.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/hamiltonian_dynamics.py),
+[`lagrangian_dynamics.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/lagrangian_dynamics.py) and
+[`deep_ritz_poisson.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/deep_ritz_poisson.py).
 
 ## Hamiltonian network (HNN)
 
@@ -29,10 +29,10 @@ State layout is canonical: `z = [q₁…q_d, p₁…p_d]`, so the input width is
 You train on measured vector fields `[q̇, ṗ]`:
 
 ```python
-from physai.backends.torch_backend import TorchBackend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.models import HNN
-from physai.trainer import Trainer
+from physresearch.backends.torch_backend import TorchBackend
+from physresearch.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.models import HNN
+from physresearch.trainer import Trainer
 
 backend = TorchBackend()
 problem = ProblemSpec(

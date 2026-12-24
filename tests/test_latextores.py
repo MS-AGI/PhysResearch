@@ -2,8 +2,8 @@
 tests/test_latex_to_residual.py
 
 Tests for the LaTeX -> residual compilation pipeline only
-(physai.core.latex_pde: build_latex_residual / register_latex_pde), the
-same code path the PhysAI Workbench web UI uses when a user writes a PDE
+(physresearch.core.latex_pde: build_latex_residual / register_latex_pde), the
+same code path the PhysResearch Workbench web UI uses when a user writes a PDE
 in LaTeX. This is where problems tend to surface: derivative-fraction
 parsing, shorthand subscripts (u_xx), the \\nabla^2 / \\Delta macros,
 nonlinear-term detection, multi-field indexing, and the safe-AST
@@ -39,8 +39,8 @@ import math
 import numpy as np
 import pytest
 
-from physai.core.latex_pde import build_latex_residual, register_latex_pde
-from physai.core.pde_residual import build_residual, unregister_pde
+from physresearch.core.latex_pde import build_latex_residual, register_latex_pde
+from physresearch.core.pde_residual import build_residual, unregister_pde
 
 # ---------------------------------------------------------------------------
 # Backends: LatexPDEResidual is backend-agnostic (it only calls generic
@@ -53,16 +53,16 @@ from physai.core.pde_residual import build_residual, unregister_pde
 
 def _make_backend(name: str):
     if name == "torch":
-        from physai.backends.torch_backend import TorchBackend
+        from physresearch.backends.torch_backend import TorchBackend
         return TorchBackend()
     if name == "jax":
-        from physai.backends.jax_backend import JAXBackend
+        from physresearch.backends.jax_backend import JAXBackend
         return JAXBackend()
     if name == "tensorflow":
-        from physai.backends.tensorflow_backend import TensorFlowBackend
+        from physresearch.backends.tensorflow_backend import TensorFlowBackend
         return TensorFlowBackend()
     if name == "paddle":
-        from physai.backends.paddle_backend import PaddleBackend
+        from physresearch.backends.paddle_backend import PaddleBackend
         return PaddleBackend()
     raise ValueError(name)
 
@@ -87,7 +87,7 @@ def _available_backends():
 
 BACKEND_NAMES = _available_backends()
 if not BACKEND_NAMES:
-    pytest.skip("no physai backend (torch/jax/tensorflow/paddle) is installed", allow_module_level=True)
+    pytest.skip("no physresearch backend (torch/jax/tensorflow/paddle) is installed", allow_module_level=True)
 
 
 @pytest.fixture(params=BACKEND_NAMES)

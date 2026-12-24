@@ -1,6 +1,6 @@
 """tests/test_domains.py
 
-Unit tests for ``physai.physics``: angular momentum (Clebsch-Gordan, 3j/6j/9j, Wigner D,
+Unit tests for ``physresearch.physics``: angular momentum (Clebsch-Gordan, 3j/6j/9j, Wigner D,
 harmonics, multipoles, spinors), quantum field theory (Dirac algebra, spinors, tree
 amplitudes, loops, running couplings, gauge groups, SU(2) lattice), few-body quantum
 mechanics, and the fluid / plasma solvers, optics, stochastic, condensed, cosmology, particle, nbody and statsmech.
@@ -17,11 +17,11 @@ import pytest
 from scipy.linalg import expm
 from scipy import integrate, special
 
-from physai.domains import condensed, cosmology, nbody, optics, particle, statsmech, stochastic
-from physai.domains import angular_momentum as am
-from physai.domains import qft
-from physai.domains import quantum as qm
-from physai.domains import fluids_plasma as fp
+from physresearch.domains import condensed, cosmology, nbody, optics, particle, statsmech, stochastic
+from physresearch.domains import angular_momentum as am
+from physresearch.domains import qft
+from physresearch.domains import quantum as qm
+from physresearch.domains import fluids_plasma as fp
 
 ETA = np.diag([1.0, -1.0, -1.0, -1.0])
 

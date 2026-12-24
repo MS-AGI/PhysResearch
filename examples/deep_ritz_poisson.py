@@ -24,13 +24,13 @@ import math
 import numpy as np
 import torch
 
-from physai import apply_precision
-from physai.backends import get_backend
-from physai.core.auto_optimizer import AutoOptimizer
-from physai.visualization import plot_loss_history, plot_solution_2d_comparison
-from physai.core.auto_optimizer import DomainSpec, ProblemSpec
-from physai.models import DeepRitz, DeepRitzTrainer, poisson_energy_density
-from physai.models.pinn import DirichletConstraint
+from physresearch import apply_precision
+from physresearch.backends import get_backend
+from physresearch.core.auto_optimizer import AutoOptimizer
+from physresearch.visualization import plot_loss_history, plot_solution_2d_comparison
+from physresearch.core.auto_optimizer import DomainSpec, ProblemSpec
+from physresearch.models import DeepRitz, DeepRitzTrainer, poisson_energy_density
+from physresearch.models.pinn import DirichletConstraint
 
 TARGET_LOSS = 1e-6
 MAX_EPOCHS = 2000
@@ -54,7 +54,7 @@ def report_result(loss, rel_err=None, **extra):
     """Print the one machine-readable line that the CI summary parses."""
     record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
     record.update({key: float(value) for key, value in extra.items()})
-    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+    print("PHYSRESEARCH_RESULT " + json.dumps(record), flush=True)
 
 
 def save_figure(fig, name):

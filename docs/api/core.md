@@ -1,9 +1,9 @@
 # Core & Symbolic Engine
 
-::: physai.core.auto_optimizer
-::: physai.core.pde_residual
-::: physai.core.latex_pde
-::: physai.core.tensor_calculus
-::: physai.core.discovery
-::: physai.core.inverse
-::: physai.core.losses
+::: physresearch.core.auto_optimizer
+::: physresearch.core.pde_residual
+::: physresearch.core.latex_pde
+::: physresearch.core.tensor_calculus
+::: physresearch.core.discovery
+::: physresearch.core.inverse
+::: physresearch.core.losses

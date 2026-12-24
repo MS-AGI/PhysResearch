@@ -1,13 +1,13 @@
 # Glossary: numerical and machine-learning terms in physics language
 
-| Term | Meaning in PhysAI |
+| Term | Meaning in PhysResearch |
 | --- | --- |
 | **Ansatz / model / network** | The trial function u_θ(x, t) whose parameters are adjusted. A PINN is an MLP with optional Fourier-feature inputs. |
 | **Autodiff (automatic differentiation)** | Exact derivatives of the ansatz by the chain rule, used to form ∂ₜu, ∇u, Δu. Not finite differences. |
 | **Backend** | The numerical library doing the tensor maths: PyTorch, JAX, TensorFlow or Paddle. |
 | **Batch** | A set of sample points processed together. |
 | **Collocation points** | The points where the PDE is enforced. The residual is averaged over them, like Monte-Carlo quadrature. |
-| **Cross-validation** (in PhysAI) | Comparing the network with an *independent classical solver*, not the ML sense of train/test splits. |
+| **Cross-validation** (in PhysResearch) | Comparing the network with an *independent classical solver*, not the ML sense of train/test splits. |
 | **Deep Ritz** | Minimising an energy functional directly, the neural version of the Rayleigh–Ritz method. |
 | **Adjoint method** | One extra linear solve that gives the gradient of an objective with respect to many design parameters. |
 | **Continuation** | Following a solution as a parameter changes, including around folds. |
@@ -15,7 +15,7 @@
 | **Fisher information** | How sharply data constrain parameters; its inverse approximates their covariance. |
 | **GNN** | Graph neural network: nodes exchange learned messages along edges; see [that guide](guide_i_g_d.md#graph-neural-networks). |
 | **Dirichlet / Neumann / Robin / periodic** | Boundary-condition types, as usual. |
-| **Epoch / step** | One optimiser iteration. PhysAI's `max_epochs` counts these. |
+| **Epoch / step** | One optimiser iteration. PhysResearch's `max_epochs` counts these. |
 | **FNO** | Fourier Neural Operator: learns a map between functions, for example from an initial condition to the solution. |
 | **Fourier features** | Sines and cosines of the input fed to the network, which helps it represent oscillatory solutions. |
 | **HNN / LNN / SympNet** | Networks that learn a Hamiltonian, a Lagrangian, or a symplectic flow map; see [that guide](guide_h_and_l.md). |

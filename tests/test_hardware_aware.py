@@ -10,9 +10,9 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-import physai
-from physai import hardware as hw
-from physai.core import auto_optimizer as ao
+import physresearch
+from physresearch import hardware as hw
+from physresearch.core import auto_optimizer as ao
 
 GIB = 1024 ** 3
 
@@ -36,19 +36,19 @@ def _profile(*, gpu_mem=None, cpu_free=16 * GIB, gpu_kind="cuda", fp64_ratio=0.5
 
 
 def _spec(pde="poisson", **kw):
-    dom = physai.DomainSpec(spatial_dims=2, bounds=[(0, 1), (0, 1)], time_domain=(0, 1))
-    return physai.ProblemSpec(pde_name=pde, domain=dom, model_arch="pinn", **kw)
+    dom = physresearch.DomainSpec(spatial_dims=2, bounds=[(0, 1), (0, 1)], time_domain=(0, 1))
+    return physresearch.ProblemSpec(pde_name=pde, domain=dom, model_arch="pinn", **kw)
 
 
 def _plan(profile, device="cuda", spec=None, **kw):
-    return physai.AutoOptimizer(_backend(device), verbose=False, hardware=profile, **kw) \
+    return physresearch.AutoOptimizer(_backend(device), verbose=False, hardware=profile, **kw) \
         .analyse(spec or _spec())
 
 
 # ---------------------------------------------------------------- compat ----
 
 def test_no_hardware_is_unmanaged_and_unchanged():
-    cfg = physai.AutoOptimizer(_backend(), verbose=False).analyse(_spec())
+    cfg = physresearch.AutoOptimizer(_backend(), verbose=False).analyse(_spec())
     t = cfg.training
     assert (t.device, t.allow_tf32, t.num_threads) == (None, None, None)
     assert t.estimated_memory_bytes is None and t.hardware_notes == ()
@@ -56,7 +56,7 @@ def test_no_hardware_is_unmanaged_and_unchanged():
 
 
 def test_ample_memory_leaves_plan_identical():
-    base = physai.AutoOptimizer(_backend(), verbose=False).analyse(_spec())
+    base = physresearch.AutoOptimizer(_backend(), verbose=False).analyse(_spec())
     cfg = _plan(_profile(gpu_mem=80 * GIB))
     assert cfg.training.n_collocation == base.training.n_collocation
     assert cfg.training.n_bc_points == base.training.n_bc_points
@@ -67,11 +67,11 @@ def test_ample_memory_leaves_plan_identical():
 
 def test_invalid_arguments():
     with pytest.raises(ValueError):
-        physai.AutoOptimizer(_backend(), hardware="fast")
+        physresearch.AutoOptimizer(_backend(), hardware="fast")
     with pytest.raises(TypeError):
-        physai.AutoOptimizer(_backend(), hardware=3)
+        physresearch.AutoOptimizer(_backend(), hardware=3)
     with pytest.raises(ValueError):
-        physai.AutoOptimizer(_backend(), memory_fraction=0.0)
+        physresearch.AutoOptimizer(_backend(), memory_fraction=0.0)
 
 
 def test_as_dict_roundtrips_new_fields():
@@ -85,9 +85,9 @@ def test_small_gpu_shrinks_collocation_and_fits_budget():
     # JAX compiles full-batch steps, so there the point count itself must shrink.
     prof = _profile(gpu_mem=int(0.25 * GIB))
     spec = _spec("biharmonic")
-    cfg = physai.AutoOptimizer(_backend("gpu", name="jax"), verbose=False,
+    cfg = physresearch.AutoOptimizer(_backend("gpu", name="jax"), verbose=False,
                                hardware=prof).analyse(spec)
-    base = physai.AutoOptimizer(_backend(), verbose=False).analyse(spec)
+    base = physresearch.AutoOptimizer(_backend(), verbose=False).analyse(spec)
     t = cfg.training
     assert t.n_collocation < base.training.n_collocation
     assert t.n_bc_points == max(100, t.n_collocation // 4)
@@ -126,12 +126,12 @@ def test_unknown_memory_skips_fitting_with_note():
 
 def test_fno_fit_reduces_batch_not_collocation():
     prof = _profile(gpu_mem=int(0.5 * GIB))
-    spec = physai.ProblemSpec(
+    spec = physresearch.ProblemSpec(
         pde_name="burgers",
-        domain=physai.DomainSpec(spatial_dims=1, bounds=[(0, 1)], time_domain=(0, 1)),
+        domain=physresearch.DomainSpec(spatial_dims=1, bounds=[(0, 1)], time_domain=(0, 1)),
         model_arch="fno")
     cfg = _plan(prof, spec=spec)
-    base = physai.AutoOptimizer(_backend(), verbose=False).analyse(spec)
+    base = physresearch.AutoOptimizer(_backend(), verbose=False).analyse(spec)
     assert cfg.model.arch == "fno"
     assert cfg.training.n_collocation == base.training.n_collocation
     assert cfg.training.batch_size <= base.training.batch_size
@@ -254,7 +254,7 @@ def test_torch_detect_calibrate_and_apply(torch_backend_framework):
     c = hw.calibrate_hardware(p, seconds=0.05)
     assert c.source == "calibrated" and c.cpu.gflops_fp32 > 0
     assert 0.05 < c.cpu.fp64_ratio < 2.0
-    from physai.backends import get_backend
+    from physresearch.backends import get_backend
     b = get_backend("torch")
     old = torch_backend_framework.get_num_threads()
     try:
@@ -265,15 +265,15 @@ def test_torch_detect_calibrate_and_apply(torch_backend_framework):
 
 
 def test_get_backend_device_auto(torch_backend_framework):
-    from physai.backends import get_backend
+    from physresearch.backends import get_backend
     b = get_backend("torch", device="auto", cache=False)
     assert b.default_device().split(":")[0] in ("cpu", "cuda", "mps")
 
 
 def test_auto_hardware_end_to_end(torch_backend_framework):
-    from physai.backends import get_backend
+    from physresearch.backends import get_backend
     b = get_backend("torch", device="auto", cache=False)
-    cfg = physai.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec())
+    cfg = physresearch.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec())
     assert cfg.training.device is not None and cfg.training.estimated_memory_bytes > 0
 
 
@@ -285,10 +285,10 @@ def test_memory_estimator_tracks_measured_peak(torch_backend_framework):
             return int(re.search(r"VmHWM:\\s+(\\d+) kB", open("/proc/self/status").read()).group(1)) * 1024
         def reset_hwm():
             open("/proc/self/clear_refs", "w").write("5")
-        from physai.backends import get_backend
-        from physai.models.pinn import PINN
-        from physai.core.pde_residual import build_residual
-        from physai.core.auto_optimizer import _estimate_training_bytes, ModelConfig, get_pde_meta
+        from physresearch.backends import get_backend
+        from physresearch.models.pinn import PINN
+        from physresearch.core.pde_residual import build_residual
+        from physresearch.core.auto_optimizer import _estimate_training_bytes, ModelConfig, get_pde_meta
         b = get_backend("torch"); n, w, d, dim = 16384, 128, 5, 2
         ls = (dim,) + (w,) * d + (1,)
         m = PINN(b, layer_sizes=ls, activation="tanh", use_residual=False)
@@ -323,7 +323,7 @@ def test_memory_estimator_tracks_measured_peak(torch_backend_framework):
 
 def test_jax_backend_honours_device():
     pytest.importorskip("jax")
-    from physai.backends import get_backend
+    from physresearch.backends import get_backend
     assert get_backend("jax", device="cpu", cache=False).default_device() == "cpu"
 
 
@@ -335,7 +335,7 @@ def _tight(device="cpu", backend="torch"):
 
 
 def test_planner_minibatches_instead_of_dropping_points_on_eager_backends():
-    base = physai.AutoOptimizer(_backend(), verbose=False).analyse(_spec("biharmonic"))
+    base = physresearch.AutoOptimizer(_backend(), verbose=False).analyse(_spec("biharmonic"))
     cfg = _tight()
     t = cfg.training
     assert t.minibatch_collocation is True
@@ -347,7 +347,7 @@ def test_planner_minibatches_instead_of_dropping_points_on_eager_backends():
 
 def test_planner_shrinks_points_on_jax_because_steps_are_full_batch():
     prof = _profile(gpu_mem=None, cpu_free=int(0.6 * GIB))
-    cfg = physai.AutoOptimizer(_backend("cpu", name="jax"), verbose=False,
+    cfg = physresearch.AutoOptimizer(_backend("cpu", name="jax"), verbose=False,
                                hardware=prof).analyse(_spec("biharmonic"))
     assert cfg.training.minibatch_collocation is False
     assert cfg.training.n_collocation < 8192
@@ -360,13 +360,13 @@ def test_no_minibatch_when_full_batch_fits():
 
 def _tiny_trainer(**cfg_kw):
     import numpy as np
-    from physai.backends import get_backend
-    from physai.models.pinn import PINN
-    from physai.core.pde_residual import build_residual
-    from physai.trainer import Trainer
+    from physresearch.backends import get_backend
+    from physresearch.models.pinn import PINN
+    from physresearch.core.pde_residual import build_residual
+    from physresearch.trainer import Trainer
     b = get_backend("torch")
     spec = _spec(max_epochs=6, use_lbfgs_phase=False, target_loss=-1.0, n_collocation=1000)
-    cfg = physai.AutoOptimizer(b, verbose=False, hardware="auto").analyse(spec)
+    cfg = physresearch.AutoOptimizer(b, verbose=False, hardware="auto").analyse(spec)
     cfg = dataclasses.replace(cfg, training=dataclasses.replace(cfg.training, **cfg_kw))
     model = PINN(b, layer_sizes=(3, 16, 16, 1), activation="tanh", use_residual=False)
     pts = b.tensor(np.random.default_rng(0).uniform(size=(1000, 3)).astype(np.float32))
@@ -398,12 +398,12 @@ def test_trainer_minibatch_trains_and_full_batch_is_default(torch_backend_framew
 def test_minibatch_ignored_with_warning_under_compile(torch_backend_framework):
     import numpy as np
     with pytest.warns(UserWarning, match="ignored under compile"):
-        from physai.backends import get_backend
-        from physai.models.pinn import PINN
-        from physai.core.pde_residual import build_residual
-        from physai.trainer import Trainer
+        from physresearch.backends import get_backend
+        from physresearch.models.pinn import PINN
+        from physresearch.core.pde_residual import build_residual
+        from physresearch.trainer import Trainer
         b = get_backend("torch")
-        cfg = physai.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec(n_collocation=1000))
+        cfg = physresearch.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec(n_collocation=1000))
         cfg = dataclasses.replace(cfg, training=dataclasses.replace(
             cfg.training, minibatch_collocation=True, batch_size=200))
         m = PINN(b, layer_sizes=(3, 8, 1), activation="tanh", use_residual=False)
@@ -414,17 +414,17 @@ def test_minibatch_ignored_with_warning_under_compile(torch_backend_framework):
 
 def test_rar_chunking_matches_unchunked(torch_backend_framework):
     import numpy as np
-    from physai.backends import get_backend
-    from physai.models.pinn import PINN
-    from physai.core.pde_residual import build_residual
+    from physresearch.backends import get_backend
+    from physresearch.models.pinn import PINN
+    from physresearch.core.pde_residual import build_residual
     b = get_backend("torch")
-    cfg = physai.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec(n_collocation=1000))
+    cfg = physresearch.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec(n_collocation=1000))
     m = PINN(b, layer_sizes=(3, 8, 1), activation="tanh", use_residual=False)
     res = build_residual("poisson", b)
     pts = b.tensor(np.random.default_rng(1).uniform(size=(1000, 3)).astype(np.float32))
     chunked = dataclasses.replace(cfg, training=dataclasses.replace(
         cfg.training, minibatch_collocation=True, batch_size=128))
-    opt = physai.AutoOptimizer(b, verbose=False, hardware="auto")
+    opt = physresearch.AutoOptimizer(b, verbose=False, hardware="auto")
     torch_backend_framework.manual_seed(0); np.random.seed(0)
     a = opt.rar_resample(config=cfg, model_fn=m.model_fn, current_points=pts, backend=b, residual=res)
     torch_backend_framework.manual_seed(0); np.random.seed(0)
@@ -436,12 +436,12 @@ def test_use_jit_false_keeps_default_eager_on_jax():
     pytest.importorskip("jax")
     pytest.importorskip("optax")
     import numpy as np
-    from physai.backends import get_backend
-    from physai.models.pinn import PINN
-    from physai.core.pde_residual import build_residual
-    from physai.trainer import Trainer
+    from physresearch.backends import get_backend
+    from physresearch.models.pinn import PINN
+    from physresearch.core.pde_residual import build_residual
+    from physresearch.trainer import Trainer
     b = get_backend("jax", cache=False)
-    cfg = physai.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec(n_collocation=500))
+    cfg = physresearch.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec(n_collocation=500))
     model = PINN(b, layer_sizes=(3, 8, 1), activation="tanh", use_residual=False)
     pts = b.tensor(np.zeros((500, 3), dtype=np.float32))
     res = build_residual("poisson", b)
@@ -454,18 +454,18 @@ def test_use_jit_false_keeps_default_eager_on_jax():
 
 def test_dtype_mismatch_warns_and_apply_precision_fixes_it(torch_backend_framework):
     import numpy as np
-    from physai.backends import get_backend
-    from physai.models.pinn import PINN
-    from physai.core.pde_residual import build_residual
-    from physai.trainer import Trainer
+    from physresearch.backends import get_backend
+    from physresearch.models.pinn import PINN
+    from physresearch.core.pde_residual import build_residual
+    from physresearch.trainer import Trainer
     b = get_backend("torch", cache=False)
-    cfg = physai.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec(n_collocation=100))
+    cfg = physresearch.AutoOptimizer(b, verbose=False, hardware="auto").analyse(_spec(n_collocation=100))
     cfg64 = dataclasses.replace(cfg, training=dataclasses.replace(cfg.training, dtype="float64"))
     pts32 = b.tensor(np.zeros((100, 3), dtype=np.float32))
     m = PINN(b, layer_sizes=(3, 8, 1), activation="tanh", use_residual=False)
     with pytest.warns(UserWarning, match="apply_precision"):
         Trainer(b, cfg64, m, build_residual("poisson", b), collocation_points=pts32)
-    physai.apply_precision(b, "float64")
+    physresearch.apply_precision(b, "float64")
     try:
         assert str(b.zeros((2,)).dtype) == "torch.float64"
         m64 = PINN(b, layer_sizes=(3, 8, 1), activation="tanh", use_residual=False)
@@ -474,14 +474,14 @@ def test_dtype_mismatch_warns_and_apply_precision_fixes_it(torch_backend_framewo
             warnings.simplefilter("error")
             Trainer(b, cfg64, m64, build_residual("poisson", b), collocation_points=pts64)
     finally:
-        physai.apply_precision(b, "float32")
+        physresearch.apply_precision(b, "float32")
 
 
 def test_apply_precision_validation_and_jax_x64():
     with pytest.raises(ValueError):
-        physai.apply_precision(_backend(), "float16")
+        physresearch.apply_precision(_backend(), "float16")
     with pytest.raises(ValueError):
-        physai.apply_precision(_backend(name="nope"), "float64")
+        physresearch.apply_precision(_backend(name="nope"), "float64")
 
 
 # ------------------------------------------------- hardening / portability ----

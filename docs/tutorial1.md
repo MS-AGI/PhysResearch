@@ -11,7 +11,7 @@ exact:  u(x, t) = exp(-0.1 pi^2 t) sin(pi x)
 ```
 
 The code blocks below, in order, are the whole of
-[`examples/tutorial_heat_equation.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/tutorial_heat_equation.py).
+[`examples/tutorial_heat_equation.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/tutorial_heat_equation.py).
 Run it from the repository root:
 
 ```bash
@@ -26,10 +26,10 @@ python examples/tutorial_heat_equation.py
 import numpy as np
 
 from _common import MAX_EPOCHS, TARGET_LOSS, auto_setup, pinn_from_config, rel_l2, report_result, uniform_points
-from physai.core.auto_optimizer import DomainSpec, ProblemSpec
-from physai.core.pde_residual import HeatResidual
-from physai.trainer import Trainer
-from physai.visualization import plot_loss_history, plot_solution_2d
+from physresearch.core.auto_optimizer import DomainSpec, ProblemSpec
+from physresearch.core.pde_residual import HeatResidual
+from physresearch.trainer import Trainer
+from physresearch.visualization import plot_loss_history, plot_solution_2d
 ```
 
 ## 2. Describe the problem

@@ -11,8 +11,8 @@ import pytest
 
 pytest.importorskip("cadabra2")
 
-from physai.core.pde_residual import build_residual, unregister_pde
-from physai.core.tensor_calculus import (
+from physresearch.core.pde_residual import build_residual, unregister_pde
+from physresearch.core.tensor_calculus import (
     CadabraTensorContext,
     TensorFieldSpec,
     TensorIndexSpaceSpec,
@@ -26,16 +26,16 @@ from physai.core.tensor_calculus import (
 
 def _make_backend(name):
     if name == "torch":
-        from physai.backends.torch_backend import TorchBackend
+        from physresearch.backends.torch_backend import TorchBackend
         return TorchBackend()
     if name == "jax":
-        from physai.backends.jax_backend import JAXBackend
+        from physresearch.backends.jax_backend import JAXBackend
         return JAXBackend()
     if name == "tensorflow":
-        from physai.backends.tensorflow_backend import TensorFlowBackend
+        from physresearch.backends.tensorflow_backend import TensorFlowBackend
         return TensorFlowBackend()
     if name == "paddle":
-        from physai.backends.paddle_backend import PaddleBackend
+        from physresearch.backends.paddle_backend import PaddleBackend
         return PaddleBackend()
     raise ValueError(name)
 
@@ -60,7 +60,7 @@ def _available_backends():
 
 BACKEND_NAMES = _available_backends()
 if not BACKEND_NAMES:
-    pytest.skip("No PhysAI numeric backend is installed.", allow_module_level=True)
+    pytest.skip("No PhysResearch numeric backend is installed.", allow_module_level=True)
 
 
 @pytest.fixture(params=BACKEND_NAMES, ids=BACKEND_NAMES)

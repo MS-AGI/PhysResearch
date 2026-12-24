@@ -1,4 +1,4 @@
-"""Unit tests for the training tools in physai.utils (pure NumPy / backend primitives)."""
+"""Unit tests for the training tools in physresearch.utils (pure NumPy / backend primitives)."""
 from __future__ import annotations
 
 import importlib.util
@@ -6,7 +6,7 @@ import importlib.util
 import numpy as np
 import pytest
 
-from physai import utils as tt
+from physresearch import utils as tt
 
 
 class TestGradientCombination:

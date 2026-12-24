@@ -7,10 +7,10 @@ import time
 import numpy as np
 import torch
 
-from physai.backends.torch_backend import TorchBackend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.models import HNN, SympNet, SympNetTrainer
-from physai.trainer import Trainer
+from physresearch.backends.torch_backend import TorchBackend
+from physresearch.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.models import HNN, SympNet, SympNetTrainer
+from physresearch.trainer import Trainer
 
 
 def run(steps: int, seed: int = 17) -> tuple[float, ...]:

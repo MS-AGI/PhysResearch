@@ -15,7 +15,7 @@ network has found a solution of the equation that is not *your* solution.
 `plot_loss_history` draws the total and per-term curves:
 
 ```python
-from physai.visualization import plot_loss_history
+from physresearch.visualization import plot_loss_history
 fig, ax = plot_loss_history(history)
 fig.savefig("loss.png", dpi=150)
 ```
@@ -32,7 +32,7 @@ import numpy as np
 err = np.linalg.norm(pred - exact) / np.linalg.norm(exact)
 ```
 
-`physai.utils` also provides `relative_l2_error`, `relative_linf_error`,
+`physresearch.utils` also provides `relative_l2_error`, `relative_linf_error`,
 `rmse`, `r_squared` and `compute_metrics`. Report both L2 *and* L∞ when you
 care about local features such as fronts and peaks; L2 hides localised
 failures.
@@ -50,8 +50,8 @@ corner or front) tells you where to add points.
 Evaluate integrals the physics says must be constant or monotonic: total
 mass, momentum, energy, norm ∫|ψ|² dx, entropy production. These are strong,
 equation-specific tests that a mean-square residual does not guarantee.
-`physai.verification` does the quadrature and the drift bookkeeping for you;
-see [Check the physics with `physai.verification`](#check-the-physics-with-physaiverification).
+`physresearch.verification` does the quadrature and the drift bookkeeping for you;
+see [Check the physics with `physresearch.verification`](#check-the-physics-with-physresearchverification).
 
 ## 5. Check against limits and symmetries
 
@@ -59,28 +59,28 @@ Test a known asymptotic limit, a symmetry (parity, translation), a scaling
 law, or a dispersion relation. For wave-type problems, compare the spectrum
 (`plot_spectrum`) with the expected modes. Constraints such as ∇·B = 0, Gauss's
 law, gauge conditions and the Einstein constraint equations, and symmetry
-checks on a computed field, are in `physai.verification` too.
+checks on a computed field, are in `physresearch.verification` too.
 
 ## 6. Repeat with different seeds and point sets
 
-Rerun with two or three seeds (`physai.set_global_seed`) and different sample
+Rerun with two or three seeds (`physresearch.set_global_seed`) and different sample
 points. If the answer changes at the level you care about, it is not yet
 trustworthy. Report the spread.
 
 ## Native reference solvers
 
 For problems that need no external package,
-[`physai.numerics.solvers`](tools.md#classical-numerics) provides finite
+[`physresearch.numerics.solvers`](tools.md#classical-numerics) provides finite
 elements, shock-capturing finite volumes and stiff time-steppers. Refine the mesh
 or step first, so you know the reference has converged.
 
-## Check the physics with `physai.verification`
+## Check the physics with `physresearch.verification`
 
-A small residual is a statement about the *equation*. `physai.verification`
+A small residual is a statement about the *equation*. `physresearch.verification`
 tests the *solution*: whether it conserves what the physics says it must,
 satisfies the constraints that come with the equation, and respects its
 symmetries. It uses NumPy and SciPy only (SymPy for `find_lie_symmetries`), so
-it works with any backend and with fields that did not come from PhysAI.
+it works with any backend and with fields that did not come from PhysResearch.
 
 Everything operates on a `GriddedSolution`: named fields on a tensor grid. Build
 one from arrays, from a callable such as the `model_fn` a solver returns, or
@@ -88,7 +88,7 @@ from the dictionary returned by `autosolve` (evaluated on a grid you choose):
 
 ```python
 import numpy as np
-from physai.verification import GriddedSolution, check_conservation, wave_energy
+from physresearch.verification import GriddedSolution, check_conservation, wave_energy
 
 x = np.linspace(0.0, 2 * np.pi, 128, endpoint=False)
 t = np.linspace(0.0, 2.0, 81)
@@ -134,7 +134,7 @@ How to read the results:
 
 A passing check does not prove the solution is right; a failing one is a clear
 sign it is wrong, and often says where. The domain toolkits in
-[`physai.domains`](domains.md) supply independent reference trajectories to
+[`physresearch.domains`](domains.md) supply independent reference trajectories to
 check against.
 
 ## Independent numerical solvers
@@ -157,11 +157,11 @@ metrics = trainer.cross_validate(
 # {"u_l2_abs": ..., "u_l2_rel": ..., "u_n_compared": ...}
 ```
 
-For other geometries, or when Dedalus is not installed, PhysAI can build a
+For other geometries, or when Dedalus is not installed, PhysResearch can build a
 reference with its own routines: embedded-boundary finite differences for
 Poisson, Helmholtz and heat, and a general `autosolve` (smooth
 radial-basis-function collocation) for registered or user-defined residuals.
-[`wave_cross_validation.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/wave_cross_validation.py) runs the
+[`wave_cross_validation.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/wave_cross_validation.py) runs the
 wave equation both ways. Native
 adapters for FiPy, FEniCS/FEniCSx and Meep are available through
 `solver_method="fipy" | "fenics" | "fenicsx" | "meep"`.
@@ -178,9 +178,9 @@ Dedalus, FiPy, FEniCS and Meep use compiled dependencies and are installed by
 a bundled Conda installer, never automatically:
 
 ```bash
-python -m physai.solver_setup          # creates the "physai-solvers" conda env
-conda activate physai-solvers
-python -m pip install "physai[torch]"
+python -m physresearch.solver_setup          # creates the "physresearch-solvers" conda env
+conda activate physresearch-solvers
+python -m pip install "physresearch[torch]"
 ```
 
-Set `PHYSAI_NO_SOLVER_NOTICE=1` to silence the import-time reminder.
+Set `PHYSRESEARCH_NO_SOLVER_NOTICE=1` to silence the import-time reminder.

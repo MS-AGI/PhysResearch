@@ -2,10 +2,10 @@
 
 Conservation, constraint and symmetry checks on gridded solutions. NumPy and
 SciPy only. For usage, see
-[Validating a solution](../guide_val.md#check-the-physics-with-physaiverification).
+[Validating a solution](../guide_val.md#check-the-physics-with-physresearchverification).
 
-::: physai.verification
-::: physai.verification._grid
-::: physai.verification.conservation
-::: physai.verification.constraints
-::: physai.verification.symmetry
+::: physresearch.verification
+::: physresearch.verification._grid
+::: physresearch.verification.conservation
+::: physresearch.verification.constraints
+::: physresearch.verification.symmetry

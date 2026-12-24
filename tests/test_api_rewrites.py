@@ -1,4 +1,4 @@
-"""Fail when PhysAI uses removed APIs with available dependency replacements."""
+"""Fail when PhysResearch uses removed APIs with available dependency replacements."""
 
 import ast
 
@@ -28,7 +28,7 @@ def test_library_does_not_use_removed_tensorflow_apis_with_replacements():
             )
 
     assert not findings, (
-        "PhysAI source uses TensorFlow APIs requiring rewrites:\n"
+        "PhysResearch source uses TensorFlow APIs requiring rewrites:\n"
         + "\n".join(findings)
     )
 

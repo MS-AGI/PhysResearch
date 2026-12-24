@@ -3,8 +3,8 @@ and neural pieces on every installed backend; backend tests skip if the framewor
 import numpy as np
 import pytest
 
-from physai.core.pde_residual import PDE_REGISTRY, build_residual
-from physai.integro import (
+from physresearch.core.pde_residual import PDE_REGISTRY, build_residual
+from physresearch.integro import (
     GridIDEResidual, GridIntegralOperator, IDEResidual, IntegralOperator, IntegroDifferentialResidual,
     MemoryTerm, cumulative_trapezoid_matrix, gauss_legendre, make_nonlocal_energy_density,
     memory_sympnet_loss, rollout_sympnet_with_memory, solve_fredholm, solve_ide, solve_pide,
@@ -101,7 +101,7 @@ def test_solve_ide_dispatch_and_errors():
 # ----------------------------------------------------------------------------- registry / wiring
 def test_registered_and_solver_method():
     assert "integro_differential" in PDE_REGISTRY and "ide" in PDE_REGISTRY
-    from physai.solvers.solver import _SOLVER_BACKENDS
+    from physresearch.solvers.solver import _SOLVER_BACKENDS
     assert "ide" in _SOLVER_BACKENDS
 
 
@@ -118,7 +118,7 @@ def test_residual_requires_kernel_and_valid_kind():
 @pytest.fixture(params=["torch", "jax", "tensorflow"])
 def b(request):
     pytest.importorskip(request.param)
-    from physai.backends import get_backend
+    from physresearch.backends import get_backend
     try:
         return get_backend(request.param)
     except Exception as exc:  # backend present but not usable here

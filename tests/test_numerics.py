@@ -3,8 +3,8 @@ import math
 import numpy as np
 import pytest
 
-from physai.numerics import analysis as A
-from physai.numerics import solvers as S
+from physresearch.numerics import analysis as A
+from physresearch.numerics import solvers as S
 
 
 @pytest.mark.parametrize("method,order", [("crank_nicolson", 2), ("sdirk3", 3), ("bdf2", 2)])

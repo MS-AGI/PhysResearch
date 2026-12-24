@@ -8,10 +8,10 @@ import time
 import numpy as np
 import torch
 
-from physai.backends.torch_backend import TorchBackend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.models import DeepRitz, DeepRitzTrainer, poisson_energy_density
-from physai.models.pinn import DirichletConstraint
+from physresearch.backends.torch_backend import TorchBackend
+from physresearch.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.models import DeepRitz, DeepRitzTrainer, poisson_energy_density
+from physresearch.models.pinn import DirichletConstraint
 
 
 def run(steps: int, seed: int = 27) -> tuple[float, float, float]:

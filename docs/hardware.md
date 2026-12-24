@@ -4,8 +4,8 @@
 a hardware argument nothing changes.
 
 ```python
-from physai.backends import get_backend
-from physai import AutoOptimizer, ProblemSpec, DomainSpec
+from physresearch.backends import get_backend
+from physresearch import AutoOptimizer, ProblemSpec, DomainSpec
 
 backend = get_backend("torch", device="auto")        # best device on this machine
 config  = AutoOptimizer(backend, hardware="auto").analyse(spec)
@@ -38,23 +38,23 @@ The `Trainer` applies `allow_tf32` and `num_threads` when the config carries the
 * **`use_jit`.** It is a permission flag for the *default* compile choice: `False`
   stops the Trainer compiling by default (JAX). An explicit `compile=True` still wins.
 * **Precision.** `TrainingConfig.dtype` cannot retype tensors that already exist. Call
-  `physai.apply_precision(backend, "float64")` **before** building the model and
+  `physresearch.apply_precision(backend, "float64")` **before** building the model and
   sampling points (JAX also switches on x64). The Trainer warns when the config says
   float64 but the collocation points are float32.
 
 ## Inspecting and calibrating
 
 ```python
-import physai
-prof = physai.detect_hardware("torch")        # read-only probe, never raises
+import physresearch
+prof = physresearch.detect_hardware("torch")        # read-only probe, never raises
 print(prof.summary())
 
-prof = physai.calibrate_hardware(prof)        # ~2 s: measures fp32/fp64 matmul throughput
+prof = physresearch.calibrate_hardware(prof)        # ~2 s: measures fp32/fp64 matmul throughput
 config = AutoOptimizer(backend, hardware=prof).analyse(spec)
 ```
 
-`physai.recommended_device("torch")` is a shortcut for the profile's best device
-string (`"cuda:0"`, `"mps"`, `"cpu"`, ...). `physai.apply_runtime_settings(backend, config.training)`
+`physresearch.recommended_device("torch")` is a shortcut for the profile's best device
+string (`"cuda:0"`, `"mps"`, `"cpu"`, ...). `physresearch.apply_runtime_settings(backend, config.training)`
 applies the hardware-derived settings of a config (TF32 for torch and JAX, CPU
 thread count for torch and TensorFlow) to the running framework and returns the
 list of what it actually applied; settings the framework refuses after start-up

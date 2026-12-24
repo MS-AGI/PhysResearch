@@ -1,6 +1,6 @@
 # Boundary conditions and geometry
 
-PhysAI describes a domain Ω with a **signed-distance function** (SDF): a
+PhysResearch describes a domain Ω with a **signed-distance function** (SDF): a
 function that is negative inside, positive outside and zero on ∂Ω. You build
 complicated domains by combining simple shapes (constructive solid geometry),
 then attach boundary conditions to *regions* of ∂Ω.
@@ -8,7 +8,7 @@ then attach boundary conditions to *regions* of ∂Ω.
 ## Building a domain
 
 ```python
-from physai.geometry import box, ball, difference, union, translate
+from physresearch.geometry import box, ball, difference, union, translate
 
 plate   = box([(0.0, 2.0), (0.0, 1.0)])             # [x_min, x_max], [y_min, y_max]
 hole    = ball(center=[1.0, 0.5], radius=0.2)
@@ -48,7 +48,7 @@ predicate returning `True` for the boundary points it governs.
 
 ```python
 import numpy as np
-from physai.geometry import BoundaryConditionSet, box, face_region, everywhere
+from physresearch.geometry import BoundaryConditionSet, box, face_region, everywhere
 
 geo = box([(0.0, 1.0), (0.0, 1.0)])
 bcs = BoundaryConditionSet(geo)
@@ -93,7 +93,7 @@ the hard one.
   For a problem with more than one coordinate the shift vector has one entry
   per spatial axis. See [Tutorial 2](tutorial2.md) for a
   working 1-D example and
-  [`maxwell_animation.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_animation.py) for another.
+  [`maxwell_animation.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/maxwell_animation.py) for another.
 * **Vector fields.** For an equation with several fields, `value` should
   return one column per field (shape `(len(x), n_fields)`).
 * **Initial conditions** are not boundary conditions. Pass them to the
@@ -105,4 +105,4 @@ By default boundary data is enforced **softly**: it is one more term in the
 loss. This is simple and general, but it is satisfied only approximately.
 Where a Dirichlet condition matters to many digits, the PINN model supports
 **hard constraints** (building the boundary value into the ansatz so it holds
-exactly); see `physai.models.pinn` and the [Deep Ritz example](https://github.com/MS-AGI/PhysAI/blob/main/examples/deep_ritz_poisson.py) for the pattern.
+exactly); see `physresearch.models.pinn` and the [Deep Ritz example](https://github.com/MS-AGI/PhysResearch/blob/main/examples/deep_ritz_poisson.py) for the pattern.

@@ -155,7 +155,7 @@ jobs:
             pyproject.toml
             requirements.txt
 
-      - name: Install CPU PyTorch, PhysAI, and dashboard and field-theory extras
+      - name: Install CPU PyTorch, PhysResearch, and dashboard and field-theory extras
         run: |
           uv pip install --system torch --index-url https://download.pytorch.org/whl/cpu
           uv pip install --system -e ".[dashboard,field-theory]"

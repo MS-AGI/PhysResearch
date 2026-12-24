@@ -13,9 +13,9 @@ to your observations (`data=` in the log).
 ## Scalar coefficient
 
 ```python
-from physai.core.inverse import TrainableCoefficient
-from physai.core.pde_residual import HeatResidual
-from physai.trainer import Trainer
+from physresearch.core.inverse import TrainableCoefficient
+from physresearch.core.pde_residual import HeatResidual
+from physresearch.trainer import Trainer
 
 trainer = Trainer(
     backend, config, model,
@@ -36,7 +36,7 @@ print("Estimated diffusivity:", trainer.coefficients["alpha"])
 you can plot it and see whether it has stopped moving.
 
 The complete, runnable synthetic example is
-[`inverse_heat_diffusivity.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/inverse_heat_diffusivity.py).
+[`inverse_heat_diffusivity.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/inverse_heat_diffusivity.py).
 
 ## Use inverse fitting in Workbench
 
@@ -81,7 +81,7 @@ coefficient's bounds, use the Python API below.
 own small network:
 
 ```python
-from physai.core.inverse import TrainableField
+from physresearch.core.inverse import TrainableField
 
 alpha_field = TrainableField("alpha", initial=0.2, input_dims=(0,), positive=True)
 # input_dims=(0,) means alpha depends on the first input column, x.
@@ -104,7 +104,7 @@ An inverse problem is only as good as its data.
   collocation points and 200 epochs, and only checks that the estimate moves
   toward the known value; it is not evidence of convergence or of a particular
   accuracy. The runnable
-  [`inverse_heat_diffusivity.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/inverse_heat_diffusivity.py)
+  [`inverse_heat_diffusivity.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/inverse_heat_diffusivity.py)
   uses 2048 collocation points and 5000 epochs, but its result is still
   dependent on the run and should be checked against fresh residual points.
 * **Learning rate.** A positive coefficient is learned in log space, so at the
@@ -121,7 +121,7 @@ An inverse problem is only as good as its data.
   field each time, and plot the final loss against the coefficient. A clear
   minimum is the best evidence of identifiability.
 * **Uncertainty.** The inverse trainer returns a point estimate. For
-  intervals, use [`physai.uq`](tools.md#uncertainty-quantification)
+  intervals, use [`physresearch.uq`](tools.md#uncertainty-quantification)
   with a model or forward solver for your data (`uq.as_problem(residuals=...)`
   wraps any solver); repeated training runs give only a rough spread.
 

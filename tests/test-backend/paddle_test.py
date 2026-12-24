@@ -1,7 +1,7 @@
 """
 tests/test-backend/paddle_test.py
 
-Test chunk — PaddleBackend (physai.backends.paddle_backend)
+Test chunk — PaddleBackend (physresearch.backends.paddle_backend)
 
 Covers: tensor creation, math primitives, FFT round-trips, autodiff
 (grad/value_and_grad/jacobian/hessian, plus the double-backward jvp
@@ -19,9 +19,9 @@ import pytest
 
 paddle = pytest.importorskip("paddle", reason="paddle not installed")
 
-from physai.backends import get_backend, clear_backend_cache
-from physai.backends.base import AbstractBackend, BackendCapabilities
-from physai.backends.paddle_backend import PaddleBackend
+from physresearch.backends import get_backend, clear_backend_cache
+from physresearch.backends.base import AbstractBackend, BackendCapabilities
+from physresearch.backends.paddle_backend import PaddleBackend
 
 
 @pytest.fixture()
@@ -240,7 +240,7 @@ class TestAutodiff:
         # underlying Paddle kernel error ("DX can not be nullptr" from
         # activation_grad_impl) computing create_graph=True
         # double-backward through this op chain in the installed
-        # Paddle build. Confirmed upstream (not a physai bug) since
+        # Paddle build. Confirmed upstream (not a physresearch bug) since
         # Paddle's own blessed implementation hits the identical error.
         # PaddleBackend.jvp catches this and raises a clear
         # NotImplementedError instead of leaking the raw Paddle

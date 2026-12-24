@@ -3,14 +3,14 @@
 The registry has 73 names: 59 equations, five Maxwell reductions and nine aliases.
 This table lists each equation once and includes its aliases in the
 name column. The equations below describe the residuals implemented in
-`src/physai/core/pde_residual.py`; a displayed equation is understood to have
+`src/physresearch/core/pde_residual.py`; a displayed equation is understood to have
 zero residual unless a source term is shown.
 
 ## Units are not imposed by residuals
 
 Residuals do not attach units to coordinates, fields, coefficients, or source
 terms, and building one does not check dimensions. To check them, use
-[`physai.units`](tools.md#units-and-dimensions). In the
+[`physresearch.units`](tools.md#units-and-dimensions). In the
 table, **caller-defined** means that you must choose and use one consistent
 unit system yourself. A default numerical coefficient is not a unit
 declaration. Some equations are commonly used after nondimensionalisation,
@@ -77,8 +77,8 @@ the values passed to the residual.
 | 38 | `euler` | `ρₜ + (ρu)ₓ = 0`; `(ρu)ₜ + (ρu²+p)ₓ = 0`; `Eₜ + [u(E+p)]ₓ = 0`; `p=(γ−1)(E−ρu²/2)` | `[ρ,u,E]`; `[x,t]` | Caller-defined |
 | 39 | `shallow_water_2d` | `hₜ + u hₓ + v hᵧ + h(uₓ+vᵧ)=0`; `uₜ+u uₓ+v uᵧ+g hₓ=0`; `vₜ+u vₓ+v vᵧ+g hᵧ=0` | `[h,u,v]`; `[x,y,t]` | Caller-defined |
 | 40 | `boussinesq_convection` | `uₜ+u uₓ+v uᵧ+pₓ−PrΔu=0`; `vₜ+u vₓ+v vᵧ+pᵧ−PrΔv−Ra Pr T=0`; `uₓ+vᵧ=0`; `Tₜ+uTₓ+vTᵧ−ΔT=0` | `[u,v,p,T]`; `[x,y,t]` | `Pr, Ra` dimensionless; scales not stored |
-| 41 | `relativistic_fluid` | `∂ₜ(γ_L² h−p)+∂ₓ(γ_L²hu)=0`; `∂ₜ(γ_L²hu)+∂ₓ(γ_L²hu²+p)=0`; `p=0.333h`, `γ_L=(1−u²/c²)⁻¹ᐟ²` | `[h,u]`; `[x,t]` | Caller-defined; `c` defaults to 1 |
-| 42 | `quantum_relativistic_fluid` | `∂ₜ(γ_L²h−p_tot)+∂ₓ(γ_L²hu)=0`; `∂ₜ(γ_L²hu/c²)+∂ₓ(γ_L²hu²/c²+p_tot)=0`; `p_tot=0.333h+Q`, `Q=−(ℏ²/2m)∂ₓₓ√h/√h` | `[h,u]`; `[x,t]` | Caller-defined; `c`, `m`, `ℏ` default to 1 |
+| 41 | `relativistic_fluid` | `∇_μT^μν=0`, `T^μν=hU^μU^ν/c²+pg^μν`; `p=wh/(1+w)` (default `w=1/3`) | `[h,u_1..u_d]`; `[x..,t]`, d=1..3 | Caller-defined; `c=1`, Minkowski unless `metric_fn` is given |
+| 42 | `quantum_relativistic_fluid` | Fierz–Pauli in Madelung variables `ψ_a=R_a e^{iS_a/ℏ}`: bosons `(□+(mc/ℏ)²)φ=0`, `∂^μφ_μ…=0`, `φ^μ_μ…=0`; fermions `(iℏγ^μ∂_μ−mc)ψ=0`, `γ^μψ_μ…=0` | `[R_1,S_1,…]`; `[x..,t]`, d=1..3 | Caller-defined; `spin=0`, `c`, `m`, `ℏ` default to 1 |
 | 43 | `schrodinger` | `iℏψₜ = −(ℏ²/2m)Δψ + V(x)ψ` | `[Re ψ, Im ψ]`; `[x…,t]` | Caller-defined |
 | 44 | `nls` | `iℏψₜ = −(ℏ²/2m)Δψ + g abs(ψ)² ψ` | `[Re ψ, Im ψ]`; `[x…,t]` | Caller-defined |
 | 45 | `nlse_2d` | `iψₜ + Δψ + β abs(ψ)² ψ = 0` | `[Re ψ, Im ψ]`; `[x,y,t]` | Caller-defined; commonly nondimensionalised |
@@ -124,7 +124,7 @@ inspect the residual class named in the implementation. For example:
 
 ```python
 import inspect
-from physai.core.pde_residual import PDE_REGISTRY
+from physresearch.core.pde_residual import PDE_REGISTRY
 
 print(inspect.getdoc(PDE_REGISTRY["heston_volatility"]))
 print(inspect.signature(PDE_REGISTRY["heston_volatility"]))

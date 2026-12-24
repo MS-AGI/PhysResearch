@@ -1,6 +1,6 @@
 """tests/test_domains_eigenvalues.py
 
-Tests for ``physai.domains.eigenvalues``: grid eigenproblems on arbitrary SDF geometry, Bloch band structure
+Tests for ``physresearch.domains.eigenvalues``: grid eigenproblems on arbitrary SDF geometry, Bloch band structure
 (electrons, photons, phonons), Floquet multipliers, linear stability, symbolic dispersion relations,
 Orr-Sommerfeld, scattering, resonances and black-hole quasi-normal modes.
 
@@ -17,8 +17,8 @@ from scipy.special import jn_zeros
 
 pytest.importorskip("sympy")
 
-from physai import ball
-from physai.domains import eigenvalues as ev
+from physresearch import ball
+from physresearch.domains import eigenvalues as ev
 
 
 # ============================================================================ grid problems

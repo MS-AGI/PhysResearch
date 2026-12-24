@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from physai import solver_setup
+from physresearch import solver_setup
 
 
 def test_notice_config_preserves_other_preferences(monkeypatch, tmp_path):
@@ -27,7 +27,7 @@ def test_environment_detection_and_real_optional_dependency_scan(monkeypatch):
     monkeypatch.setenv("CI", "1")
     assert solver_setup.is_noninteractive_environment()
     monkeypatch.delenv("CI")
-    monkeypatch.setenv("PHYSAI_NO_PROMPT", "yes")
+    monkeypatch.setenv("PHYSRESEARCH_NO_PROMPT", "yes")
     assert solver_setup.is_noninteractive_environment()
 
     missing = solver_setup.missing_solver_dependencies()

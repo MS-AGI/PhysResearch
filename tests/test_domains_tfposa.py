@@ -1,13 +1,13 @@
 """tests/test_domains_tfposa.py
 
-Tests for ``physai.domains.eqs_from_tfposa``: Euler-Lagrange equations, Noether currents, the numerical
+Tests for ``physresearch.domains.eqs_from_tfposa``: Euler-Lagrange equations, Noether currents, the numerical
 stationarity check, Hamiltonian mechanics, variational integrators and the LaTeX-residual bridge.
 """
 import numpy as np
 import pytest
 
 pytest.importorskip("sympy")
-from physai.domains import eqs_from_tfposa as ta
+from physresearch.domains import eqs_from_tfposa as ta
 
 
 class TestEulerLagrange:
@@ -132,7 +132,7 @@ class TestBridge:
         jax = pytest.importorskip("jax")
         jax.config.update("jax_enable_x64", True)
         import jax.numpy as jnp
-        from physai.backends.jax_backend import JAXBackend
+        from physresearch.backends.jax_backend import JAXBackend
         res = ta.named_action("sine_gordon").euler_lagrange().residual(JAXBackend())
         v, g = 0.4, 1 / np.sqrt(1 - 0.16)
         kink = lambda X: (4 * jnp.arctan(jnp.exp(g * (X[..., 0] - v * X[..., 1]))))[..., None]

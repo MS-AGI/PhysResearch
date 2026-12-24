@@ -7,12 +7,12 @@ except ImportError:
     torch = None
 
 from _backends import _each_backend, assert_close, to_np, uniform  # noqa: F401
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.models import (
+from physresearch.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.models import (
     HNN, LNN, SympNet, SympNetTrainer, build_hnn, build_lnn,
     pack_field_phase_space, unpack_field_phase_space,
 )
-from physai.trainer import Trainer
+from physresearch.trainer import Trainer
 
 
 backend = None  # set per backend by _each_backend
@@ -136,7 +136,7 @@ def test_mechanics_auto_optimizer_requires_matching_explicit_architecture(pde_na
 
 def test_hnn_jax_training_initializes_from_supervised_states():
     pytest.importorskip("jax")
-    from physai.backends.jax_backend import JAXBackend
+    from physresearch.backends.jax_backend import JAXBackend
 
     jax_backend = JAXBackend()
     domain = DomainSpec(spatial_dims=2, bounds=[(-1.0, 1.0), (-1.0, 1.0)])
@@ -259,7 +259,7 @@ def test_semidiscrete_field_phase_space_helpers_round_trip():
 
 
 def test_top_level_package_exports_new_variational_models():
-    import physai
+    import physresearch
 
     for name in ("HNN", "LNN", "SympNet", "DeepRitz", "LagrangianFieldResidual"):
-        assert hasattr(physai, name)
+        assert hasattr(physresearch, name)

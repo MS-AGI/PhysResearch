@@ -1,7 +1,7 @@
 """
 tests/test_pinn.py
 
-Tests for physai.models.pinn: FourierEmbedding, DirichletConstraint,
+Tests for physresearch.models.pinn: FourierEmbedding, DirichletConstraint,
 OutputScaler, the PINN wrapper itself, and the build_pinn factory.
 
 Uses the TorchBackend only (PINN's forward() dispatches on backend.name,
@@ -19,7 +19,7 @@ except ImportError:
     torch = None
 
 from _backends import _each_backend, assert_close, to_np, torch_only  # noqa: F401
-from physai.models.pinn import (
+from physresearch.models.pinn import (
     PINN,
     build_pinn,
     FourierEmbedding,
@@ -166,7 +166,7 @@ class TestPINNConstruction:
     @torch_only
     def test_use_residual_forwarded_to_build_mlp(self):
         pinn = PINN(backend, layer_sizes=(4, 4, 4, 1), activation="relu", use_residual=True)
-        from physai.backends.torch_backend import _ResidualLinear
+        from physresearch.backends.torch_backend import _ResidualLinear
         residual_layers = [m for m in pinn._model.net if isinstance(m, _ResidualLinear)]
         assert len(residual_layers) > 0
 

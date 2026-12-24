@@ -1,13 +1,13 @@
-# What PhysAI does for you
+# What PhysResearch does for you
 
-PhysAI is built so that you state the physics and the library supplies the
+PhysResearch is built so that you state the physics and the library supplies the
 rest: the equation (often already written), the geometry handling, the choice
 of network and optimiser, the hardware plan, an independent check, and the
 plots. This section explains each of those pieces, what it decides for you, and
 the few lines you write to use it. The linked guides go deeper on single topics; this
 section shows how they fit together.
 
-| You provide | PhysAI supplies |
+| You provide | PhysResearch supplies |
 | --- | --- |
 | The equation: a registry name, LaTeX, abstract-index tensor notation (vectors, spinors, curved spaces), or a short Python residual | 59 ready-made residuals, including Maxwell-type fields, Dirac, Einstein, Gross–Pitaevskii, relativistic fluids, Navier–Stokes; LaTeX and abstract-index compilers to differentiable residuals |
 | The region and the boundary and initial data | Box, ball, cylinder, torus, polygon, CSG and imported meshes; Dirichlet, Neumann, Robin and periodic conditions on any part of the boundary |
@@ -15,9 +15,9 @@ section shows how they fit together.
 | A short problem description, for a neural solver | `AutoOptimizer`: architecture, learning rate, optimiser, sample counts, loss weights, precision, memory fit |
 | A question about measurements | Inverse fitting of coefficients and fields; sparse discovery of an equation from gridded data |
 | Trajectories of a conservative system | Hamiltonian, Lagrangian and symplectic models with the structure built in |
-| A wish to check the answer | Cross-validation against Dedalus, finite differences, FiPy, FEniCS or Meep; metrics; residual maps; conservation, constraint and symmetry checks (`physai.verification`); N-D plots and animation |
-| Spectra, stiff or shock problems, bifurcations, units, data, error bars | `physai.numerics`, `physai.domains.eigenvalues`, `physai.units`, `physai.experiment`, `physai.uq`: see [Tools](tools.md) |
-| A problem that is not one PDE | Reference toolkits in `physai.domains`: quantum many-body, QFT, lattice Monte Carlo, band topology, optics, fluids and plasma, N-body, cosmology |
+| A wish to check the answer | Cross-validation against Dedalus, finite differences, FiPy, FEniCS or Meep; metrics; residual maps; conservation, constraint and symmetry checks (`physresearch.verification`); N-D plots and animation |
+| Spectra, stiff or shock problems, bifurcations, units, data, error bars | `physresearch.numerics`, `physresearch.domains.eigenvalues`, `physresearch.units`, `physresearch.experiment`, `physresearch.uq`: see [Tools](tools.md) |
+| A problem that is not one PDE | Reference toolkits in `physresearch.domains`: quantum many-body, QFT, lattice Monte Carlo, band topology, optics, fluids and plasma, N-body, cosmology |
 
 ## Tools
 
@@ -51,7 +51,7 @@ Neural and classical methods, data analysis and symbolic work are all tools for 
 reductions). Use one by name:
 
 ```python
-from physai.core.pde_residual import build_residual
+from physresearch.core.pde_residual import build_residual
 
 residual = build_residual("heat", backend, alpha=0.1)
 ```
@@ -90,7 +90,7 @@ geometric (c = G = 1) by default. Two practical notes from the source: this is
 the heaviest residual in the library (use small collocation batches or
 `diff_mode="forward"`), and an untrained network gives a degenerate metric, so
 parameterise g = η + h(x) with h starting near zero.
-[`schwarzschild_einstein_residual.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/schwarzschild_einstein_residual.py)
+[`schwarzschild_einstein_residual.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/schwarzschild_einstein_residual.py)
 fits a Schwarzschild exterior this way.
 
 **Dirac equation** (`dirac`). The Hamiltonian form
@@ -99,21 +99,20 @@ the four-component spinor uses the standard Dirac representation. Each complex
 component is stored as an interleaved real and imaginary pair, so a 3+1-D
 network has eight outputs `[u1, v1, …, u4, v4]` at points `[x, y, z, t]`.
 Mass, ħ and c are keyword arguments.
-[`dirac_eqn.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/dirac_eqn.py)
+[`dirac_eqn.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/dirac_eqn.py)
 trains against an exact plane wave.
 
 **Maxwell.** Registered from its equations, with sources included as fields.
-[`maxwell_latex_register.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_latex_register.py)
+[`maxwell_latex_register.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/maxwell_latex_register.py)
 writes all eight component equations (Gauss, Ampère–Maxwell, no magnetic
 charge, Faraday) in LaTeX and registers them in one call. A hand-written 1-D
 version is in
-[`maxwell_animation.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_animation.py).
+[`maxwell_animation.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/maxwell_animation.py).
 
 **Quantum gases and relativistic fluids.** `bose_einstein` is the
 Gross–Pitaevskii equation with an optional trap, `fermi_gas` closes the fluid
-equations with the degenerate-Fermi pressure, `relativistic_fluid` and
-`quantum_relativistic_fluid` add the Lorentz factor and the Bohm quantum
-potential.
+equations with the degenerate-Fermi pressure, `relativistic_fluid` is a perfect fluid on any fixed metric (p = h/4 by default), and
+`quantum_relativistic_fluid` is a massive boson or fermion field of any spin in Madelung variables.
 
 ### Your own law: one tensor API
 
@@ -134,7 +133,7 @@ You then write the equation with indices, and the same API compiles it. A
 vector divergence on a space with a connection:
 
 ```python
-from physai import CadabraTensorContext, register_tensor_latex_pde
+from physresearch import CadabraTensorContext, register_tensor_latex_pde
 
 ctx = CadabraTensorContext()
 ctx.add_index_space("space", 1, coordinates=("x",), metric_components=[[1.0]])
@@ -156,7 +155,7 @@ so the same context covers scalar, vector, spinor and tensor equations. A
 spinor example declares both the spinor space and the spacetime connection
 (`psi` in `(spinor, up)`, `Gamma` in `(spinor, up) × (spacetime, down) ×
 (spinor, down)`). Cadabra handles dummy indices, symmetries, Clifford products
-and Fierz identities; PhysAI expands the components and differentiates them
+and Fierz identities; PhysResearch expands the components and differentiates them
 with the backend. `cadabra_geometry(ctx, "space")` builds the metric,
 Levi-Civita connection, Riemann and Ricci expressions from your declarations,
 and `cadabra_simplify` runs Cadabra's algorithms directly.
@@ -180,21 +179,21 @@ Short forms for common structure:
 * **Structured outputs.** `ProblemSpec(field_shape=(4, 4))` sets the output
   channels for PINN, FNO, DeepONet and spectral-element models too.
 
-[`gravitational_waves_tensor.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/gravitational_waves_tensor.py) uses these: linearized gravity in
+[`gravitational_waves_tensor.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/gravitational_waves_tensor.py) uses these: linearized gravity in
 Lorenz gauge is three index equations on a symmetric `h_{mu nu}`, trained
 against an exact plane wave in about thirty lines.
 
 Charts, gamma-matrix conventions, tetrads and spin connections stay explicit
 data that you supply; the library does not guess them (the Levi-Civita
 connection is derived only when you ask for it and give the metric). The engine is
-optional: `pip install "physai[field-theory]"` (Cadabra, Linux wheels).
+optional: `pip install "physresearch[field-theory]"` (Cadabra, Linux wheels).
 
 ### Two lighter routes, no Cadabra needed
 
 For a scalar equation, write it in LaTeX:
 
 ```python
-from physai import register_latex_pde
+from physresearch import register_latex_pde
 
 register_latex_pde(
     "custom_burgers",
@@ -210,7 +209,7 @@ example does. Or write a short Python residual: subclass `PDEResidual`, return
 the residual components, and register it:
 
 ```python
-from physai.core.pde_residual import PDEResidual, register_pde
+from physresearch.core.pde_residual import PDEResidual, register_pde
 
 class MyPDE(PDEResidual):
     def __init__(self, backend, k=1.0, *, diff_mode="reverse"):
@@ -242,8 +241,8 @@ if the system is ill-conditioned, and reports its own residual.
 
 ```python
 import numpy as np
-from physai import BoundaryConditionSet, autosolve, box
-from physai.backends import get_backend
+from physresearch import BoundaryConditionSet, autosolve, box
+from physresearch.backends import get_backend
 
 backend  = get_backend("torch")
 geometry = box([(0.0, 1.0)])                       # x in [0, 1]
@@ -278,8 +277,8 @@ equation, the constraints and the geometry.
 Describe the problem and let `AutoOptimizer` plan everything else:
 
 ```python
-from physai import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.backends import get_backend
+from physresearch import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.backends import get_backend
 
 backend = get_backend("torch", device="auto")
 domain  = DomainSpec(spatial_dims=1, bounds=[(0.0, 1.0)], time_domain=(0.0, 1.0))
@@ -344,10 +343,10 @@ the planner.
 
 Then you supply the sample points and train. The shipped examples show the
 whole pattern with the plan applied end to end (via
-[`examples/_common.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/_common.py)):
+[`examples/_common.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/_common.py)):
 
 ```python
-from physai.trainer import Trainer
+from physresearch.trainer import Trainer
 
 trainer = Trainer(backend, config, model, residual,
                   collocation_points=T(coll),
@@ -378,7 +377,7 @@ Any plain Python function can be a signed-distance function, and
 `geometry_from_file(...)` loads `.stl`, `.obj`, `.ply` and `.off` meshes.
 
 ```python
-from physai import ball, box, difference
+from physresearch import ball, box, difference
 
 plate = difference(box([(-1, 1), (-1, 1)]), ball((0.0, 0.0), 0.3))   # square with a hole
 ```
@@ -398,8 +397,8 @@ Mark the unknowns, supply the observations, and the network and the
 coefficient are fitted together:
 
 ```python
-from physai.core.inverse import TrainableCoefficient
-from physai.core.pde_residual import HeatResidual
+from physresearch.core.inverse import TrainableCoefficient
+from physresearch.core.pde_residual import HeatResidual
 
 trainer = Trainer(
     backend, config, model, HeatResidual(backend, alpha=0.05),   # deliberate wrong guess
@@ -422,7 +421,7 @@ candidate terms (derivatives and powers), and selects a sparse equation by
 regression, with a weak form for noisy data:
 
 ```python
-from physai.core.discovery import discover_pde
+from physresearch.core.discovery import discover_pde
 
 result = discover_pde(u, [x, t], fields=["u"], periodic=True,
                       method="weak", max_derivative=2, max_power=1)
@@ -433,7 +432,7 @@ residual = result.to_residual(backend)    # use the discovered law like any othe
 
 See [Data-to-PDE discovery](discovery.md).
 
-For data that depend on time only, `discover_ode` in `physai.core` does the same for a sparse polynomial ODE system, first or second order in time, and its result has a `simulate` method to roll the discovered model out. It needs only NumPy and SciPy.
+For data that depend on time only, `discover_ode` in `physresearch.core` does the same for a sparse polynomial ODE system, first or second order in time, and its result has a `simulate` method to roll the discovered model out. It needs only NumPy and SciPy.
 
 ### Conservative dynamics
 
@@ -446,14 +445,14 @@ See [Hamiltonian and Lagrangian models](guide_h_and_l.md).
 
 ### Integral equations, operators and meshes
 
-`physai.integro` solves Volterra and Fredholm equations classically and with
+`physresearch.integro` solves Volterra and Fredholm equations classically and with
 PINNs. `build_deeponet` learns operators from input functions to solutions.
 `build_gnn` and `knn_graph` handle meshes and point clouds. See
 [Integral equations](guide_i_g_d.md) and [Graph neural networks](guide_i_g_d.md#graph-neural-networks).
 
 ### Reference domain toolkits
 
-`physai.domains` collects NumPy/SciPy-only toolkits for problems that are not a
+`physresearch.domains` collects NumPy/SciPy-only toolkits for problems that are not a
 single PDE residual: angular-momentum algebra, few- and many-body quantum
 mechanics (exact diagonalisation, Lindblad, circuits, DMRG), quantum field theory
 building blocks, lattice Monte Carlo, SDEs and Fokker-Planck, band topology,
@@ -479,41 +478,41 @@ metrics = trainer.cross_validate(
 Box domains use Dedalus. For arbitrary geometry the reference is a
 sparse embedded-boundary finite-difference solve or `autosolve`. FiPy, FEniCS,
 FEniCSx and Meep are available through `solver_method=`. For the classical
-stack, run `python -m physai.solver_setup` once (it creates a separate Conda
-environment); nothing installs on `pip install physai`.
+stack, run `python -m physresearch.solver_setup` once (it creates a separate Conda
+environment); nothing installs on `pip install physresearch`.
 
 Alongside it: `relative_l2_error`, `relative_linf_error`, `rmse` and
-`compute_metrics` in `physai.utils`; `plot_residual_field` to see where a
+`compute_metrics` in `physresearch.utils`; `plot_residual_field` to see where a
 solution is furthest from the law; `plot_spectrum`; and N-dimensional slicing,
-projection, isosurfaces and animation in `physai.visualization_nd`.
+projection, isosurfaces and animation in `physresearch.visualization_nd`.
 Conservation laws, constraints and symmetries are checked on the returned
-field by `physai.verification`: `check_conservation` (energy, norm or momentum
+field by `physresearch.verification`: `check_conservation` (energy, norm or momentum
 drift in time, or along a trajectory with `check_conservation_trajectory`),
 `check_divergence_free`, `check_gauss_law` and the gauge-condition checks,
 `check_einstein_equations`, `check_equivariance` and `find_lie_symmetries`.
 Each returns a PASS/FAIL report with the numbers behind it, built on a
 `GriddedSolution` that accepts plain arrays, a callable or `autosolve` output.
-It needs only NumPy and SciPy. [Validating a solution](guide_val.md#check-the-physics-with-physaiverification) lists the checks.
+It needs only NumPy and SciPy. [Validating a solution](guide_val.md#check-the-physics-with-physresearchverification) lists the checks.
 
 ## 6. Installation, backends and tools
 
 ```bash
-pip install "physai[torch]"         # also [jax], [tensorflow], [paddle], [all]
-pip install "physai[field-theory]"  # Cadabra tensor algebra (Linux)
-python -m physai.solver_setup       # classical solvers, in a Conda environment
+pip install "physresearch[torch]"         # also [jax], [tensorflow], [paddle], [all]
+pip install "physresearch[field-theory]"  # Cadabra tensor algebra (Linux)
+python -m physresearch.solver_setup       # classical solvers, in a Conda environment
 ```
 
 One abstract backend runs PyTorch, JAX, TensorFlow or PaddlePaddle, so a
-residual is written once. `physai[dashboard]` adds a live terminal dashboard,
-and `physai[chat]` a local chat panel. `simulate(...)` plots formulas with
+residual is written once. `physresearch[dashboard]` adds a live terminal dashboard,
+and `physresearch[chat]` a local chat panel. `simulate(...)` plots formulas with
 NumPy and SciPy only. The [WorkBench](https://physai-workbench.vercel.app)
-generates complete PhysAI scripts from a geometry, an equation and a method,
-and can run them against a local runtime started with `physai-workbench`
-(`pip install "physai[workbench-local]"`).
+generates complete PhysResearch scripts from a geometry, an equation and a method,
+and can run them against a local runtime started with `physresearch-workbench`
+(`pip install "physresearch[workbench-local]"`).
 
 ## What it does not do
 
-* Solvers and residuals take plain numbers. `physai.units` can check dimensions,
+* Solvers and residuals take plain numbers. `physresearch.units` can check dimensions,
   convert units and nondimensionalise, but only where you call it.
 * A neural solution lowers sampled residuals; it does not prove the equation
   holds everywhere. Check it as in section 5.

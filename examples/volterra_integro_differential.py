@@ -14,14 +14,14 @@ import argparse
 
 import numpy as np
 
-from physai import apply_precision
-from physai.backends import get_backend
-from physai.core.auto_optimizer import AutoOptimizer
-from physai.models.pinn import PINN
-from physai.visualization import plot_loss_history, plot_solution_1d
-from physai.core.auto_optimizer import DomainSpec, ProblemSpec
-from physai.integro import IntegroDifferentialResidual, solve_volterra_ide
-from physai.trainer import Trainer
+from physresearch import apply_precision
+from physresearch.backends import get_backend
+from physresearch.core.auto_optimizer import AutoOptimizer
+from physresearch.models.pinn import PINN
+from physresearch.visualization import plot_loss_history, plot_solution_1d
+from physresearch.core.auto_optimizer import DomainSpec, ProblemSpec
+from physresearch.integro import IntegroDifferentialResidual, solve_volterra_ide
+from physresearch.trainer import Trainer
 
 OUT_DIR = Path("example_outputs") / "volterra_integro_differential"  # where the plots are written
 
@@ -49,7 +49,7 @@ def report_result(loss, rel_err=None, **extra):
     """Print the one machine-readable line that the CI summary parses."""
     record = {"loss": float(loss), "rel_err": None if rel_err is None else float(rel_err)}
     record.update({key: float(value) for key, value in extra.items()})
-    print("PHYSAI_RESULT " + json.dumps(record), flush=True)
+    print("PHYSRESEARCH_RESULT " + json.dumps(record), flush=True)
 
 
 def save_figure(fig, name):

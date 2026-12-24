@@ -1,7 +1,7 @@
 """
 tests/test_losses.py
 
-Tests for physai.core.losses: the primitive residual norms, boundary-
+Tests for physresearch.core.losses: the primitive residual norms, boundary-
 condition loss kernels, regularisation losses, the new structural/
 physics penalties (divergence/curl), causal time-weighting, and every
 `WeightedLossComposite` reweighting strategy (fixed, softmax_temp,
@@ -24,8 +24,8 @@ import numpy as np
 import pytest
 torch = pytest.importorskip("torch", reason="PyTorch is required for loss backend tests")
 
-from physai.backends.torch_backend import TorchBackend
-from physai.core.losses import (
+from physresearch.backends.torch_backend import TorchBackend
+from physresearch.core.losses import (
     WeightedLossComposite,
     causal_weighted_loss,
     charbonnier_loss,

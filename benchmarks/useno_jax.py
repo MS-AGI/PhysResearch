@@ -6,9 +6,9 @@ import time
 
 import numpy as np
 
-from physai.backends import get_backend
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.models.spectralpinn import build_spectral_element_trainer
+from physresearch.backends import get_backend
+from physresearch.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.models.spectralpinn import build_spectral_element_trainer
 
 
 def run(steps: int) -> tuple[float, float, float, float]:

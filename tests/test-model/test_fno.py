@@ -1,7 +1,7 @@
 """
 tests/test_fno.py
 
-Tests for physai.models.fno: ComplexWeight, SpectralConv, FNOLayer, FNO,
+Tests for physresearch.models.fno: ComplexWeight, SpectralConv, FNOLayer, FNO,
 build_fno, and the complex-tensor helper functions. TorchBackend only.
 """
 import numpy as np
@@ -12,7 +12,7 @@ except ImportError:
     torch = None
 
 from _backends import _each_backend, assert_close, to_np, uniform, complex_dtype, torch_only  # noqa: F401
-from physai.models.fno import (
+from physresearch.models.fno import (
     FNO,
     build_fno,
     FNOLayer,

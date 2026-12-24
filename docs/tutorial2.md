@@ -11,7 +11,7 @@ exact:  u(x, t) = exp(-D t) sin(x - v t)
 ```
 
 The code blocks below, in order, are the whole of
-[`examples/tutorial_custom_pde.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/tutorial_custom_pde.py).
+[`examples/tutorial_custom_pde.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/tutorial_custom_pde.py).
 
 ```bash
 python examples/tutorial_custom_pde.py
@@ -25,10 +25,10 @@ These are the same helpers as in [Tutorial 1](tutorial1.md), plus the registry a
 import numpy as np
 
 from _common import MAX_EPOCHS, TARGET_LOSS, auto_setup, pinn_from_config, rel_l2, report_result, uniform_points
-from physai.core.auto_optimizer import DomainSpec, ProblemSpec
-from physai.core.pde_residual import PDEResidual, build_residual, register_pde
-from physai.geometry import BoundaryConditionSet, box, face_region
-from physai.trainer import Trainer
+from physresearch.core.auto_optimizer import DomainSpec, ProblemSpec
+from physresearch.core.pde_residual import PDEResidual, build_residual, register_pde
+from physresearch.geometry import BoundaryConditionSet, box, face_region
+from physresearch.trainer import Trainer
 ```
 
 ## 2. Write the residual
@@ -129,6 +129,6 @@ This is a measurement of one run, not a promised accuracy.
 ## Prefer LaTeX?
 
 `register_latex_pde(...)` turns a LaTeX equation into a registered residual. See
-[`maxwell_latex_register.py`](https://github.com/MS-AGI/PhysAI/blob/main/examples/maxwell_latex_register.py).
+[`maxwell_latex_register.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/maxwell_latex_register.py).
 For Maxwell's equations you do not need to write anything: they are built in
 (see the [equation table](equations.md#maxwell-options)).

@@ -1,7 +1,7 @@
 # Domain toolkits
 
-Besides the equation registry and the neural solvers, PhysAI ships a set of
-self-contained domain toolkits in `physai.domains`. They cover problems that
+Besides the equation registry and the neural solvers, PhysResearch ships a set of
+self-contained domain toolkits in `physresearch.domains`. They cover problems that
 are not a single PDE residual: spin chains and circuits, Feynman-diagram
 building blocks, lattice Monte Carlo, band topology, relativistic fluids,
 stellar structure and more.
@@ -10,10 +10,10 @@ All of them use **NumPy and SciPy only**. No tensor backend (PyTorch, JAX,
 TensorFlow, Paddle) is needed, and nothing is imported until you ask for it:
 
 ```python
-from physai.domains import quantum, condensed, statsmech   # one import per area
+from physresearch.domains import quantum, condensed, statsmech   # one import per area
 ```
 
-`import physai` does not load them. Each module documents its own unit
+`import physresearch` does not load them. Each module documents its own unit
 convention at the top (natural units, `k_B = 1`, `G = c = 1`, and so on); read
 that line before comparing a number with a reference.
 
@@ -51,7 +51,7 @@ Chern number plus or minus one while the sublattice mass is small:
 
 ```python
 import numpy as np
-from physai.domains import condensed
+from physresearch.domains import condensed
 
 tb = condensed.haldane_model(t1=1.0, t2=0.1, phi=np.pi / 2, M=0.0)
 print(condensed.chern_number(tb, nk=40))     # +1 or -1 in the topological phase
@@ -60,7 +60,7 @@ print(condensed.chern_number(tb, nk=40))     # +1 or -1 in the topological phase
 The ground state of a Heisenberg chain by exact diagonalisation:
 
 ```python
-from physai.domains import quantum
+from physresearch.domains import quantum
 
 H = quantum.heisenberg_chain(10, J=1.0)
 energies, states = quantum.exact_diagonalization(H, k=2)
@@ -70,7 +70,7 @@ print(energies)
 A lattice Monte Carlo run set against the exact square-lattice result:
 
 ```python
-from physai.domains import statsmech
+from physresearch.domains import statsmech
 
 model = statsmech.IsingModel(L=16, dim=2, seed=0)
 samples = statsmech.simulate(model, T=2.0, n_therm=500, n_meas=2000,
@@ -78,7 +78,7 @@ samples = statsmech.simulate(model, T=2.0, n_therm=500, n_meas=2000,
 print(abs(samples["m"]).mean(), statsmech.onsager_magnetization(2.0))
 ```
 
-## Using them with PhysAI solvers
+## Using them with PhysResearch solvers
 
 * **Reference data.** Generate a trajectory or a field with a toolkit, then use
   it as `data_values` in an [inverse problem](guide_inv.md) or as training data
@@ -87,8 +87,8 @@ print(abs(samples["m"]).mean(), statsmech.onsager_magnetization(2.0))
   `kepler_orbit`, `ornstein_uhlenbeck_exact` or the Onsager results, which are
   closed forms, instead of with another numerical solver.
 * **Conserved quantities.** Feed a trajectory from any integrator to
-  `physai.verification.check_conservation_trajectory`; see
-  [Validating a solution](guide_val.md#check-the-physics-with-physaiverification).
+  `physresearch.verification.check_conservation_trajectory`; see
+  [Validating a solution](guide_val.md#check-the-physics-with-physresearchverification).
 
 ## Limits
 

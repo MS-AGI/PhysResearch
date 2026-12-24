@@ -2,7 +2,7 @@
 import numpy as np
 
 from _bench import main
-from physai import edge_features_from_coords, knn_graph
+from physresearch import edge_features_from_coords, knn_graph
 
 N_NODES, K = 2000, 8
 

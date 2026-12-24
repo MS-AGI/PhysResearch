@@ -76,7 +76,7 @@ jobs:
         run: |
           # 16 GB runners (public repos) fit several 3 GB workers; 8 GB ones (private) get one
           gib=$(awk '/MemTotal/ {print int($2 / 1048576)}' /proc/meminfo)
-          echo "PHYSAI_TEST_WORKER_GIB=$([ "$gib" -ge 12 ] && echo 3 || echo 6)" >> "$GITHUB_ENV"
+          echo "PHYSRESEARCH_TEST_WORKER_GIB=$([ "$gib" -ge 12 ] && echo 3 || echo 6)" >> "$GITHUB_ENV"
 
       - name: Run tests (shard ${{ matrix.shard }})
         id: pytest
@@ -87,7 +87,7 @@ jobs:
           set -o pipefail
           python -m pytest ${{ matrix.files }} -ra --tb=short -q \
             -n auto --dist loadfile \
-            --cov=physai --cov-config=.github/coveragerc --cov-report= \
+            --cov=physresearch --cov-config=.github/coveragerc --cov-report= \
             --junitxml=report-${{ matrix.shard }}.xml 2>&1 | tee pytest-${{ matrix.shard }}.log
 
       - uses: actions/upload-artifact@v4
@@ -153,7 +153,7 @@ jobs:
 
       - uses: mamba-org/setup-micromamba@v2
         with:
-          environment-name: physai
+          environment-name: physresearch
           create-args: >-
             python=3.12 pip ${{ matrix.packages }}
           condarc: |
@@ -180,7 +180,7 @@ jobs:
         run: |
           set -o pipefail
           python -m pytest tests/test_solver_adapters.py tests/test_solver_setup.py -ra --tb=short -v \
-            --cov=physai --cov-config=.github/coveragerc --cov-report= \
+            --cov=physresearch --cov-config=.github/coveragerc --cov-report= \
             --junitxml=report-${{ matrix.id }}.xml 2>&1 | tee pytest-${{ matrix.id }}.log
 
       - uses: actions/upload-artifact@v4
@@ -218,7 +218,7 @@ jobs:
         run: |
           set -o pipefail
           python -m pytest tests/test-backend/jax_test.py -ra --tb=short \
-            --cov=physai --cov-config=.github/coveragerc --cov-report= \
+            --cov=physresearch --cov-config=.github/coveragerc --cov-report= \
             --junitxml=report-noflax.xml 2>&1 | tee pytest-noflax.log
       - uses: actions/upload-artifact@v4
         if: always()
@@ -268,7 +268,7 @@ jobs:
                       failed.append(f"{tc.get('classname')}::{tc.get('name')}")
           res = os.environ["RESULT"]
           lines = [
-              "PhysAI scheduled test run",
+              "PhysResearch scheduled test run",
               "Scope:      everything except test_pde_everything.py",
               f"Result:     {res}",
               f"Totals:     {t} tests, {f} failed, {e} errors, {s} skipped",

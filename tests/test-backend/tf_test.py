@@ -1,7 +1,7 @@
 """
 tests/test_tensorflow_backend.py
 
-Test chunk 1b — TensorFlowBackend (physai.backends.tensorflow_backend)
+Test chunk 1b — TensorFlowBackend (physresearch.backends.tensorflow_backend)
 
 Covers: tensor creation, math primitives, FFT round-trips (including the
 rfftn/irfftn N-D implementation that manually chains a real rfft on the
@@ -22,9 +22,9 @@ import pytest
 
 tf = pytest.importorskip("tensorflow", reason="tensorflow not installed")
 
-from physai.backends import get_backend, clear_backend_cache
-from physai.backends.base import AbstractBackend, BackendCapabilities
-from physai.backends.tensorflow_backend import TensorFlowBackend
+from physresearch.backends import get_backend, clear_backend_cache
+from physresearch.backends.base import AbstractBackend, BackendCapabilities
+from physresearch.backends.tensorflow_backend import TensorFlowBackend
 
 
 @pytest.fixture()
@@ -477,7 +477,7 @@ class TestMisc:
         np.testing.assert_allclose(a.numpy(), b.numpy())
 
     def test_require_tf_guard_importerror_message(self):
-        from physai.backends.tensorflow_backend import _require_tf, _TF_AVAILABLE
+        from physresearch.backends.tensorflow_backend import _require_tf, _TF_AVAILABLE
 
         if _TF_AVAILABLE:
             # tf is installed in this environment, guard is a no-op

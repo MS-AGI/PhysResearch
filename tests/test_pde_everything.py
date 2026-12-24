@@ -1,9 +1,9 @@
 """
 tests/test_pde_everything.py
 
-End-to-end test suite exercising the full PhysAI pipeline -- geometry,
+End-to-end test suite exercising the full PhysResearch pipeline -- geometry,
 boundary/initial conditions, AutoOptimizer, and Trainer -- for every PDE
-in physai.core.pde_residual.PDE_REGISTRY, plus deeper correctness checks
+in physresearch.core.pde_residual.PDE_REGISTRY, plus deeper correctness checks
 for a subset with known closed-form solutions, plus Dedalus cross-
 validation for a small curated subset.
 
@@ -72,7 +72,7 @@ import warnings
 # mechanism: it never runs inside the worker processes spawned by
 # _get_hard_geometry_process_pool() (see section 4b below), which just
 # re-import this module directly. And it's exactly those worker
-# processes where the crash actually happens -- physai's own
+# processes where the crash actually happens -- physresearch's own
 # trainer.py prints a box-drawing separator line
 # (`print(f"\n{'-'*70}")`-equivalent, using U+2500 characters) at the
 # start of training, and on Windows that raises UnicodeEncodeError if
@@ -97,13 +97,13 @@ os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")        # quiet tensorflow's o
 import numpy as np
 import pytest
 
-import physai.integro  # noqa: F401  (registers the IDE residuals)
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.core.inverse import TrainableCoefficient, TrainableField
-from physai.core.pde_residual import HeatResidual, PDE_REGISTRY, build_residual
-from physai.geometry import BoundaryConditionSet, box, everywhere, face_region
-from physai.models.pinn import PINN, build_pinn
-from physai.trainer import Trainer
+import physresearch.integro  # noqa: F401  (registers the IDE residuals)
+from physresearch.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.core.inverse import TrainableCoefficient, TrainableField
+from physresearch.core.pde_residual import HeatResidual, PDE_REGISTRY, build_residual
+from physresearch.geometry import BoundaryConditionSet, box, everywhere, face_region
+from physresearch.models.pinn import PINN, build_pinn
+from physresearch.trainer import Trainer
 
 # ---------------------------------------------------------------------------
 # 0. Backend discovery
@@ -122,10 +122,10 @@ from physai.trainer import Trainer
 # able to construct *additional* instances of whichever backends turned
 # out to be installed, not just the one instance each of them builds here.
 _BACKEND_CLASS_IMPORTS = {
-    "torch": ("physai.backends.torch_backend", "TorchBackend"),
-    "jax": ("physai.backends.jax_backend", "JAXBackend"),
-    "tensorflow": ("physai.backends.tensorflow_backend", "TensorFlowBackend"),
-    "paddle": ("physai.backends.paddle_backend", "PaddleBackend"),
+    "torch": ("physresearch.backends.torch_backend", "TorchBackend"),
+    "jax": ("physresearch.backends.jax_backend", "JAXBackend"),
+    "tensorflow": ("physresearch.backends.tensorflow_backend", "TensorFlowBackend"),
+    "paddle": ("physresearch.backends.paddle_backend", "PaddleBackend"),
 }
 
 # ---------------------------------------------------------------------------
@@ -139,14 +139,14 @@ _BACKEND_CLASS_IMPORTS = {
 # which looks like "the test line printed, then nothing, no PASS/FAIL,
 # back to the shell prompt" rather than a normal failure or hang.
 #
-# Set PHYSAI_TEST_BACKENDS to a comma-separated subset ("torch",
+# Set PHYSRESEARCH_TEST_BACKENDS to a comma-separated subset ("torch",
 # "torch,jax", etc.) to restrict which backends this process even
 # attempts to import. Unset/empty means "try all installed ones", which
 # is only safe if you actually have just one ML framework installed in
 # this environment. If you have more than one installed and are hitting
 # a silent crash, run e.g.:
 #
-#     $env:PHYSAI_TEST_BACKENDS = "torch"     # PowerShell
+#     $env:PHYSRESEARCH_TEST_BACKENDS = "torch"     # PowerShell
 #     pytest -v tests/test_pde_everything.py
 #
 # one backend at a time, rather than the whole suite in one process.
@@ -154,14 +154,14 @@ _BACKEND_CLASS_IMPORTS = {
 
 
 def _requested_backend_names() -> list:
-    raw = os.environ.get("PHYSAI_TEST_BACKENDS", "").strip()
+    raw = os.environ.get("PHYSRESEARCH_TEST_BACKENDS", "").strip()
     if not raw:
         return list(_BACKEND_CLASS_IMPORTS)
     names = [n.strip() for n in raw.split(",") if n.strip()]
     unknown = [n for n in names if n not in _BACKEND_CLASS_IMPORTS]
     if unknown:
         raise ValueError(
-            f"PHYSAI_TEST_BACKENDS has unknown backend(s) {unknown}; "
+            f"PHYSRESEARCH_TEST_BACKENDS has unknown backend(s) {unknown}; "
             f"valid names are {list(_BACKEND_CLASS_IMPORTS)}"
         )
     return names
@@ -244,7 +244,7 @@ AVAILABLE_BACKENDS = _LazyBackendDict()
 
 if not BACKEND_NAMES:
     pytest.skip(
-        "No PhysAI backend (torch/jax/tensorflow/paddle) is installed",
+        "No PhysResearch backend (torch/jax/tensorflow/paddle) is installed",
         allow_module_level=True,
     )
 
@@ -338,7 +338,7 @@ PDE_CONFIG = {
     "fermi_gas":                      (1, True,  2, {}),
     "fermi_dirac":                    (1, True,  2, {}),
     "quantum_relativistic_fluid":     (1, True,  2, {}),
-    # registered by physai.integro; a Volterra memory term K = u
+    # registered by physresearch.integro; a Volterra memory term K = u
     "integro_differential":           (1, True,  1, {"kernel": lambda z, s, u: u}),
     "ide":                            (1, True,  1, {"kernel": lambda z, s, u: u}),
     "pide":                           (1, True,  1, {"kernel": lambda z, s, u: u}),
@@ -418,7 +418,7 @@ def _compile_for(pde_name, backend_name, epochs):
     if backend_name == "tensorflow":
         return long_run
     if backend_name == "paddle":  # opt-in until verified on your Paddle version
-        return long_run and os.environ.get("PHYSAI_PADDLE_COMPILE") == "1"
+        return long_run and os.environ.get("PHYSRESEARCH_PADDLE_COMPILE") == "1"
     return None
 
 
@@ -736,7 +736,7 @@ def _backend_uses_accelerator(backend):
     return any(kind in device for kind in ("cuda", "gpu", "mps", "tpu"))
 
 
-_HARD_GEOMETRY_EPOCHS = os.environ.get("PHYSAI_HARD_GEOMETRY_EPOCHS", "").strip()
+_HARD_GEOMETRY_EPOCHS = os.environ.get("PHYSRESEARCH_HARD_GEOMETRY_EPOCHS", "").strip()
 
 
 def _hard_geometry_size(backend_name):
@@ -836,7 +836,7 @@ def _ensure_hard_geometry_jobs_submitted():
 
 
 def _hard_geometry_result(pde_name, backend_name):
-    if os.environ.get("PYTEST_XDIST_WORKER") or os.environ.get("PHYSAI_HARD_GEOMETRY_INLINE"):
+    if os.environ.get("PYTEST_XDIST_WORKER") or os.environ.get("PHYSRESEARCH_HARD_GEOMETRY_INLINE"):
         # Let pytest-xdist own parallelism instead of spawning a nested pool
         # inside every worker (which duplicates all jobs across workers).
         backend = _get_backend(backend_name)
@@ -956,7 +956,7 @@ def _hard_bcs_from_analytic(analytic_fn, domain: DomainSpec) -> BoundaryConditio
     return bcs
 
 
-_TIER_B_EPOCHS_OVERRIDE = os.environ.get("PHYSAI_TIER_B_EPOCHS", "").strip()
+_TIER_B_EPOCHS_OVERRIDE = os.environ.get("PHYSRESEARCH_TIER_B_EPOCHS", "").strip()
 
 
 def _train_against_analytic(pde_name, analytic_fn, domain, kwargs, backend, epochs=400, n_test=200,
@@ -1176,7 +1176,7 @@ def test_tier_c_heat_matches_dedalus(backend_name):
     is backend-independent but the PINN half of the comparison isn't.
     """
     backend = AVAILABLE_BACKENDS[backend_name]
-    from physai.solvers.solver import Solver
+    from physresearch.solvers.solver import Solver
 
     alpha = 0.1
 
@@ -1239,7 +1239,7 @@ def test_tier_c_wave_matches_dedalus(backend_name):
     once per installed backend.
     """
     backend = AVAILABLE_BACKENDS[backend_name]
-    from physai.solvers.solver import Solver
+    from physresearch.solvers.solver import Solver
 
     c = 1.0
 
@@ -1506,7 +1506,7 @@ def test_inverse_field_checkpoint_roundtrip(backend_name, tmp_path):
 
 
 def _inverse_deep_ritz_trainer(backend, *, field=False, with_data=True):
-    from physai.models.deep_ritz import DeepRitzTrainer, build_deep_ritz, poisson_energy_density
+    from physresearch.models.deep_ritz import DeepRitzTrainer, build_deep_ritz, poisson_energy_density
 
     model = build_deep_ritz(backend, spatial_dim=1, hidden_sizes=(8, 8))
     rng = np.random.default_rng(0)

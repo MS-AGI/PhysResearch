@@ -1,15 +1,15 @@
 # Concepts: from a physical problem to a checked solution
 
-PhysAI is organised around the physical problem, not around a particular
+PhysResearch is organised around the physical problem, not around a particular
 numerical method. This page explains the ingredients of that problem, which
 tool answers which question, what the neural solvers are in physics terms, and
 how to decide whether a result can be believed.
 
 ## 1. The physical problem
 
-Almost every problem in PhysAI is the same four statements:
+Almost every problem in PhysResearch is the same four statements:
 
-| Ingredient | Written as | In PhysAI |
+| Ingredient | Written as | In PhysResearch |
 | --- | --- | --- |
 | **Governing law** | a differential, integral or variational statement, 𝓕[u] = 0, or an action S[q] | a registered equation (59 built in), your own residual in Python, LaTeX or tensor notation, or a learned Hamiltonian / Lagrangian |
 | **Domain** | Ω × [0, T], possibly curved, with holes or imported geometry | `DomainSpec`, signed-distance primitives, CSG, mesh import |
@@ -21,14 +21,14 @@ residual is the left-hand side minus the right-hand side of your equation, so an
 exact solution has zero residual everywhere.
 
 Solvers and residuals take plain numbers. Choose one consistent system (or
-nondimensionalise, for which [`physai.units`](tools.md#units-and-dimensions)
+nondimensionalise, for which [`physresearch.units`](tools.md#units-and-dimensions)
 helps) and keep to it; the [equation table](equations.md) lists
 which equations carry fixed conventions, such as geometric units for the
 Einstein equations.
 
 ## 2. Which question are you asking?
 
-| Question | Physics statement | Tool in PhysAI |
+| Question | Physics statement | Tool in PhysResearch |
 | --- | --- | --- |
 | What does the field look like? | Evaluate or plot a formula, curve, surface, ODE or simple 1-D/2-D PDE | [Simulator](simulator.md) (NumPy/SciPy only) |
 | Forward problem | Coefficients, geometry and data known; find u | neural solvers, or classical reference solvers, [Tutorial 1](tutorial1.md) |
@@ -82,7 +82,7 @@ A few terms you will see in the code and logs, with their physics reading:
 
 The complete list is in the [glossary](glossary.md).
 
-## 4. What PhysAI adds around the solver
+## 4. What PhysResearch adds around the solver
 
 * **A registry of governing equations** (`PDE_REGISTRY`): name an equation
   instead of coding its residual. See the [equation reference](reference.md).
@@ -117,7 +117,7 @@ The complete list is in the [glossary](glossary.md).
 The optimiser behaves badly when variables span many orders of magnitude.
 Rescale lengths, times and fields so typical values are O(1). A heat problem
 with α = 10⁻⁶ m²/s on a 1 m domain should be run in rescaled time, not raw SI
-numbers. `physai.units.nondimensionalise` picks scales and reports the
+numbers. `physresearch.units.nondimensionalise` picks scales and reports the
 dimensionless groups for you.
 
 ### The loss value is not the error
@@ -131,7 +131,7 @@ points.
 ### Be careful what you call "converged"
 Minimisation is non-convex and starts from a random initial θ, so results
 depend on the seed. Run two or three seeds on any result you intend to publish
-and report the spread. `physai.set_global_seed(seed)` fixes it.
+and report the spread. `physresearch.set_global_seed(seed)` fixes it.
 
 ### Known hard regimes
 Expect more effort (more points, longer training, careful weighting, time
@@ -139,7 +139,7 @@ curriculum) for high-frequency or multi-scale solutions, sharp fronts and
 shocks, stiff reaction terms, long time horizons and fourth-order and higher
 equations. The `AutoOptimizer` settings are starting points there, not
 guarantees. If you hit that wall, a classical solver is often the better tool,
-and PhysAI's cross-validation makes the comparison cheap.
+and PhysResearch's cross-validation makes the comparison cheap.
 
 ### Cost
 Training is an optimisation, not a solve: it can take minutes where a spectral

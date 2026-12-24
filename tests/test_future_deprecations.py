@@ -23,12 +23,12 @@ def test_library_does_not_pass_deprecated_dependency_parameters():
             )
 
     assert not findings, (
-        "PhysAI source passes deprecated dependency parameters:\n"
+        "PhysResearch source passes deprecated dependency parameters:\n"
         + "\n".join(findings)
     )
 
 
-def test_importing_physai_emits_no_future_deprecation_warnings():
+def test_importing_physresearch_emits_no_future_deprecation_warnings():
     source_root = str(SOURCE_ROOT)
     script = f"""
 import json
@@ -39,7 +39,7 @@ source_root = Path({source_root!r}).resolve()
 with warnings.catch_warnings(record=True) as caught:
     warnings.simplefilter("always", FutureWarning)
     warnings.simplefilter("always", PendingDeprecationWarning)
-    import physai
+    import physresearch
 
 findings = []
 for warning in caught:
@@ -72,7 +72,7 @@ print(json.dumps(findings))
     findings = json.loads(result.stdout.splitlines()[-1])
 
     assert not findings, (
-        "Importing PhysAI emitted future-deprecation warnings from its source:\n"
+        "Importing PhysResearch emitted future-deprecation warnings from its source:\n"
         + "\n".join(findings)
     )
 

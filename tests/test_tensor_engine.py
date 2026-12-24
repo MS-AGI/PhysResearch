@@ -12,12 +12,12 @@ import importlib.util
 import numpy as np
 import pytest
 
-from physai.backends import get_backend
-from physai.core.tensor_calculus import (
+from physresearch.backends import get_backend
+from physresearch.core.tensor_calculus import (
     CadabraTensorContext, TensorFieldSpec, build_tensor_latex_residual,
     cadabra_geometry, cadabra_simplify, parse_tensor_latex_equations,
 )
-from physai.hardware import apply_precision
+from physresearch.hardware import apply_precision
 
 
 @pytest.fixture(

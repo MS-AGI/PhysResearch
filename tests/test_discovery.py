@@ -1,7 +1,7 @@
 """
 tests/test_discovery.py
 
-Data -> PDE discovery (physai.core.discovery).
+Data -> PDE discovery (physresearch.core.discovery).
 
 Every dataset below is an *exact analytic solution* of a known PDE, sampled on a
 grid and (optionally) corrupted with Gaussian noise, so the recovered equation can
@@ -29,7 +29,7 @@ import warnings
 import numpy as np
 import pytest
 
-from physai.core.discovery import (
+from physresearch.core.discovery import (
     DiscoveredPDE,
     _expand_conservative,
     discover_pde,
@@ -428,17 +428,17 @@ def test_result_serialisation_roundtrip_and_text():
 
 
 # ---------------------------------------------------------------------------
-# PhysAI integration: residual, registry (torch backend, float64 autodiff)
+# PhysResearch integration: residual, registry (torch backend, float64 autodiff)
 # ---------------------------------------------------------------------------
 
-from physai.core.pde_residual import PDE_REGISTRY, build_residual, unregister_pde  # noqa: E402
+from physresearch.core.pde_residual import PDE_REGISTRY, build_residual, unregister_pde  # noqa: E402
 
 
 @pytest.fixture
 def torch_context():
     global torch, backend
     torch = pytest.importorskip("torch", reason="PyTorch is required for discovery integration tests")
-    from physai.backends.torch_backend import TorchBackend
+    from physresearch.backends.torch_backend import TorchBackend
     backend = TorchBackend()
 
 
@@ -537,7 +537,7 @@ def test_register_makes_discovered_pde_available_by_name(torch_context):
 
 
 def test_discovered_residual_works_with_inverse_trainable_coefficient(torch_context):
-    from physai.core.inverse import CoefficientSet, InverseResidual, TrainableCoefficient
+    from physresearch.core.inverse import CoefficientSet, InverseResidual, TrainableCoefficient
 
     u, c = heat_data()
     r = discover_pde(u, c, periodic=True, method="weak")

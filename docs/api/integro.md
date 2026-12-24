@@ -1,10 +1,10 @@
 # Integral & Nonlocal Equations
 
-::: physai.integro
-::: physai.integro.classical
-::: physai.integro.operators
-::: physai.integro.quadrature
-::: physai.integro.residual
-::: physai.integro.dynamics
-::: physai.integro.grid
-::: physai.integro.deep_ritz_nonlocal
+::: physresearch.integro
+::: physresearch.integro.classical
+::: physresearch.integro.operators
+::: physresearch.integro.quadrature
+::: physresearch.integro.residual
+::: physresearch.integro.dynamics
+::: physresearch.integro.grid
+::: physresearch.integro.deep_ritz_nonlocal

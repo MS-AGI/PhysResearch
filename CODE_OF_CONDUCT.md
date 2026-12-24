@@ -2,7 +2,7 @@
 
 ## Our commitment
 
-PhysAI contributors and maintainers are committed to making participation in this project a respectful and welcoming experience for everyone, regardless of background, identity, experience, or point of view.
+PhysResearch contributors and maintainers are committed to making participation in this project a respectful and welcoming experience for everyone, regardless of background, identity, experience, or point of view.
 
 ## Expected behavior
 
@@ -20,11 +20,11 @@ Harassment, discrimination, threats, personal attacks, and sustained disruptive 
 
 ## Scope
 
-This code applies in PhysAI repositories and other project spaces, including issue trackers, pull requests, discussions, project events, and communication where someone is representing the project.
+This code applies in PhysResearch repositories and other project spaces, including issue trackers, pull requests, discussions, project events, and communication where someone is representing the project.
 
 ## Reporting and enforcement
 
-Report conduct that violates this code to **whataninfinity@gmail.com** with **"PhysAI conduct report"** in the subject. Include relevant links or context and describe what happened. Please do not post private details in a public issue. Reports will be reviewed as promptly and confidentially as practical; information will be shared only with people who need it to address the report.
+Report conduct that violates this code to **whataninfinity@gmail.com** with **"PhysResearch conduct report"** in the subject. Include relevant links or context and describe what happened. Please do not post private details in a public issue. Reports will be reviewed as promptly and confidentially as practical; information will be shared only with people who need it to address the report.
 
 The project maintainer will determine an appropriate response based on the circumstances. Responses may include a request to stop, a warning, removal of content, temporary restrictions, or exclusion from project spaces. Retaliation against someone for raising a concern or participating in a review is not acceptable.
 

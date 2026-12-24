@@ -1,9 +1,9 @@
 """
 tests/test_spectralpinn.py
 
-Tests for physai.models.spectral_element (TensorCPMath, DynamicLossBalancer,
+Tests for physresearch.models.spectral_element (TensorCPMath, DynamicLossBalancer,
 Chebyshev analysis/synthesis helpers, build_separable_linear_operator,
-USENOCPModule) and physai.models.spectralpinn (USENOPINNTrainer,
+USENOCPModule) and physresearch.models.spectralpinn (USENOPINNTrainer,
 build_spectral_element_trainer). Torch-only (this module is pure PyTorch,
 unlike the other backend-agnostic models).
 """
@@ -15,7 +15,7 @@ except ImportError:
     torch = None
 
 from _backends import _each_backend, assert_close, to_np, uniform, torch_only  # noqa: F401
-from physai.models.spectral_element import (
+from physresearch.models.spectral_element import (
     TensorCPMath,
     DynamicLossBalancer,
     USENOCPModule,
@@ -25,8 +25,8 @@ from physai.models.spectral_element import (
     _chebyshev_deriv_boundary_vectors,
     _chebyshev_coefficient_derivative_matrix,
 )
-from physai.models.spectralpinn import USENOPINNTrainer, build_spectral_element_trainer
-from physai.core.auto_optimizer import (
+from physresearch.models.spectralpinn import USENOPINNTrainer, build_spectral_element_trainer
+from physresearch.core.auto_optimizer import (
     RuntimeConfig, ProblemSpec, DomainSpec, ModelConfig, TrainingConfig,
     SchedulerConfig, PDEMeta,
 )

@@ -1,4 +1,4 @@
-"""Tests for physai.core.discovery_ode (NumPy / SciPy only; no ML backend).
+"""Tests for physresearch.core.discovery_ode (NumPy / SciPy only; no ML backend).
 
 Every case compares against a known analytic or reference-integrated system.
 """
@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
 
-from physai.core.discover_ode import DiscoveredODE, discover_ode
+from physresearch.core.discover_ode import DiscoveredODE, discover_ode
 
 
 def _lorenz_data(n=5001, T=10.0):

@@ -1,7 +1,7 @@
-# PhysAI documentation
+# PhysResearch documentation
 
-PhysAI is a research framework for physics and mathematics, centred on differential equations. You write down the physics (an
-equation, a domain, boundary and initial conditions); PhysAI can solve it with
+PhysResearch is a research framework for physics and mathematics, centred on differential equations. You write down the physics (an
+equation, a domain, boundary and initial conditions); PhysResearch can solve it with
 neural or classical methods, fit unknown coefficients to measurements, infer an
 equation from data, and cross-check one answer against another.
 
@@ -11,7 +11,7 @@ background. Each page starts from the physical problem; where a numerical term
 is needed it is given its physics reading the first time it appears (see also
 the [glossary](glossary.md)).
 
-**New here? Read [What PhysAI does for you](overview.md) first.** It explains,
+**New here? Read [What PhysResearch does for you](overview.md) first.** It explains,
 in one place, the equations that are already built in (including Maxwell,
 Dirac and Einstein), the three ways to solve, what `AutoOptimizer` decides for
 you, and how to check the result.
@@ -44,7 +44,7 @@ Neural and classical methods, data analysis and symbolic work are all tools for 
 
 | If you want to… | Read |
 | --- | --- |
-| See how a physical problem maps onto PhysAI, and when to trust a result | [Concepts: from a physical problem to a checked solution](concepts.md) |
+| See how a physical problem maps onto PhysResearch, and when to trust a result | [Concepts: from a physical problem to a checked solution](concepts.md) |
 | Plot an equation or explore special functions interactively | [Simulator and graphing dashboard](simulator.md) |
 | Browse and run the checked-in examples | [Runnable examples](examples.md) |
 | Infer a governing PDE from gridded measurements | [Data-to-PDE discovery](discovery.md) |
@@ -68,7 +68,7 @@ Neural and classical methods, data analysis and symbolic work are all tools for 
 ## From physics to a checked solution, in 60 seconds
 
 ```
- what you state                  what PhysAI does                          what you check
+ what you state                  what PhysResearch does                          what you check
  ──────────────                  ────────────────                          ──────────────
  law          F[u] = 0     ──►   builds a residual from the registry,  ──►  exact solutions, conserved
  domain       Ω × [0, T]         LaTeX, or your own Python                   quantities, limits and symmetries
@@ -86,12 +86,12 @@ is why checking against the physics is part of the workflow, not an extra.
 ## Install
 
 ```bash
-pip install "physai[torch]"       # PyTorch backend (the default)
+pip install "physresearch[torch]"       # PyTorch backend (the default)
 ```
 
-Optional extras: `physai[dashboard]` (live terminal dashboard),
-`physai[field-theory]` (Cadabra tensor notation, Linux), `physai[mesh]`,
-`physai[workbench-local]`, and `physai[all]` (every backend plus dashboard, chat,
+Optional extras: `physresearch[dashboard]` (live terminal dashboard),
+`physresearch[field-theory]` (Cadabra tensor notation, Linux), `physresearch[mesh]`,
+`physresearch[workbench-local]`, and `physresearch[all]` (every backend plus dashboard, chat,
 mesh and workbench-local). The domain toolkits and verification checks need no
 extra. Classical reference solvers (Dedalus, FiPy,
 FEniCS, Meep) are installed separately with Conda; see
@@ -108,6 +108,6 @@ FEniCS, Meep) are installed separately with Conda; see
 * **Residual sign.** A residual is the left-hand side minus the right-hand
   side, so a perfect solution gives zero. `PoissonResidual` is `−Δu − f`.
 * **Units.** Solvers take plain numbers. Work in non-dimensional variables of
-  order one ([`physai.units`](tools.md#units-and-dimensions) can help); see [Concepts](concepts.md#nondimensionalise-first).
+  order one ([`physresearch.units`](tools.md#units-and-dimensions) can help); see [Concepts](concepts.md#nondimensionalise-first).
 * **Backends.** `get_backend("torch")` is the most used path. **JAX**,
   TensorFlow and Paddle implement the same interface.

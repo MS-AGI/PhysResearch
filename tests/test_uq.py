@@ -4,9 +4,9 @@ import warnings
 import numpy as np
 import pytest
 
-import physai
-from physai import uq
-from physai.uq import priors
+import physresearch
+from physresearch import uq
+from physresearch.uq import priors
 
 SIG = 0.05
 
@@ -26,7 +26,7 @@ def m(x, a, b):
 
 
 def test_namespace():
-    assert physai.uq is uq
+    assert physresearch.uq is uq
 
 
 def test_fisher_matches_analytic(line):
@@ -55,7 +55,7 @@ def test_residuals_and_fitresult_paths(line):
     x, y, exact = line
     a = uq.fisher_uncertainty(residuals=lambda t: (m(x, *t) - y) / SIG, theta=[1, 1], names=["a", "b"])
     np.testing.assert_allclose(a.stderr, exact, rtol=1e-4)
-    fr = physai.experiment.curve_fit(m, x, y, [1, 1], yerr=SIG)
+    fr = physresearch.experiment.curve_fit(m, x, y, [1, 1], yerr=SIG)
     np.testing.assert_allclose(uq.fisher_uncertainty(fr).stderr, exact, rtol=1e-4)
 
 

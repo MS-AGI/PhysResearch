@@ -1,12 +1,12 @@
 cff-version: 1.2.0
-title: "PhysAI: A Research Framework for Physics and Mathematics"
+title: "PhysResearch: A Research Framework for Physics and Mathematics"
 authors:
   - family-names: "Singh"
     given-names: "Mankrit"
     email: "mankrit.singh.physics@gmail.com"
     orcid: "https://orcid.org/0009-0009-3913-6929"
     affiliation: "Independent Researcher"
-repository-code: "https://github.com/MS-AGI/PhysAI"
+repository-code: "https://github.com/MS-AGI/PhysResearch"
 license: AGPL-3.0-only
 doi: "10.5281/zenodo.17214724"
 version: "5.6.0"

@@ -8,16 +8,16 @@ import pytest
 
 def _make_backend(name):
     if name == "torch":
-        from physai.backends.torch_backend import TorchBackend
+        from physresearch.backends.torch_backend import TorchBackend
         return TorchBackend()
     if name == "jax":
-        from physai.backends.jax_backend import JAXBackend
+        from physresearch.backends.jax_backend import JAXBackend
         return JAXBackend()
     if name == "tensorflow":
-        from physai.backends.tensorflow_backend import TensorFlowBackend
+        from physresearch.backends.tensorflow_backend import TensorFlowBackend
         return TensorFlowBackend()
     if name == "paddle":
-        from physai.backends.paddle_backend import PaddleBackend
+        from physresearch.backends.paddle_backend import PaddleBackend
         return PaddleBackend()
     raise ValueError(name)
 
@@ -34,13 +34,13 @@ AVAILABLE = [
 ]
 
 # Initialize every installed backend during collection. If a framework is
-# installed but its PhysAI backend is broken, surface that error instead of
+# installed but its PhysResearch backend is broken, surface that error instead of
 # silently excluding it from coverage.
 for _name in AVAILABLE:
     _make_backend(_name)
 
 if not AVAILABLE:
-    pytest.skip("No PhysAI numeric backend is installed.", allow_module_level=True)
+    pytest.skip("No PhysResearch numeric backend is installed.", allow_module_level=True)
 
 
 @pytest.mark.parametrize("name", AVAILABLE)

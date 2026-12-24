@@ -1,12 +1,12 @@
 # Uncertainty Quantification
 
-::: physai.uq
-::: physai.uq._problem
-::: physai.uq.bootstrap
-::: physai.uq.fisher
-::: physai.uq.mcmc
-::: physai.uq.plots
-::: physai.uq.priors
-::: physai.uq.profile
-::: physai.uq.propagate
-::: physai.uq.results
+::: physresearch.uq
+::: physresearch.uq._problem
+::: physresearch.uq.bootstrap
+::: physresearch.uq.fisher
+::: physresearch.uq.mcmc
+::: physresearch.uq.plots
+::: physresearch.uq.priors
+::: physresearch.uq.profile
+::: physresearch.uq.propagate
+::: physresearch.uq.results

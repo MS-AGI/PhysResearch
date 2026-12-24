@@ -17,11 +17,11 @@ import importlib.util
 import numpy as np
 import pytest
 
-from physai.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
-from physai.core.losses import WeightedLossComposite
-from physai.core.pde_residual import build_residual
-from physai.models.pinn import PINN
-from physai.trainer import Trainer
+from physresearch.core.auto_optimizer import AutoOptimizer, DomainSpec, ProblemSpec
+from physresearch.core.losses import WeightedLossComposite
+from physresearch.core.pde_residual import build_residual
+from physresearch.models.pinn import PINN
+from physresearch.trainer import Trainer
 
 
 _BACKENDS = (
@@ -39,7 +39,7 @@ def _backend(name):
     )
     if importlib.util.find_spec(name) is None:
         pytest.skip(f"{name} framework is not installed")
-    module = importlib.import_module(f"physai.backends.{module_name}")
+    module = importlib.import_module(f"physresearch.backends.{module_name}")
     return getattr(module, class_name)()
 
 

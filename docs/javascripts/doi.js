@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   const doiLink = document.createElement("a");
   doiLink.href = "https://doi.org";
-  doiLink.title = "Cite PhysAI (DOI)";
+  doiLink.title = "Cite PhysResearch (DOI)";
   doiLink.target = "_blank";
   doiLink.rel = "noopener";
   doiLink.style.cssText =

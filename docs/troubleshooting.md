@@ -1,40 +1,40 @@
 # Troubleshooting
 
-## `import physai` fails with `ModuleNotFoundError: jax` or `tensorflow`
+## `import physresearch` fails with `ModuleNotFoundError: jax` or `tensorflow`
 
-Fixed after 5.5.0: `physai.core.auto_optimizer` used to import `jax` and
+Fixed after 5.5.0: `physresearch.core.auto_optimizer` used to import `jax` and
 `tensorflow` unconditionally. If you see this error on 5.5.0 itself, install
-the extras (`pip install "physai[jax,tensorflow]"`) or upgrade.
+the extras (`pip install "physresearch[jax,tensorflow]"`) or upgrade.
 
 Importing TensorFlow (when installed) prints start-up messages. They are
 harmless; set `TF_CPP_MIN_LOG_LEVEL=2` to quieten them.
 
 ## A message about missing "classical solver packages" at import
 
-PhysAI checks for Dedalus, FiPy, FEniCS, Meep and CuPy and prints a one-line
-notice. Nothing is installed automatically. Set `PHYSAI_NO_SOLVER_NOTICE=1`
-to hide it, or run `python -m physai.solver_setup` to install them in a
+PhysResearch checks for Dedalus, FiPy, FEniCS, Meep and CuPy and prints a one-line
+notice. Nothing is installed automatically. Set `PHYSRESEARCH_NO_SOLVER_NOTICE=1`
+to hide it, or run `python -m physresearch.solver_setup` to install them in a
 separate Conda environment.
 
 ## A message saying no backend, solver or Workbench runtime is installed
 
-On the first `import physai` of a bare install (no PyTorch, JAX, TensorFlow or
-Paddle, no classical solver, no Workbench runtime), PhysAI prints a one-time
+On the first `import physresearch` of a bare install (no PyTorch, JAX, TensorFlow or
+Paddle, no classical solver, no Workbench runtime), PhysResearch prints a one-time
 notice that lists the three choices. In an interactive terminal it can offer to
 run the matching `pip install` or solver installer, and it runs nothing without a
 typed yes. In notebooks and non-interactive runs it only prints. Install a backend
-(`pip install "physai[torch]"`) and it goes away; set `PHYSAI_NO_SETUP_NOTICE=1`
+(`pip install "physresearch[torch]"`) and it goes away; set `PHYSRESEARCH_NO_SETUP_NOTICE=1`
 to hide it, or answer `never` at the prompt to stop it being asked again.
 
 ## A verification check fails
 
-A `FAIL` from `physai.verification` says the field violates the stated
+A `FAIL` from `physresearch.verification` says the field violates the stated
 physics at the tolerance you gave, not that the check is wrong. First rule out the
 check itself: a quantity that starts at zero needs `scale={"name": value}` or
 `relative=False`; a derivative-based constraint should fall as the grid is refined
 (if it does not, the field is wrong, if it does, tighten the grid or loosen `tol`);
 `check_equivariance` tests the solution, so an asymmetric initial condition fails
-it by design. See [Validating a solution](guide_val.md#check-the-physics-with-physaiverification).
+it by design. See [Validating a solution](guide_val.md#check-the-physics-with-physresearchverification).
 
 ## The loss goes down but the answer is wrong
 
@@ -99,5 +99,5 @@ JAX keeps parameters outside the model object. After constructing the
 ## Still stuck?
 
 Open an issue with the smallest script that reproduces the problem, the
-versions (`python -V`, `pip list | grep -i "torch\|jax\|physai"`), and the
+versions (`python -V`, `pip list | grep -i "torch\|jax\|physresearch"`), and the
 full log.

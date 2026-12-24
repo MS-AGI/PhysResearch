@@ -4,7 +4,7 @@ import importlib.util
 import numpy as np
 import pytest
 
-from physai.core.pde_residual import build_residual
+from physresearch.core.pde_residual import build_residual
 
 
 _BACKENDS = [
@@ -23,7 +23,7 @@ def _make_backend(module_name, backend_name):
     }[module_name]
     if importlib.util.find_spec(framework) is None:
         pytest.skip(f"{framework} framework is not installed")
-    module = importlib.import_module(f"physai.backends.{module_name}")
+    module = importlib.import_module(f"physresearch.backends.{module_name}")
     return getattr(module, backend_name)()
 
 

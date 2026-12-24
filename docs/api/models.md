@@ -1,12 +1,12 @@
 # Model Architectures
 
-::: physai.models.pinn
-::: physai.models.fno
-::: physai.models.deeponet
-::: physai.models.spectral_element
-::: physai.models.spectralpinn
-::: physai.models.deep_ritz
-::: physai.models.hnn
-::: physai.models.lnn
-::: physai.models.sympnet
-::: physai.models.gnn
+::: physresearch.models.pinn
+::: physresearch.models.fno
+::: physresearch.models.deeponet
+::: physresearch.models.spectral_element
+::: physresearch.models.spectralpinn
+::: physresearch.models.deep_ritz
+::: physresearch.models.hnn
+::: physresearch.models.lnn
+::: physresearch.models.sympnet
+::: physresearch.models.gnn

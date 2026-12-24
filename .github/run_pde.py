@@ -1,7 +1,7 @@
 """Run test_pde_everything.py in batches sized to the machine.
 
 Frameworks keep compiled graphs in memory for the life of a process, so each batch
-gets a fresh pytest process. Override the batch size with PHYSAI_PDE_BATCH.
+gets a fresh pytest process. Override the batch size with PHYSRESEARCH_PDE_BATCH.
 """
 import os
 import subprocess
@@ -18,7 +18,7 @@ def total_gib():
 
 
 def main(job):
-    size = int(os.environ.get("PHYSAI_PDE_BATCH") or (40 if total_gib() >= 12 else 12))
+    size = int(os.environ.get("PHYSRESEARCH_PDE_BATCH") or (40 if total_gib() >= 12 else 12))
     listing = subprocess.run([sys.executable, "-m", "pytest", TESTS, "--collect-only", "-q"],
                              capture_output=True, text=True)
     ids = [line for line in listing.stdout.splitlines() if line.startswith(TESTS + "::")]
@@ -26,7 +26,7 @@ def main(job):
         sys.exit(f"collection failed:\n{listing.stdout}\n{listing.stderr}")
     print(f"{len(ids)} tests, {total_gib():.1f} GiB RAM, {size} per process", flush=True)
 
-    env = dict(os.environ, PHYSAI_HARD_GEOMETRY_INLINE="1")
+    env = dict(os.environ, PHYSRESEARCH_HARD_GEOMETRY_INLINE="1")
     failed = False
     light = [i for i in ids if not any(h in i for h in HEAVY)]
     batches = [light[s:s + size] for s in range(0, len(light), size)]
@@ -35,7 +35,7 @@ def main(job):
         report = f"report-{job}-{number:02d}.xml"
         code = subprocess.run(
             [sys.executable, "-m", "pytest", *batch, "-n", "auto", "-ra", "--tb=short", "-v", "--durations=10",
-             "--cov=physai", "--cov-config=.github/coveragerc", "--cov-report=", "--cov-append",
+             "--cov=physresearch", "--cov-config=.github/coveragerc", "--cov-report=", "--cov-append",
              f"--junitxml={report}"], env=env).returncode
         failed |= code != 0
         if not os.path.exists(report):  # the process was killed: keep that visible in the combined report
