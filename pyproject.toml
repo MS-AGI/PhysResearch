@@ -33,6 +33,10 @@ dependencies = [
 ]
 
 keywords = [
+    "Research",
+    "Physics Research",
+    "Research Library",
+    "Physics-more Code-less",
     "Dedalus",
     "Physics Solver",
     "Spectral PINN",
@@ -58,7 +62,6 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Intended Audience :: Developers",
     "Topic :: Scientific/Engineering :: Physics",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Scientific/Engineering :: Mathematics",
     "Topic :: Scientific/Engineering :: Visualization",
     "Programming Language :: Python :: 3",

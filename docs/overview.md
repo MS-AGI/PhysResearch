@@ -343,7 +343,7 @@ the planner.
 
 Then you supply the sample points and train. The shipped examples show the
 whole pattern with the plan applied end to end (via
-[`examples/_common.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/_common.py)):
+[`examples/tutorial_heat_equation.py`](https://github.com/MS-AGI/PhysResearch/blob/main/examples/tutorial_heat_equation.py)):
 
 ```python
 from physresearch.trainer import Trainer

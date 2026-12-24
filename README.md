@@ -364,7 +364,7 @@ the planner.
 
 Then you supply the sample points and train. The shipped examples show the
 whole pattern with the plan applied end to end (via
-[`examples/_common.py`](examples/_common.py)):
+[`examples/tutorial_heat_equation.py`](examples/tutorial_heat_equation.py)):
 
 ```python
 from physresearch.trainer import Trainer
