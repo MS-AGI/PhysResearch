@@ -64,3 +64,5 @@ benchmark-results/sequential-2026-12-07-python-3.14/*
 # ------------------------------
 !examples/
 !tests/
+
+site/
